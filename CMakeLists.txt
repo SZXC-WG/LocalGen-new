@@ -20,7 +20,7 @@ add_executable(${TARGET_NAME} src/LGmain.cpp ${VERSIONINFO_OUTPUT_RC})
 target_link_libraries(${TARGET_NAME} -static -static-libgcc -mwindows graphics gdi32 gdiplus ws2_32)
 
 # set cxx standard
-target_compile_features(${TARGET_NAME} PRIVATE cxx_std_14)
+target_compile_features(${TARGET_NAME} PRIVATE cxx_std_17)
 
 # build number increment
 add_custom_target(UpdateBuildNumber ALL

@@ -4,8 +4,8 @@
 #include "../LGdef.hpp"
 
 namespace lcwBot {
-const int dx[5] = {0, -1, 0, 1, 0};
-const int dy[5] = {0, 0, -1, 0, 1};
+inline constexpr int dx[5] = {0, -1, 0, 1, 0};
+inline constexpr int dy[5] = {0, 0, -1, 0, 1};
 static int armyNow;
 coordS previousPos[17];
 static int visitTime[17][505][505];
@@ -76,7 +76,7 @@ int calcNextMove(int ind, coordS player) {
         }
 
         std::vector<node> operat;
-        std::random_shuffle(checkOrder + 1, checkOrder + 5);
+        std::shuffle(checkOrder + 1, checkOrder + 5, mtrd);
         int okDir = 0;
         for (int j = 1; j <= 4; j++) {
             int i = checkOrder[j];
@@ -160,7 +160,7 @@ int calcNextMove(int ind, coordS player) {
         int direction;
     };
     std::vector<node> operat;
-    std::random_shuffle(checkOrder + 1, checkOrder + 5);
+    std::shuffle(checkOrder + 1, checkOrder + 5, mtrd);
     int okDir = 0;
     for (int j = 1; j <= 4; j++) {
         int i = checkOrder[j];

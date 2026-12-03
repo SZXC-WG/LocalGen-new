@@ -116,8 +116,7 @@ inline void calcData(int playerId, coordS position) {
     db << "in calcData bfs:" << std::endl;
 #endif
     while (!queue.empty()) {
-        coordS current = queue.top().second;
-        ll currentDist = queue.top().first;
+        auto [currentDist, current] = queue.top();
         queue.pop();
         if (currentDist > dist[playerId][current.x][current.y]) continue;
         for (int i = 0; i < 4; ++i) {
@@ -226,8 +225,7 @@ inline void findRoute(int playerId, coordS start, coordS destination) {
     q.push({0, start});
     int cnt = 0;
     while (!q.empty()) {
-        coordS current = q.top().second;
-        ll currentVal = q.top().first;
+        auto [currentVal, current] = q.top();
         q.pop();
         if (currentVal > dp[current.x][current.y]) continue;
         // printf("zlyBot v2: (findRoute) LINE %d output: IN LOOP %d times:

@@ -2,8 +2,8 @@
 #define __BOT_KTQ__
 
 namespace ktqBot {
-const int dx[5] = {0, -1, 0, 1, 0};
-const int dy[5] = {0, 0, -1, 0, 1};
+inline constexpr int dx[5] = {0, -1, 0, 1, 0};
+inline constexpr int dy[5] = {0, 0, -1, 0, 1};
 
 int calcNextMove(int id, playerCoord coo) {
     static std::mt19937 mtrd(

@@ -4,8 +4,8 @@
 #include "../LGdef.hpp"
 
 namespace smartRandomBot {
-const int dx[5] = {0, -1, 0, 1, 0};
-const int dy[5] = {0, 0, -1, 0, 1};
+inline constexpr int dx[5] = {0, -1, 0, 1, 0};
+inline constexpr int dy[5] = {0, 0, -1, 0, 1};
 
 moveS calcNextMove(int id, coordS coo) {
     static std::mt19937 mtrd(

@@ -4,8 +4,8 @@
 #include "../LGdef.hpp"
 
 namespace xiaruizeBot {
-const int dx[5] = {0, -1, 0, 1, 0};
-const int dy[5] = {0, 0, -1, 0, 1};
+inline constexpr int dx[5] = {0, -1, 0, 1, 0};
+inline constexpr int dy[5] = {0, 0, -1, 0, 1};
 int checkOrder[5] = {0, 1, 2, 3, 4};
 int otherRobotProtection[20];
 std::vector<int> operation[20];

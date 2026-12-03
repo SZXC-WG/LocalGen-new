@@ -58,8 +58,7 @@ inline void calcData(int id, coordS coo) {
     std::queue<std::pair<coordS, int>> q;
     q.push({coo, 0});
     while (!q.empty()) {
-        coordS cur = q.front().first;
-        int curDist = q.front().second;
+        auto [cur, curDist] = q.front();
         q.pop();
         for (int i = 0; i < 4; ++i) {
             coordS next = cur + coordS(dx[i], dy[i]);

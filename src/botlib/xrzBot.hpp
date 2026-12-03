@@ -4,8 +4,8 @@
 #include "../LGdef.hpp"
 
 namespace xrzBot {
-const int dx[5] = {0, -1, 0, 1, 0};
-const int dy[5] = {0, 0, -1, 0, 1};
+inline constexpr int dx[5] = {0, -1, 0, 1, 0};
+inline constexpr int dy[5] = {0, 0, -1, 0, 1};
 static int armyNow;
 int checkOrder[5] = {0, 1, 2, 3, 4};
 coordS previousPos[17];
@@ -47,7 +47,7 @@ moveS calcNextMove(int ind, coordS player) {
         int direction;
     };
     std::vector<node> operat;
-    std::random_shuffle(checkOrder + 1, checkOrder + 5);
+    std::shuffle(checkOrder + 1, checkOrder + 5, mtrd);
     int okDir = 0;
     for (int j = 1; j <= 4; j++) {
         int i = checkOrder[j];

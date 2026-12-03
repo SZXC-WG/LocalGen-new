@@ -124,8 +124,7 @@ inline void calcData(int playerId) {
     db << "in calcData bfs (dist to focus[0]):" << std::endl;
 #endif
     while (!queue.empty()) {
-        coordS current = queue.top().second;
-        ll currentDist = queue.top().first;
+        auto [currentDist, current] = queue.top();
         queue.pop();
         if (currentDist > dist0[playerId][current.x][current.y]) continue;
         for (int i = 0; i < 4; ++i) {
@@ -155,8 +154,7 @@ inline void calcData(int playerId) {
     db << "in calcData bfs (dist to focus[1]):" << std::endl;
 #endif
     while (!queue.empty()) {
-        coordS current = queue.top().second;
-        ll currentDist = queue.top().first;
+        auto [currentDist, current] = queue.top();
         queue.pop();
         if (currentDist > dist1[playerId][current.x][current.y]) continue;
         for (int i = 0; i < 4; ++i) {
@@ -192,8 +190,7 @@ inline void calcData(int playerId) {
     auto defenseDist =
         min(20, max(3, int(LGgame::gameStats[playerId].back().gtot() / 15.0)));
     while (!queue.empty()) {
-        coordS current = queue.top().second;
-        ll currentDist = queue.top().first;
+        auto [currentDist, current] = queue.top();
         queue.pop();
         if (currentDist > distToSpawn[playerId][current.x][current.y]) continue;
         if (currentDist <= defenseDist &&
@@ -311,8 +308,7 @@ inline void findRoute(int playerId, coordS start, coordS destination) {
     q.push({0, start});
     int cnt = 0;
     while (!q.empty()) {
-        coordS current = q.top().second;
-        ll currentVal = q.top().first;
+        auto [currentVal, current] = q.top();
         q.pop();
         if (currentVal > dp[current.x][current.y]) continue;
         // printf("zlyBot v2: (findRoute) LINE %d output: IN LOOP %d times:

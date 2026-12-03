@@ -19,8 +19,8 @@ enum botModeE {
     BOT_MODE_DEFEND,
 };
 
-constexpr int dx[] = {-1, 0, 1, 0};
-constexpr int dy[] = {0, -1, 0, 1};
+inline constexpr int dx[] = {-1, 0, 1, 0};
+inline constexpr int dy[] = {0, -1, 0, 1};
 
 class Bot {
    private:

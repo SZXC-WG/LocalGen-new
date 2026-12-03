@@ -13,8 +13,8 @@ namespace gcBot {
 using ll = long long;
 const ll INF = 10'000'000'000'000'000LL;
 
-constexpr int dx[] = {-1, 0, 1, 0};
-constexpr int dy[] = {0, -1, 0, 1};
+inline constexpr int dx[] = {-1, 0, 1, 0};
+inline constexpr int dy[] = {0, -1, 0, 1};
 std::random_device rd;
 
 class Bot {

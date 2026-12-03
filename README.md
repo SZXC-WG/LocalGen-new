@@ -64,6 +64,16 @@ Then find the executable under `build/Release`.
 >
 > Avoid `macdeployqt ... -dmg` here: recent Qt/macOS combinations can leave disallowed bundle metadata on copied frameworks, which breaks the app signature inside the generated DMG.
 
+## Star History
+
+<a href="https://www.star-history.com/?repos=szxc-wg%2Flocalgen-new&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=szxc-wg/localgen-new&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=szxc-wg/localgen-new&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=szxc-wg/localgen-new&type=date&legend=top-left" />
+ </picture>
+</a>
+
 ## Disclaimer
 
 The "Local Generals.io" project (hereinafter referred to as "LocalGen") is an independent, open-source project developed by the SZXC-WG community. LocalGen is in no way affiliated with, associated with, endorsed by, sponsored by, or connected to `generals.io` or its original developers.

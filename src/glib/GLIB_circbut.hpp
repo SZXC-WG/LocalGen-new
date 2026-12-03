@@ -97,7 +97,7 @@ inline Circ& Circ::draw() {
         oy = (buttonRadius * 2 - fontHeight * (text.size() - 1)) / 2;
     else
         oy = buttonRadius * 2 - fontHeight * (text.size() - 1) - 1;
-    for (auto s : text) {
+    for (const auto& s : text) {
         if (enableShadow && enableTextShadow) {
             ege::setcolor(0xff008080, buttonImage);
             ege::outtextxy(ox + textShadowWeight, oy + textShadowWeight,

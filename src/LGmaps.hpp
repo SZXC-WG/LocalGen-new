@@ -197,7 +197,7 @@ void printMap(int Code, coordS coo) {
                 case 1: {
                     /* swamp */
                     putimage_withalpha(
-                        NULL, npimg[4],
+                        nullptr, npimg[4],
                         LGGraphics::windowData.maplocX +
                             int(blockWidth + LGGraphics::zoomX(2)) * (cury - 1),
                         LGGraphics::windowData.maplocY +
@@ -213,7 +213,7 @@ void printMap(int Code, coordS coo) {
                     /* mountain */
                     if (isVisible(curx, cury, Code))
                         putimage_withalpha(
-                            NULL, npimg[3],
+                            nullptr, npimg[3],
                             LGGraphics::windowData.maplocX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
                                     (cury - 1),
@@ -222,7 +222,7 @@ void printMap(int Code, coordS coo) {
                                     (curx - 1));
                     else
                         putimage_withalpha(
-                            NULL, npimg[5],
+                            nullptr, npimg[5],
                             LGGraphics::windowData.maplocX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
                                     (cury - 1),
@@ -235,7 +235,7 @@ void printMap(int Code, coordS coo) {
                     /* general */
                     if (isVisible(curx, cury, Code))
                         putimage_withalpha(
-                            NULL, npimg[2],
+                            nullptr, npimg[2],
                             LGGraphics::windowData.maplocX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
                                     (cury - 1),
@@ -251,7 +251,7 @@ void printMap(int Code, coordS coo) {
                     /* city */
                     if (isVisible(curx, cury, Code))
                         putimage_withalpha(
-                            NULL, npimg[1],
+                            nullptr, npimg[1],
                             LGGraphics::windowData.maplocX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
                                     (cury - 1),
@@ -260,7 +260,7 @@ void printMap(int Code, coordS coo) {
                                     (curx - 1));
                     else
                         putimage_withalpha(
-                            NULL, npimg[5],
+                            nullptr, npimg[5],
                             LGGraphics::windowData.maplocX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
                                     (cury - 1),
@@ -275,7 +275,7 @@ void printMap(int Code, coordS coo) {
                 case 5: {
                     /* swamp */
                     putimage_withalpha(
-                        NULL, npimg[11],
+                        nullptr, npimg[11],
                         LGGraphics::windowData.maplocX +
                             int(blockWidth + LGGraphics::zoomX(2)) * (cury - 1),
                         LGGraphics::windowData.maplocY +
@@ -291,7 +291,7 @@ void printMap(int Code, coordS coo) {
                     /* lookout */
                     if (isVisible(curx, cury, Code))
                         putimage_withalpha(
-                            NULL, npimg[12],
+                            nullptr, npimg[12],
                             LGGraphics::windowData.maplocX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
                                     (cury - 1),
@@ -300,7 +300,7 @@ void printMap(int Code, coordS coo) {
                                     (curx - 1));
                     else
                         putimage_withalpha(
-                            NULL, npimg[5],
+                            nullptr, npimg[5],
                             LGGraphics::windowData.maplocX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
                                     (cury - 1),
@@ -313,7 +313,7 @@ void printMap(int Code, coordS coo) {
                     /* observatory */
                     if (isVisible(curx, cury, Code))
                         putimage_withalpha(
-                            NULL, npimg[13],
+                            nullptr, npimg[13],
                             LGGraphics::windowData.maplocX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
                                     (cury - 1),
@@ -322,7 +322,7 @@ void printMap(int Code, coordS coo) {
                                     (curx - 1));
                     else
                         putimage_withalpha(
-                            NULL, npimg[5],
+                            nullptr, npimg[5],
                             LGGraphics::windowData.maplocX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
                                     (cury - 1),
@@ -336,7 +336,7 @@ void printMap(int Code, coordS coo) {
                 if (gameMap[curx][cury].type == 0 &&
                     gameMap[curx][cury].army == 0) {
                     putimage_withalpha(
-                        NULL, npimg[8],
+                        nullptr, npimg[8],
                         LGGraphics::windowData.maplocX +
                             int(blockWidth + LGGraphics::zoomX(2)) * (cury - 1),
                         LGGraphics::windowData.maplocY +
@@ -344,7 +344,7 @@ void printMap(int Code, coordS coo) {
                                 (curx - 1));
                 } else {
                     putimage_withalpha(
-                        NULL, npimg[7],
+                        nullptr, npimg[7],
                         LGGraphics::windowData.maplocX +
                             int(blockWidth + LGGraphics::zoomX(2)) * (cury - 1),
                         LGGraphics::windowData.maplocY +
@@ -395,7 +395,7 @@ void printMap(int Code, coordS coo) {
                     int(blockHeight + LGGraphics::zoomY(2)) * (coo.x - 1),
                 int(blockWidth), int(blockHeight));
         // putimage_withalpha(
-        //     NULL, npimg[6],
+        //     nullptr, npimg[6],
         //     LGGraphics::windowData.maplocX +
         //         int(blockWidth + LGGraphics::zoomX(2)) * (coo.y - 1),
         //     LGGraphics::windowData.maplocY +
@@ -425,15 +425,15 @@ void createOptions(int type, int h) {
     setfillcolor(plcol);
     bar(LGGraphics::zoomX(5), h + LGGraphics::zoomY(165), LGGraphics::zoomX(35),
         h + LGGraphics::zoomY(195));
-    putimage_withalpha(NULL, npimg[3], 0, h);
-    putimage_withalpha(NULL, npimg[4], 0, h + LGGraphics::zoomY(40));
-    putimage_withalpha(NULL, npimg[2], 0, h + LGGraphics::zoomY(80));
-    putimage_withalpha(NULL, npimg[1], 0, h + LGGraphics::zoomY(120));
-    putimage_withalpha(NULL, npimg[8], 0, h + LGGraphics::zoomY(200));
-    putimage_withalpha(NULL, npimg[7], 0, h + LGGraphics::zoomY(240));
-    putimage_withalpha(NULL, npimg[11], 0, h + LGGraphics::zoomY(280));
-    putimage_withalpha(NULL, npimg[12], 0, h + LGGraphics::zoomY(320));
-    putimage_withalpha(NULL, npimg[13], 0, h + LGGraphics::zoomY(360));
+    putimage_withalpha(nullptr, npimg[3], 0, h);
+    putimage_withalpha(nullptr, npimg[4], 0, h + LGGraphics::zoomY(40));
+    putimage_withalpha(nullptr, npimg[2], 0, h + LGGraphics::zoomY(80));
+    putimage_withalpha(nullptr, npimg[1], 0, h + LGGraphics::zoomY(120));
+    putimage_withalpha(nullptr, npimg[8], 0, h + LGGraphics::zoomY(200));
+    putimage_withalpha(nullptr, npimg[7], 0, h + LGGraphics::zoomY(240));
+    putimage_withalpha(nullptr, npimg[11], 0, h + LGGraphics::zoomY(280));
+    putimage_withalpha(nullptr, npimg[12], 0, h + LGGraphics::zoomY(320));
+    putimage_withalpha(nullptr, npimg[13], 0, h + LGGraphics::zoomY(360));
     xyprintf(LGGraphics::zoomX(20), h + LGGraphics::zoomY(180), "40");
     for (int i = 1; i <= 13; ++i) delimage(npimg[i]);
     settextjustify(LEFT_TEXT, TOP_TEXT);
@@ -727,7 +727,7 @@ void initMaps() {
                  0, 2500,      string()};
     std::vector<string> files;
     getAllFiles("maps", files, ".ini");
-    for (auto iniFile : files) {
+    for (const auto& iniFile : files) {
         string s = iniFile.substr(0, iniFile.size() - 4);
         wstring chin;
         wstring engn, auth;

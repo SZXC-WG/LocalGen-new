@@ -264,7 +264,7 @@ inline __attribute__((always_inline)) void Page::run() {
         if (!parentPage)
             display(parentPage->pageImage);
         else
-            display(NULL);
+            display(nullptr);
     }
 }
 }  // namespace page

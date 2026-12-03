@@ -91,16 +91,16 @@ struct Single {
           fontHeight(_fH),
           fontWidth(_fW) {};
 
-    int width(ege::PIMAGE _pimg = NULL) {
+    int width(ege::PIMAGE _pimg = nullptr) {
         setfont(fontHeight, fontWidth, font.c_str(), _pimg);
         return textwidth(text.c_str(), _pimg);
     }
-    int height(ege::PIMAGE _pimg = NULL) {
+    int height(ege::PIMAGE _pimg = nullptr) {
         setfont(fontHeight, fontWidth, font.c_str(), _pimg);
         return textheight(text.c_str(), _pimg);
     }
 
-    void print(int _X, int _Y, ege::PIMAGE _pimg = NULL) {
+    void print(int _X, int _Y, ege::PIMAGE _pimg = nullptr) {
         ege::setcolor(color, _pimg);
         ege::setfont(fontHeight, fontWidth, font.c_str(), _pimg);
         ege::outtextxy(_X, _Y, text.c_str(), _pimg);
@@ -131,16 +131,16 @@ struct VarInt {
           fontHeight(_fH),
           fontWidth(_fW) {};
 
-    int width(ege::PIMAGE _pimg = NULL) {
+    int width(ege::PIMAGE _pimg = nullptr) {
         setfont(fontHeight, fontWidth, font.c_str(), _pimg);
         return textwidth(std::to_wstring(*var).c_str(), _pimg);
     }
-    int height(ege::PIMAGE _pimg = NULL) {
+    int height(ege::PIMAGE _pimg = nullptr) {
         setfont(fontHeight, fontWidth, font.c_str(), _pimg);
         return textheight(std::to_wstring(*var).c_str(), _pimg);
     }
 
-    void print(int _X, int _Y, ege::PIMAGE _pimg = NULL) {
+    void print(int _X, int _Y, ege::PIMAGE _pimg = nullptr) {
         setcolor(color, _pimg);
         setfont(fontHeight, fontWidth, font.c_str(), _pimg);
         outtextxy(_X, _Y, (sbText + std::to_wstring(*var)).c_str(), _pimg);
@@ -167,18 +167,18 @@ struct Line {
     void pop_front() { text.pop_front(); }
     void pop_back() { text.pop_back(); }
 
-    int width(ege::PIMAGE _pimg = NULL) {
+    int width(ege::PIMAGE _pimg = nullptr) {
         int ret = 0;
         for (auto& t : text) ret += t.width(_pimg);
         return ret;
     }
-    int height(ege::PIMAGE _pimg = NULL) {
+    int height(ege::PIMAGE _pimg = nullptr) {
         int ret = 0;
         for (auto& t : text) ret = std::max(ret, t.height(_pimg));
         return ret;
     }
 
-    void print(int _X, int _Y, ege::PIMAGE _pimg = NULL) {
+    void print(int _X, int _Y, ege::PIMAGE _pimg = nullptr) {
         int x = _X, y = _Y;
         for (auto& t : text) {
             t.print(x, y, _pimg);
@@ -220,7 +220,7 @@ class Rect {
     Rect(Rect&& but);
     Rect(const Rect& but);
     inline Rect& draw();
-    inline Rect& display(ege::PIMAGE pimg = NULL);
+    inline Rect& display(ege::PIMAGE pimg = nullptr);
     inline Rect& size(int _width, int _height);
     inline Rect& bgcolor(ege::color_t _color);
     inline Rect& textcolor(ege::color_t _color);
@@ -271,7 +271,7 @@ class Circ {
     Circ(Circ&& but);
     Circ(const Circ& but);
     inline Circ& draw();
-    inline Circ& display(ege::PIMAGE pimg = NULL);
+    inline Circ& display(ege::PIMAGE pimg = nullptr);
     inline Circ& radius(int _radius);
     inline Circ& bgcolor(ege::color_t _color);
     inline Circ& textcolor(ege::color_t _color);
@@ -314,7 +314,7 @@ class Rect {
     explicit Rect();
     ~Rect();
     inline Rect& draw();
-    inline Rect& display(ege::PIMAGE pimg = NULL);
+    inline Rect& display(ege::PIMAGE pimg = nullptr);
     inline int gwidth();
     inline int gheight();
     inline std::pair<int, int> gsize();
@@ -347,7 +347,7 @@ struct RectWithText {
     SZXC_DEPRECATED inline RectWithText& detect();
     inline bool detect(ege::mouse_msg _mouse);
     inline RectWithText& draw();
-    inline RectWithText& display(int _X, int _Y, ege::PIMAGE pimg = NULL);
+    inline RectWithText& display(int _X, int _Y, ege::PIMAGE pimg = nullptr);
 };
 
 }  // namespace checkbox
@@ -414,9 +414,9 @@ struct ScrBar {
 class Page {
    public:
     // specify class types
-    typedef Item item_t;
-    typedef std::vector<item_t> ctn_t;
-    typedef ScrBar scroll_t;
+    using item_t = Item;
+    using ctn_t = std::vector<item_t>;
+    using scroll_t = ScrBar;
 
    private:
     ege::PIMAGE pageImage;
@@ -432,7 +432,7 @@ class Page {
     bool enableVBar, enableHBar;
 
    public:
-    Page() : pageImage(ege::newimage()), parentPage(NULL) {};
+    Page() : pageImage(ege::newimage()), parentPage(nullptr) {};
     Page(Page* _parent) : pageImage(ege::newimage()), parentPage(_parent) {};
     Page(Page* _parent, int _sizeX, int _sizeY, int _locX, int _locY)
         : sizeX(_sizeX),

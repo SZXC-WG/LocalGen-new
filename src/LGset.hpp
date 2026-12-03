@@ -64,8 +64,8 @@ inline bool check() {
         if (FileHandle == INVALID_HANDLE_VALUE &&
             GetLastError() == ERROR_FILE_NOT_FOUND) {
             HANDLE hFile =
-                CreateFileW(settingFile.c_str(), 0, 0, NULL, CREATE_ALWAYS,
-                            FILE_ATTRIBUTE_HIDDEN, NULL);
+                CreateFileW(settingFile.c_str(), 0, 0, nullptr, CREATE_ALWAYS,
+                            FILE_ATTRIBUTE_HIDDEN, nullptr);
             CloseHandle(hFile);
             return true;
         } else
@@ -77,8 +77,8 @@ inline void read() {
     if (settingLength == 0) settingLength = getBuf().size();
     if (check()) write();
     HANDLE hFile =
-        CreateFileW(settingFile.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
-                    OPEN_EXISTING, FILE_ATTRIBUTE_HIDDEN, NULL);
+        CreateFileW(settingFile.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                    OPEN_EXISTING, FILE_ATTRIBUTE_HIDDEN, nullptr);
     if (hFile == INVALID_HANDLE_VALUE)
         MessageBoxW(
             getHWnd(),
@@ -87,7 +87,7 @@ inline void read() {
     vector<wchar_t> buf(settingLength * 2);
     DWORD dwReadedSize;
     bool f = ReadFile(hFile, buf.data(), settingLength * sizeof(wchar_t),
-                      &dwReadedSize, NULL);
+                      &dwReadedSize, nullptr);
     if (!f) {
         MessageBoxW(
             getHWnd(),
@@ -141,8 +141,8 @@ inline void read() {
 inline void write() {
     vector<wchar_t> buf = getBuf();
     HANDLE hFile =
-        CreateFileW(settingFile.c_str(), GENERIC_WRITE, FILE_SHARE_WRITE, NULL,
-                    OPEN_ALWAYS, FILE_ATTRIBUTE_HIDDEN, NULL);
+        CreateFileW(settingFile.c_str(), GENERIC_WRITE, FILE_SHARE_WRITE, nullptr,
+                    OPEN_ALWAYS, FILE_ATTRIBUTE_HIDDEN, nullptr);
     if (hFile == INVALID_HANDLE_VALUE)
         MessageBoxW(
             getHWnd(),
@@ -151,7 +151,7 @@ inline void write() {
     SetFilePointer(hFile, 0, 0, FILE_BEGIN);
     DWORD dwWritedDataSize;
     bool f = WriteFile(hFile, buf.data(), buf.size() * sizeof(wchar_t),
-                       &dwWritedDataSize, NULL);
+                       &dwWritedDataSize, nullptr);
     if (!f) {
         MessageBoxW(
             getHWnd(),

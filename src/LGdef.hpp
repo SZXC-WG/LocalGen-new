@@ -28,6 +28,11 @@
 /** C/C++ string operations **/
 #include <cstring>
 #include <string>
+/** C/C++ fixed-width integers & conversions **/
+#include <cstdint>
+#include <cstdlib>
+/** C/C++ time operations **/
+#include <ctime>
 /** C++ random library **/
 #include <random>
 /** C++ time library **/
@@ -166,8 +171,8 @@ using f128 = float128_t;
 
 /**** constants ****/
 
-constexpr int dx[5] = {0, -1, 0, 1, 0};
-constexpr int dy[5] = {0, 0, -1, 0, 1};
+inline constexpr int dx[5] = {0, -1, 0, 1, 0};
+inline constexpr int dy[5] = {0, 0, -1, 0, 1};
 constexpr char NUM_s[20] = {
     0,   'H', 'K', 'W', 'L', 'M',
     'Q', 'I', 'G', 'B', 'N', 'T'};  // number suffixes; 10^2<->10^12
@@ -596,7 +601,7 @@ struct turnStatS {
     int plain, city, mount, swamp, desert;
     long long army;
     coordS focus, coo;
-    inline int gtot() { return plain + city + mount + swamp + desert; }
+    inline int gtot() const { return plain + city + mount + swamp + desert; }
     inline long long gaih() {
         if (gmp(coo) != id) return 0;
         return gma(coo);

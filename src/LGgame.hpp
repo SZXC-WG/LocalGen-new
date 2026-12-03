@@ -458,20 +458,20 @@ void LGgame::printAnalysis() {
     static const auto ulLand = [&]() -> long long {
         long long upperLimit = 0;
         for (int i = LGgame::playerCnt; i >= 1; --i)
-            for (auto x : gameStats[i])
+            for (const auto& x : gameStats[i])
                 upperLimit = max(upperLimit, (long long)x.gtot());
         return upperLimit;
     };
     static const auto ulArmy = [&]() -> long long {
         long long upperLimit = 0;
         for (int i = LGgame::playerCnt; i >= 1; --i)
-            for (auto x : gameStats[i]) upperLimit = max(upperLimit, x.army);
+            for (const auto& x : gameStats[i]) upperLimit = max(upperLimit, x.army);
         return upperLimit;
     };
     static const auto ulCity = [&]() -> long long {
         long long upperLimit = 0;
         for (int i = LGgame::playerCnt; i >= 1; --i)
-            for (auto x : gameStats[i])
+            for (const auto& x : gameStats[i])
                 upperLimit = max(
                     upperLimit,
                     (long long)(x.city +

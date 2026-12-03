@@ -22,11 +22,11 @@ _GLIB_NAMESPACE_HEAD
 namespace images {
 
 void copy(ege::PIMAGE& dstimg, ege::PIMAGE& srcimg) {
-    if (dstimg == NULL || srcimg == NULL) return;
+    if (dstimg == nullptr || srcimg == nullptr) return;
     getimage(dstimg, srcimg, 0, 0, getwidth(srcimg), getheight(srcimg));
 }
 void zoom(ege::PIMAGE& pimg, int zoomWidth, int zoomHeight) {
-    if ((pimg == NULL) ||
+    if ((pimg == nullptr) ||
         (zoomWidth == getwidth(pimg) && zoomHeight == getheight(pimg)))
         return;
 

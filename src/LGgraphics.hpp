@@ -23,7 +23,7 @@ bool FullScreen(HWND hwnd, int fullscreenWidth, int fullscreenHeight,
     bool isChangeSuccessful;
     RECT windowBoundary;
 
-    EnumDisplaySettings(NULL, 0, &fullscreenSettings);
+    EnumDisplaySettings(nullptr, 0, &fullscreenSettings);
     fullscreenSettings.dmPelsWidth = fullscreenWidth;
     fullscreenSettings.dmPelsHeight = fullscreenHeight;
     fullscreenSettings.dmBitsPerPel = colourBits;
@@ -60,7 +60,7 @@ void inputMapData(int a, int b, int c, int d) {
 }
 void initWindowSize() {
     initgraph(800, 600, INIT_RENDERMANUAL | INIT_UNICODE);
-    ege_enable_aa(true, NULL);
+    ege_enable_aa(true, nullptr);
     setcaption(L"LocalGen v" VER_STRING " Window Size Selection");
     setbkcolor(bgColor);
     setbkcolor_f(bgColor);
@@ -78,7 +78,7 @@ void initWindowSize() {
     setcolor(WHITE);
     xyprintf(250, 150, L"generals.io");
     images::zoom(iconImg, 256, 256);
-    putimage_withalpha(NULL, iconImg, 500, 10, 0, 0, getwidth(iconImg),
+    putimage_withalpha(nullptr, iconImg, 500, 10, 0, 0, getwidth(iconImg),
                        getheight(iconImg));
     setfont(20, 0, "Lucida Fax");
     xyprintf(500 + getwidth(iconImg) / 2, 10 + getheight(iconImg) + 20 / 2 + 10,
@@ -231,7 +231,7 @@ WelcomePageStartLabel:;
     getimage(zfavi, "PNG", "IMAGE_FAVICON");
     images::zoom(zfavi, 256 * 1.8 * windowData.zoomX,
                  256 * 1.8 * windowData.zoomY);
-    putimage_withalpha(NULL, zfavi, 100 * windowData.zoomX,
+    putimage_withalpha(nullptr, zfavi, 100 * windowData.zoomX,
                        50 * windowData.zoomY, 0, 0, getwidth(zfavi),
                        getheight(zfavi));
     delimage(zfavi);
@@ -422,8 +422,8 @@ void settingsPage() {
             // fflush(stdout);
         }
         cleardevice();
-        p_settings.display(NULL);
-        for (auto it : p_settings.gContent()) {
+        p_settings.display(nullptr);
+        for (const auto& it : p_settings.gContent()) {
             switch (it.iType) {
                 case page::ItemType::SUBPAGE: {
                     it.info.subPage;

@@ -239,8 +239,6 @@ struct MapInfoS {
     int mountaincnt;  // count of mountains of map
     int plaincnt;     // count of plains of map
     string mapFile;   // map file name (stored in 'maps' folder)
-    MapInfoS() = default;
-    ~MapInfoS() = default;
 };
 
 /**

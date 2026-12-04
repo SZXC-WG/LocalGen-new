@@ -397,16 +397,7 @@ int GAME() {
         // LGgame::robotId[i] = mtrd() % 100 + 400;
         // LGgame::robotId[i] = mtrd() % 200 + 300;
         // LGgame::robotId[i] = mtrd() % 100 + 300;
-        if (300 <= LGgame::robotId[i] && LGgame::robotId[i] < 400)
-            zlyBot::initBot(i);
-        if (400 <= LGgame::robotId[i] && LGgame::robotId[i] < 500)
-            szlyBot::initBot(i);
-        if (500 <= LGgame::robotId[i] && LGgame::robotId[i] < 600)
-            zlyBot_v2::initBot(i);
-        if (600 <= LGgame::robotId[i] && LGgame::robotId[i] < 700)
-            gcBot::initBot(i);
-        if (700 <= LGgame::robotId[i] && LGgame::robotId[i] < 800)
-            zlyBot_v2_1::initBot(i);
+        LGbot::initBot(i, LGgame::robotId[i]);
     }
 
     // init generals
@@ -642,82 +633,15 @@ int GAME() {
             }
             for (int i = 2; i <= LGgame::playerCnt; ++i) {
                 if (!LGgame::isAlive[i]) continue;
-                switch (LGgame::robotId[i]) {
-                    case 0 ... 99:
-                        mv = smartRandomBot::calcNextMove(
-                            i, LGgame::playerFocus[i]);
-                        if (!LGgame::checkMove(mv)) {
-                            LGreplay::Movement mov(mv);
-                            LGreplay::wreplay.newMove(mov);
-                            LGgame::inlineMove.push_back(mv);
-                            LGgame::playerFocus[i] = mv.to;
-                        }
-                        break;
-                    case 100 ... 199:
-                        mv = xrzBot::calcNextMove(i, LGgame::playerFocus[i]);
-                        if (!LGgame::checkMove(mv)) {
-                            LGreplay::Movement mov(mv);
-                            LGreplay::wreplay.newMove(mov);
-                            LGgame::inlineMove.push_back(mv);
-                            LGgame::playerFocus[i] = mv.to;
-                        }
-                        break;
-                    case 200 ... 299:
-                        mv = xiaruizeBot::calcNextMove(i,
-                                                       LGgame::playerFocus[i]);
-                        if (!LGgame::checkMove(mv)) {
-                            LGreplay::Movement mov(mv);
-                            LGreplay::wreplay.newMove(mov);
-                            LGgame::inlineMove.push_back(mv);
-                            LGgame::playerFocus[i] = mv.to;
-                        }
-                        break;
-                    case 300 ... 399:
-                        mv = zlyBot::calcNextMove(i, LGgame::playerFocus[i]);
-                        if (!LGgame::checkMove(mv)) {
-                            LGreplay::Movement mov(mv);
-                            LGreplay::wreplay.newMove(mov);
-                            LGgame::inlineMove.push_back(mv);
-                            LGgame::playerFocus[i] = mv.to;
-                        }
-                        break;
-                    case 400 ... 499:
-                        mv = szlyBot::calcNextMove(i, LGgame::playerFocus[i]);
-                        if (!LGgame::checkMove(mv)) {
-                            LGreplay::Movement mov(mv);
-                            LGreplay::wreplay.newMove(mov);
-                            LGgame::inlineMove.push_back(mv);
-                            LGgame::playerFocus[i] = mv.to;
-                        }
-                        break;
-                    case 500 ... 599:
-                        mv = zlyBot_v2::calcNextMove(i, LGgame::playerFocus[i]);
-                        if (!LGgame::checkMove(mv)) {
-                            LGreplay::Movement mov(mv);
-                            LGreplay::wreplay.newMove(mov);
-                            LGgame::inlineMove.push_back(mv);
-                            LGgame::playerFocus[i] = mv.to;
-                        }
-                        break;
-                    case 600 ... 699:
-                        mv = gcBot::calcNextMove(i, LGgame::playerFocus[i]);
-                        if (!LGgame::checkMove(mv)) {
-                            LGreplay::Movement mov(mv);
-                            LGreplay::wreplay.newMove(mov);
-                            LGgame::inlineMove.push_back(mv);
-                            LGgame::playerFocus[i] = mv.to;
-                        }
-                        break;
-                    case 700 ... 799:
-                        mv = zlyBot_v2_1::calcNextMove(i,
-                                                       LGgame::playerFocus[i]);
-                        if (!LGgame::checkMove(mv)) {
-                            LGreplay::Movement mov(mv);
-                            LGreplay::wreplay.newMove(mov);
-                            LGgame::inlineMove.push_back(mv);
-                            LGgame::playerFocus[i] = mv.to;
-                        }
-                        break;
+                if (const LGbot::Entry* bot =
+                        LGbot::find(LGgame::robotId[i])) {
+                    mv = bot->calc(i, LGgame::playerFocus[i]);
+                    if (!LGgame::checkMove(mv)) {
+                        LGreplay::Movement mov(mv);
+                        LGreplay::wreplay.newMove(mov);
+                        LGgame::inlineMove.push_back(mv);
+                        LGgame::playerFocus[i] = mv.to;
+                    }
                 }
             }
             LGgame::flushMove();

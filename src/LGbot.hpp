@@ -31,4 +31,49 @@ string botName[] = {
     "szlyBot", "zlyBot v2",      "gcBot",  "zlyBot v2.1", "gjrBot",
 };
 
+/**
+ * @brief Maps a robotId range to a bot.
+ *
+ * The ranges must stay aligned with botName[], which ranklist() indexes as
+ * botName[robotId / 100 + 1].
+ */
+namespace LGbot {
+
+struct Entry {
+    int lo, hi;           ///< inclusive robotId range
+    void (*init)(int);    ///< per-bot state initialiser, nullptr if stateless
+    moveS (*calc)(int, coordS);  ///< calcNextMove(id, focus)
+};
+
+inline constexpr Entry table[] = {
+    {0, 99, nullptr, smartRandomBot::calcNextMove},
+    {100, 199, nullptr, xrzBot::calcNextMove},
+    {200, 299, nullptr, xiaruizeBot::calcNextMove},
+    {300, 399, zlyBot::initBot, zlyBot::calcNextMove},
+    {400, 499, szlyBot::initBot, szlyBot::calcNextMove},
+    {500, 599, zlyBot_v2::initBot, zlyBot_v2::calcNextMove},
+    {600, 699, gcBot::initBot, gcBot::calcNextMove},
+    {700, 799, zlyBot_v2_1::initBot, zlyBot_v2_1::calcNextMove},
+};
+
+/**
+ * @brief Look up the bot owning @p robotId.
+ * @return nullptr when no bot claims that id.
+ */
+inline const Entry* find(int robotId) {
+    for (const Entry& e : table)
+        if (e.lo <= robotId && robotId <= e.hi) return &e;
+    return nullptr;
+}
+
+/**
+ * @brief Initialise the per-bot state of player @p id, if its bot has any.
+ */
+inline void initBot(int id, int robotId) {
+    if (const Entry* e = find(robotId))
+        if (e->init) e->init(id);
+}
+
+}  // namespace LGbot
+
 #endif  // LGBOT_HPP_

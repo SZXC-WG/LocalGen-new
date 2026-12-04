@@ -6,10 +6,15 @@
 #     (-static -static-libgcc -mwindows) and compiles a Win32 .rc resource,
 #     so an MSVC / clang-cl toolchain cannot be used: the project needs a
 #     MinGW-w64 GCC driver plus windres.
-#   * ege/lib/libgraphics.a is a PREBUILT static library. Its objects are
+#   * ege/ is a git submodule pointing at x-ege/xege-sdk, pinned to the EGE
+#     24.04 SDK commit. The prebuilt static library therefore lives at
+#     ege/lib/mingw64/mingw-w64-gcc-8.1.0-x86_64/libgraphics.a. Its objects are
 #     x86_64 COFF (IMAGE_FILE_MACHINE_AMD64) built against the msvcrt runtime,
 #     therefore the MSYS2 *MINGW64* environment must be used (UCRT64/CLANG64
-#     would mix two different C runtimes).
+#     would mix two different C runtimes). A checkout without
+#     `submodules: recursive` leaves ege/ empty, which is why the checkout
+#     below enables it and a dedicated step re-checks both the version and the
+#     archive.
 #   * increment_build_number.cmake hardcodes <source>/build/LocalGen.rc and
 #     <source>/build_number.txt. CMakeLists.txt additionally configures
 #     ${PROJECT_BINARY_DIR}/LocalGen.rc at *configure* time, when BUILD_NUMBER
@@ -53,10 +58,31 @@ jobs:
         shell: msys2 {0}
 
     steps:
+      # ege/ is a submodule, so a plain checkout would leave the build without
+      # headers or the static library.
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          submodules: recursive
+
+      # Guards the two things a broken submodule state hides: an empty ege/
+      # (submodule not initialised) and a pin that drifted off the 24.04 SDK
+      # this project is written against.
+      - name: Verify EGE submodule (24.04)
+        run: |
+          version="$(sed -n 's/^#define[[:space:]]\{1,\}EGE_VERSION[[:space:]]\{1,\}"\([^"]*\)".*/\1/p' ege/include/ege.h | head -n 1)"
+          lib="ege/lib/mingw64/mingw-w64-gcc-8.1.0-x86_64/libgraphics.a"
+          echo "EGE_VERSION: ${version:-<none>}"
+          if [ ! -f "$lib" ]; then
+            echo "::error title=EGE library missing::Expected $lib - run 'git submodule update --init --recursive'."
+            exit 1
+          fi
+          if [ "$version" != "24.04" ]; then
+            echo "::error title=Unexpected EGE version::This project targets EGE 24.04 but the submodule is at '${version:-<unknown>}'."
+            exit 1
+          fi
+          echo "OK: EGE 24.04 headers and the MinGW-w64 x86_64 static library are present."
 
       # Installs an x86_64 MinGW-w64 GCC (g++ + binutils/windres), make and
       # CMake into the MINGW64 environment. The action caches the downloaded

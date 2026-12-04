@@ -1,0 +1,3 @@
+[submodule "ege"]
+	path = ege
+	url = https://github.com/x-ege/xege-sdk.git

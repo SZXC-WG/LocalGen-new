@@ -27,6 +27,13 @@ First, check your [MinGW-w64](https://mingw-w64.org/) installation and make sure
 
 Assuming you have cloned the project and switched to its directory in the terminal, initialize with the following command:
 
+> [!IMPORTANT]
+> `ege/` is a git submodule pinned to the [EGE 24.04 SDK](https://github.com/x-ege/xege-sdk). Clone with `--recursive`, or fetch it afterwards, otherwise the EGE headers and the prebuilt `libgraphics.a` are missing:
+>
+> ```bash
+> git submodule update --init --recursive
+> ```
+
 ```bash
 mkdir build
 cd build

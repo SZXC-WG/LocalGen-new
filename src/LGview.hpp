@@ -190,6 +190,76 @@ inline void ranklist(bool print) {
 
 
 /**
+ * @brief Parameters of the status bar.
+ */
+struct HudBar {
+    int turn;                ///< turn number in the turn box
+    char turnSuffix;         ///< printed after the turn, '.' or '\0'
+    bool wide;               ///< wide strings instead of narrow ones
+    bool showSpeed;          ///< draw the real-speed box
+    long double speedShown;  ///< printed in the real-speed box
+    long double speedWidth;  ///< value the real-speed box is sized for
+};
+
+/**
+ * @brief Draw the FPS / turn / real-speed status bar.
+ */
+inline void drawHudBar(const HudBar& hud) {
+    static int fpslen, turnlen, rspeedlen;
+    const int right = 1600 * LGGraphics::windowData.zoomX;
+    const int h = 20 * LGGraphics::windowData.zoomY;
+    const int sp = hud.showSpeed ? rspeedlen + 10 : 0;
+
+    setfillcolor(LGGraphics::bgColor);
+    bar(right - sp - fpslen - 10 - turnlen - 10, 0, right, h);
+    setfont(h, 0, LGset::mainFontName.c_str());
+
+    if (hud.wide) {
+        fpslen = textwidth((L"FPS: " + to_wstring(getfps())).c_str());
+        turnlen = textwidth((L"Turn " + to_wstring(hud.turn) + L".").c_str());
+        if (hud.showSpeed)
+            rspeedlen =
+                textwidth((L"Real Speed: " + to_wstring(hud.speedWidth)).c_str());
+    } else {
+        fpslen = textwidth(("FPS: " + to_string(getfps())).c_str());
+        turnlen = textwidth(("Turn " + to_string(hud.turn) + ".").c_str());
+        if (hud.showSpeed)
+            rspeedlen =
+                textwidth(("Real Speed: " + to_string(hud.speedWidth)).c_str());
+    }
+
+    if (hud.showSpeed) {
+        setfillcolor(GREEN);
+        bar(right - sp, 0, right, h);
+        rectangle(right - sp, 0, right, h);
+    }
+    setfillcolor(RED);
+    bar(right - sp - fpslen - 10, 0, right - sp, h);
+    rectangle(right - sp - fpslen - 10, 0, right - sp, h);
+    setfillcolor(BLUE);
+    bar(right - sp - fpslen - 10 - turnlen - 10, 0, right - sp - fpslen - 10, h);
+    rectangle(right - sp - fpslen - 10 - turnlen - 10, 0,
+              right - sp - fpslen - 10, h);
+
+    settextjustify(CENTER_TEXT, TOP_TEXT);
+    if (hud.wide) {
+        if (hud.showSpeed)
+            xyprintf(right - rspeedlen / 2 - 5, 0, L"Real Speed: %Lf",
+                     hud.speedShown);
+        xyprintf(right - sp - fpslen / 2 - 5, 0, L"FPS: %f", getfps());
+        xyprintf(right - sp - fpslen - 10 - turnlen / 2 - 5, 0, L"Turn %d%c",
+                 hud.turn, hud.turnSuffix);
+    } else {
+        if (hud.showSpeed)
+            xyprintf(right - rspeedlen / 2 - 5, 0, "Real Speed: %Lf",
+                     hud.speedShown);
+        xyprintf(right - sp - fpslen / 2 - 5, 0, "FPS: %f", getfps());
+        xyprintf(right - sp - fpslen - 10 - turnlen / 2 - 5, 0, "Turn %d%c",
+                 hud.turn, hud.turnSuffix);
+    }
+}
+
+/**
  * @brief Draw the three analysis graphs (land / army / city).
  *
  * Incremental: each call draws only the segment added since the previous

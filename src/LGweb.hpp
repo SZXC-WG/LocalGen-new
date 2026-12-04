@@ -362,56 +362,12 @@ int LGserver::GAME() {
                 cleardevice();
                 printMap(LGgame::cheatCode, LGgame::playerCoo[0]);
                 LGgame::ranklist(true);
-                int screenszr = 1600 * LGGraphics::windowData.zoomX;
-                static int fpslen;
-                static int turnlen;
-                static int rspeedlen;
-                setfillcolor(LGGraphics::bgColor);
-                bar(screenszr - rspeedlen - 10 - fpslen - 10 - turnlen - 10, 0,
-                    screenszr, 20 * LGGraphics::windowData.zoomY);
-                setfont(20 * LGGraphics::windowData.zoomY, 0,
-                        LGset::mainFontName.c_str());
-                timePassed =
-                    std::chrono::steady_clock::now().time_since_epoch() -
-                    LGgame::beginTime;
-                fpslen = textwidth(("FPS: " + to_string(getfps())).c_str());
-                turnlen = textwidth(
-                    ("Turn " + to_string(LGgame::curTurn) + ".").c_str());
-                rspeedlen =
-                    textwidth(("Real Speed: " +
-                               to_string(LGgame::curTurn * 1.0L /
-                                         (timePassed.count() / 1000000000.0L)))
-                                  .c_str());
-                setfillcolor(RED);
-                setfillcolor(GREEN);
-                bar(screenszr - rspeedlen - 10, 0, screenszr,
-                    20 * LGGraphics::windowData.zoomY);
-                rectangle(screenszr - rspeedlen - 10, 0, screenszr,
-                          20 * LGGraphics::windowData.zoomY);
-                setfillcolor(RED);
-                bar(screenszr - rspeedlen - 10 - fpslen - 10, 0,
-                    screenszr - rspeedlen - 10,
-                    20 * LGGraphics::windowData.zoomY);
-                rectangle(screenszr - rspeedlen - 10 - fpslen - 10, 0,
-                          screenszr - rspeedlen - 10,
-                          20 * LGGraphics::windowData.zoomY);
-                setfillcolor(BLUE);
-                bar(screenszr - rspeedlen - 10 - fpslen - 10 - turnlen - 10, 0,
-                    screenszr - rspeedlen - 10 - fpslen - 10,
-                    20 * LGGraphics::windowData.zoomY);
-                rectangle(
-                    screenszr - rspeedlen - 10 - fpslen - 10 - turnlen - 10, 0,
-                    screenszr - rspeedlen - 10 - fpslen - 10,
-                    20 * LGGraphics::windowData.zoomY);
-                settextjustify(CENTER_TEXT, TOP_TEXT);
-                xyprintf(screenszr - rspeedlen / 2 - 5, 0, "Real Speed: %Lf",
-                         LGgame::curTurn * 1.0L /
-                             (timePassed.count() / 1000000000.0L));
-                xyprintf(screenszr - rspeedlen - 10 - fpslen / 2 - 5, 0,
-                         "FPS: %f", getfps());
-                xyprintf(
-                    screenszr - rspeedlen - 10 - fpslen - 10 - turnlen / 2 - 5,
-                    0, "Turn %d.", LGgame::curTurn);
+                LGview::drawHudBar(
+                    {LGgame::curTurn, '.', false, true,
+                     LGgame::curTurn * 1.0L /
+                         (timePassed.count() / 1'000'000'000.0L),
+                     LGgame::curTurn * 1.0L /
+                         (timePassed.count() / 1'000'000'000.0L)});
             }
         }
     }
@@ -826,56 +782,12 @@ int LGclient::GAME() {
                 cleardevice();
                 printMap(LGgame::cheatCode, LGgame::playerCoo[playerNumber]);
                 LGgame::ranklist(true);
-                int screenszr = 1600 * LGGraphics::windowData.zoomX;
-                static int fpslen;
-                static int turnlen;
-                static int rspeedlen;
-                setfillcolor(LGGraphics::bgColor);
-                bar(screenszr - rspeedlen - 10 - fpslen - 10 - turnlen - 10, 0,
-                    screenszr, 20 * LGGraphics::windowData.zoomY);
-                setfont(20 * LGGraphics::windowData.zoomY, 0,
-                        LGset::mainFontName.c_str());
-                timePassed =
-                    std::chrono::steady_clock::now().time_since_epoch() -
-                    LGgame::beginTime;
-                fpslen = textwidth((L"FPS: " + to_wstring(getfps())).c_str());
-                turnlen = textwidth(
-                    (L"Turn " + to_wstring(LGgame::curTurn) + L".").c_str());
-                rspeedlen =
-                    textwidth((L"Real Speed: " +
-                               to_wstring(LGgame::curTurn * 1.0L /
-                                          (timePassed.count() / 1000000000.0L)))
-                                  .c_str());
-                setfillcolor(RED);
-                setfillcolor(GREEN);
-                bar(screenszr - rspeedlen - 10, 0, screenszr,
-                    20 * LGGraphics::windowData.zoomY);
-                rectangle(screenszr - rspeedlen - 10, 0, screenszr,
-                          20 * LGGraphics::windowData.zoomY);
-                setfillcolor(RED);
-                bar(screenszr - rspeedlen - 10 - fpslen - 10, 0,
-                    screenszr - rspeedlen - 10,
-                    20 * LGGraphics::windowData.zoomY);
-                rectangle(screenszr - rspeedlen - 10 - fpslen - 10, 0,
-                          screenszr - rspeedlen - 10,
-                          20 * LGGraphics::windowData.zoomY);
-                setfillcolor(BLUE);
-                bar(screenszr - rspeedlen - 10 - fpslen - 10 - turnlen - 10, 0,
-                    screenszr - rspeedlen - 10 - fpslen - 10,
-                    20 * LGGraphics::windowData.zoomY);
-                rectangle(
-                    screenszr - rspeedlen - 10 - fpslen - 10 - turnlen - 10, 0,
-                    screenszr - rspeedlen - 10 - fpslen - 10,
-                    20 * LGGraphics::windowData.zoomY);
-                settextjustify(CENTER_TEXT, TOP_TEXT);
-                xyprintf(screenszr - rspeedlen / 2 - 5, 0, L"Real Speed: %Lf",
-                         LGgame::curTurn * 1.0L /
-                             (timePassed.count() / 1000000000.0L));
-                xyprintf(screenszr - rspeedlen - 10 - fpslen / 2 - 5, 0,
-                         L"FPS: %f", getfps());
-                xyprintf(
-                    screenszr - rspeedlen - 10 - fpslen - 10 - turnlen / 2 - 5,
-                    0, L"Turn %d.", LGgame::curTurn);
+                LGview::drawHudBar(
+                    {LGgame::curTurn, '.', true, true,
+                     LGgame::curTurn * 1.0L /
+                         (timePassed.count() / 1'000'000'000.0L),
+                     LGgame::curTurn * 1.0L /
+                         (timePassed.count() / 1'000'000'000.0L)});
             }
         }
     }

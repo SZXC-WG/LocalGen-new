@@ -1020,31 +1020,8 @@ void replayPage() {
         }
         cleardevice();
         printMap(1048575, {-1, -1});
-        const static int screenszr = 1600 * LGGraphics::windowData.zoomX;
-        static int fpslen;
-        static int turnlen;
-        setfillcolor(LGGraphics::bgColor);
-        bar(screenszr - 10 - fpslen - 10 - turnlen - 10, 0, screenszr,
-            20 * LGGraphics::windowData.zoomY);
-        setfont(20 * LGGraphics::windowData.zoomY, 0,
-                LGset::mainFontName.c_str());
-        fpslen = textwidth(("FPS: " + to_string(getfps())).c_str());
-        turnlen = textwidth(
-            ("Turn " + to_string(LGreplay::rreplay.curTurn) + ".").c_str());
-        setfillcolor(RED);
-        bar(screenszr - fpslen - 10, 0, screenszr,
-            20 * LGGraphics::windowData.zoomY);
-        rectangle(screenszr - fpslen - 10, 0, screenszr,
-                  20 * LGGraphics::windowData.zoomY);
-        setfillcolor(BLUE);
-        bar(screenszr - fpslen - 10 - turnlen - 10, 0, screenszr - fpslen - 10,
-            20 * LGGraphics::windowData.zoomY);
-        rectangle(screenszr - fpslen - 10 - turnlen - 10, 0,
-                  screenszr - fpslen - 10, 20 * LGGraphics::windowData.zoomY);
-        settextjustify(CENTER_TEXT, TOP_TEXT);
-        xyprintf(screenszr - fpslen / 2 - 5, 0, "FPS: %f", getfps());
-        xyprintf(screenszr - fpslen - 10 - turnlen / 2 - 5, 0, "Turn %d.",
-                 LGreplay::rreplay.curTurn);
+        LGview::drawHudBar({LGreplay::rreplay.curTurn, '.', false, false,
+                            0, 0});
         LGgame::statistics();
         LGgame::ranklist(true);
         jumpbut.display();

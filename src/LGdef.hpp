@@ -602,7 +602,7 @@ struct turnStatS {
     long long army;
     coordS focus, coo;
     inline int gtot() const { return plain + city + mount + swamp + desert; }
-    inline long long gaih() {
+    inline long long gaih() const {
         if (gmp(coo) != id) return 0;
         return gma(coo);
     }

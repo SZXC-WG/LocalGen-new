@@ -91,12 +91,17 @@ using i8 = int8_t;
 using i16 = int16_t;
 using i32 = int32_t;
 using i64 = int64_t;
-using i128 = __int128_t;
 using u8 = uint8_t;
 using u16 = uint16_t;
 using u32 = uint32_t;
 using u64 = uint64_t;
+/* GCC and Clang only provide __int128 on targets wide enough for it (x86_64,
+ * aarch64, ...), never on i686. No code currently uses these two aliases, so
+ * they are simply not defined where the type does not exist. */
+#if defined(__SIZEOF_INT128__)
+using i128 = __int128_t;
 using u128 = __uint128_t;
+#endif
 /* floatint-point types */
 #if __cplusplus < 202302L
 using f32 = double;  // float is rubbish

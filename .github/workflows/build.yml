@@ -225,6 +225,24 @@ jobs:
             exit 1
           fi
 
+      # The artifact is the assembled distribution, not the bare executable: the
+      # game reads font/, maps/ and sound/ from its own directory at runtime.
+      # upload-artifact derives the archive root from the common parent of the
+      # paths it is given, so the executable is placed next to the data
+      # directories here and the four top-level entries ship side by side. No
+      # staging directory is created: the copy is the only step.
+      - name: Stage artifact layout
+        run: |
+          for d in font maps sound; do
+            if [ ! -d "$d" ]; then
+              echo "::error title=Missing runtime data::$d/ not found in the workspace"
+              exit 1
+            fi
+          done
+          cp "$BUILD_DIR/LGen.exe" ./LGen.exe
+          ls -l LGen.exe
+          echo "data: font=$(ls -1 font | wc -l) maps=$(ls -1 maps | wc -l) sound=$(ls -1 sound | wc -l) files"
+
       # Turns a failed build into explicit, greppable error output plus a job
       # summary, instead of just "Process completed with exit code 1".
       - name: Surface build errors
@@ -260,7 +278,10 @@ jobs:
         with:
           name: LGen-windows-${{ matrix.arch }}
           path: |
-            build/LGen.exe
+            LGen.exe
+            font
+            maps
+            sound
             build.log
             configure.log
           if-no-files-found: ignore

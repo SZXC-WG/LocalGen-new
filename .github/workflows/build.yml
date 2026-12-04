@@ -68,8 +68,11 @@ jobs:
 
       # Guards the two things a broken submodule state hides: an empty ege/
       # (submodule not initialised) and a pin that drifted off the 24.04 SDK
-      # this project is written against.
+      # this project is written against. Runs before the MSYS2 setup step, so
+      # it must not rely on the job's default msys2 shell; windows-latest ships
+      # Git Bash, which is all this needs.
       - name: Verify EGE submodule (24.04)
+        shell: bash
         run: |
           version="$(sed -n 's/^#define[[:space:]]\{1,\}EGE_VERSION[[:space:]]\{1,\}"\([^"]*\)".*/\1/p' ege/include/ege.h | head -n 1)"
           lib="ege/lib/mingw64/mingw-w64-gcc-8.1.0-x86_64/libgraphics.a"

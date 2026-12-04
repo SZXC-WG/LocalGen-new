@@ -43,6 +43,7 @@ use the C++17 standard.
 #include "LGmaps.hpp"
 #include "LGreplay.hpp"
 #include "LGset.hpp"
+#include "LGview.hpp"
 #include "LGweb.hpp"
 #include "LGzipmap.hpp"
 

@@ -15,12 +15,19 @@ set_source_files_properties(${VERSIONINFO_OUTPUT_RC} PROPERTIES LANGUAGE RC)
 # 24.04 SDK, which ships prebuilt static libraries per architecture. Refresh
 # it with:
 #   git submodule update --init --recursive
-# The 24.04 SDK keeps the MinGW-w64 x86_64 archive under an architecture
-# specific directory, so both the headers and that path are checked here: a
-# missing or uninitialised submodule then fails at configure time with a hint,
-# instead of at link time with "cannot find -lgraphics".
+# The SDK keeps one archive per target ABI, so the directory is chosen from the
+# toolchain CMake was configured with; both the headers and that path are
+# checked here, so a missing or uninitialised submodule fails at configure time
+# with a hint instead of at link time with "cannot find -lgraphics".
 set(EGE_ROOT "${CMAKE_SOURCE_DIR}/ege")
-set(EGE_LIB_DIR "${EGE_ROOT}/lib/mingw64/mingw-w64-gcc-8.1.0-x86_64")
+
+if(NOT DEFINED EGE_LIB_DIR)
+    if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+        set(EGE_LIB_DIR "${EGE_ROOT}/lib/mingw64/mingw-w64-gcc-8.1.0-x86_64")
+    else()
+        set(EGE_LIB_DIR "${EGE_ROOT}/lib/devcpp/32")
+    endif()
+endif()
 
 if(NOT EXISTS "${EGE_ROOT}/include/ege.h")
     message(FATAL_ERROR
@@ -32,10 +39,22 @@ endif()
 if(NOT EXISTS "${EGE_LIB_DIR}/libgraphics.a")
     message(FATAL_ERROR
         "EGE static library not found at ${EGE_LIB_DIR}/libgraphics.a.\n"
-        "This build expects the MinGW-w64 x86_64 archive shipped by the EGE\n"
-        "24.04 SDK. Check that the submodule is initialised and pinned to the\n"
-        "24.04 commit:\n"
-        "    git submodule update --init --recursive")
+        "The 24.04 SDK ships one prebuilt archive per target ABI: MinGW-w64\n"
+        "x86_64 under lib/mingw64/, i686 under lib/devcpp/32/. Check that the\n"
+        "submodule is initialised, or point EGE_LIB_DIR at the right one:\n"
+        "    git submodule update --init --recursive\n"
+        "    cmake ... -DEGE_LIB_DIR=<path to the directory holding libgraphics.a>")
+endif()
+
+message(STATUS "EGE library: ${EGE_LIB_DIR} (${CMAKE_SIZEOF_VOID_P}-byte pointers)")
+
+# A 64-bit windres invoked for a 32-bit build still emits an x86-64 COFF object,
+# which the linker then rejects with "i386:x86-64 architecture of input file
+# ... is incompatible with i386 output". A native i686 windres already defaults
+# to this target, so spelling it out is only meaningful for -m32 builds driven
+# from a 64-bit host toolchain.
+if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND CMAKE_RC_COMPILER MATCHES "windres")
+    set(CMAKE_RC_FLAGS "${CMAKE_RC_FLAGS} --target=pe-i386")
 endif()
 
 # set include & link directories

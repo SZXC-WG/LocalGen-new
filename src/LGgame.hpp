@@ -41,7 +41,8 @@ void LGgame::capture(int p1, int p2) {
     LGgame::isAlive[p2] = 0;
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
-            if (gameMap[i][j].player == p2 && gameMap[i][j].type != BLOCK_GENERAL) {
+            if (gameMap[i][j].player == p2 &&
+                gameMap[i][j].type != BLOCK_GENERAL) {
                 gameMap[i][j].player = p1;
                 gameMap[i][j].army = (gameMap[i][j].army + 1) >> 1;
             }
@@ -178,7 +179,8 @@ void LGgame::initGenerals(coordS coos[]) {
     std::deque<coordS> gens;
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j)
-            if (gameMap[i][j].type == BLOCK_GENERAL) gens.push_back(coordS{i, j});
+            if (gameMap[i][j].type == BLOCK_GENERAL)
+                gens.push_back(coordS{i, j});
     while (gens.size() < static_cast<std::size_t>(LGgame::playerCnt)) {
         std::mt19937 p(
             std::chrono::system_clock::now().time_since_epoch().count());
@@ -235,7 +237,7 @@ void LGgame::updateMap() {
                         break;
                     }
                     case BLOCK_MOUNTAIN: /* mountain */ break; /* ??? */
-                    case BLOCK_GENERAL: {
+                    case BLOCK_GENERAL:  {
                         /* general */
                         ++gameMap[i][j].army;
                         if (LGgame::curTurn %
@@ -272,7 +274,7 @@ void LGgame::updateMap() {
                         break;
                     }
                     case BLOCK_MOUNTAIN: /* mountain */ break; /* ??? */
-                    case BLOCK_GENERAL: {
+                    case BLOCK_GENERAL:  {
                         /* general */
                         ++gameMap[i][j].army;
                         break;
@@ -322,7 +324,6 @@ void LGgame::statistics() {
 void LGgame::ranklist(bool print) { LGview::ranklist(print); }
 
 void LGgame::printAnalysis() { LGview::printAnalysis(); }
-
 
 namespace LGgame {
 void init(int chtC, int pC, int gS) {
@@ -633,8 +634,7 @@ int GAME() {
             }
             for (int i = 2; i <= LGgame::playerCnt; ++i) {
                 if (!LGgame::isAlive[i]) continue;
-                if (const LGbot::Entry* bot =
-                        LGbot::find(LGgame::robotId[i])) {
+                if (const LGbot::Entry* bot = LGbot::find(LGgame::robotId[i])) {
                     mv = bot->calc(i, LGgame::playerFocus[i]);
                     if (!LGgame::checkMove(mv)) {
                         LGreplay::Movement mov(mv);
@@ -771,7 +771,8 @@ int GAME() {
                          L"FPS: %f", getfps());
                 xyprintf(
                     screenszr - rspeedlen - 10 - fpslen - 10 - turnlen / 2 - 5,
-                    0, L"Turn %d.", (LGgame::curTurn + 1) >> 1);
+                    0, L"Turn %d%c", (LGgame::curTurn + 1) >> 1,
+                    (LGgame::curTurn & 1 ? '\0' : '.'));
                 timePassed =
                     std::chrono::steady_clock::now().time_since_epoch() -
                     LGgame::beginTime;

@@ -320,6 +320,50 @@ void LGgame::statistics() {
     }
 }
 
+/**
+ * @brief Apply the gameMode elimination rules.
+ *
+ * @pre statistics() has run for the current turn.
+ */
+void LGgame::applyElimination() {
+    if (LGset::gameMode == 1) {
+        for (int id = 1; id <= LGgame::playerCnt; ++id) {
+            if (LGgame::gameStats[id].back().city <= 0) {
+                LGgame::isAlive[id] = 0;
+                for (int i = 1; i <= mapH; ++i)
+                    for (int j = 1; j <= mapW; ++j)
+                        if (gmp(i, j) == id) gmp(i, j) = 0;
+            }
+        }
+    } else if (LGset::gameMode == 2) {
+        for (int id = 1; id <= LGgame::playerCnt; ++id)
+            if (LGgame::gameStats[id].back().gtot() <= 0)
+                LGgame::isAlive[id] = 0;
+    }
+}
+
+/**
+ * @brief Queue a move from every living bot player.
+ *
+ * @param record also write each accepted move to the replay
+ */
+void LGgame::queueBotMoves(bool record) {
+    for (int i = 2; i <= LGgame::playerCnt; ++i) {
+        if (!LGgame::isAlive[i]) continue;
+        if (const LGbot::Entry* bot = LGbot::find(LGgame::robotId[i])) {
+            moveS mv = bot->calc(i, LGgame::playerFocus[i]);
+            if (!LGgame::checkMove(mv)) {
+                if (record) {
+                    LGreplay::Movement mov(mv);
+                    LGreplay::wreplay.newMove(mov);
+                }
+                LGgame::inlineMove.push_back(mv);
+                LGgame::playerFocus[i] = mv.to;
+            }
+        }
+    }
+}
+
 // ranklist printings
 void LGgame::ranklist(bool print) { LGview::ranklist(print); }
 
@@ -632,37 +676,10 @@ int GAME() {
                 LGgame::inlineMove.push_back(mv);
                 movement.pop_front();
             }
-            for (int i = 2; i <= LGgame::playerCnt; ++i) {
-                if (!LGgame::isAlive[i]) continue;
-                if (const LGbot::Entry* bot = LGbot::find(LGgame::robotId[i])) {
-                    mv = bot->calc(i, LGgame::playerFocus[i]);
-                    if (!LGgame::checkMove(mv)) {
-                        LGreplay::Movement mov(mv);
-                        LGreplay::wreplay.newMove(mov);
-                        LGgame::inlineMove.push_back(mv);
-                        LGgame::playerFocus[i] = mv.to;
-                    }
-                }
-            }
+            LGgame::queueBotMoves(true);
             LGgame::flushMove();
             LGgame::statistics();
-            if (LGset::gameMode != 0) {
-                if (LGset::gameMode == 1) {
-                    for (int id = 1; id <= LGgame::playerCnt; ++id) {
-                        if (LGgame::gameStats[id].back().city <= 0) {
-                            LGgame::isAlive[id] = 0;
-                            for (int i = 1; i <= mapH; ++i)
-                                for (int j = 1; j <= mapW; ++j)
-                                    if (gmp(i, j) == id) gmp(i, j) = 0;
-                        }
-                    }
-                } else if (LGset::gameMode == 2) {
-                    for (int id = 1; id <= LGgame::playerCnt; ++id) {
-                        if (LGgame::gameStats[id].back().gtot() <= 0)
-                            LGgame::isAlive[id] = 0;
-                    }
-                }
-            }
+            LGgame::applyElimination();
         }
         if (LGgame::cheatCode != 1048575) {
             int alldead = 0;

@@ -280,12 +280,7 @@ int LGserver::GAME() {
         while (mousemsg()) {
             mouse_msg msg = getmouse();
 
-            if (msg.is_wheel()) {
-                blockWidth += msg.wheel / 120;
-                blockHeight += msg.wheel / 120;
-                blockWidth = max(blockWidth, 2);
-                blockHeight = max(blockHeight, 2);
-            }
+            if (msg.is_wheel()) LGGraphics::zoomBlocks(msg.wheel);
             /* Server map doesn't need dragging? */
         }
 
@@ -703,19 +698,9 @@ int LGclient::GAME() {
         while (mousemsg()) {
             mouse_msg msg = getmouse();
 
-            if (msg.is_wheel()) {
-                blockWidth += msg.wheel / 120;
-                blockHeight += msg.wheel / 120;
-                blockWidth = max(blockWidth, 2);
-                blockHeight = max(blockHeight, 2);
-            }
+            if (msg.is_wheel()) LGGraphics::zoomBlocks(msg.wheel);
             if (msg.is_move()) {
-                if (midact == 1) {
-                    LGGraphics::windowData.maplocX += msg.x - smsx;
-                    LGGraphics::windowData.maplocY += msg.y - smsy;
-                    smsx = msg.x, smsy = msg.y;
-                    moved = true;
-                }
+                if (midact == 1) LGGraphics::dragMap(msg, smsx, smsy, &moved);
             } else if (msg.is_left()) {
                 if (msg.is_down()) {
                     prsttm =

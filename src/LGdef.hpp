@@ -557,6 +557,27 @@ inline __attribute__((always_inline)) double zoomX(double X) {
 inline __attribute__((always_inline)) double zoomY(double Y) {
     return Y * windowData.zoomY;
 }
+/**
+ * @brief Zoom the map by one mouse-wheel notch.
+ */
+inline void zoomBlocks(int wheel) {
+    blockWidth += wheel / 120;
+    blockHeight += wheel / 120;
+    blockWidth = max(blockWidth, 2);
+    blockHeight = max(blockHeight, 2);
+}
+/**
+ * @brief Pan the map while a drag is in progress.
+ *
+ * @param smsx,smsy in/out: last mouse position
+ * @param moved      set to true when provided
+ */
+inline void dragMap(const mouse_msg& msg, int& smsx, int& smsy, bool* moved) {
+    windowData.maplocX += msg.x - smsx;
+    windowData.maplocY += msg.y - smsy;
+    smsx = msg.x, smsy = msg.y;
+    if (moved) *moved = true;
+}
 void WelcomePage();
 void settingsPage();
 void localOptions();
@@ -624,6 +645,8 @@ void flushMove();
 void initGenerals(coordS coos[]);
 void updateMap();
 void statistics();
+void applyElimination();
+void queueBotMoves(bool record);
 void ranklist(bool print);
 void printAnalysis();
 }  // namespace LGgame

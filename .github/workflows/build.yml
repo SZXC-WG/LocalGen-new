@@ -256,7 +256,7 @@ jobs:
           fi
           diag="$(grep -nE '(^|[^[:alnum:]_])error:|error C[0-9]{4}|undefined reference|incompatible with|CMake Error|No such file or directory|\*\*\* \[' build.log | head -n 80 || true)"
           if [ -z "$diag" ]; then
-            diag="(no compiler diagnostic line matched - see the full log artifact)"
+            diag="(no compiler diagnostic line matched - see the step log)"
           fi
           echo "===== build diagnostics (first 80 matching lines) ====="
           printf '%s\n' "$diag"
@@ -272,6 +272,9 @@ jobs:
           fi
           exit 0
 
+      # The artifact is the shippable payload only: the executable plus the
+      # runtime data directories. Build and configure logs stay on the runner;
+      # a failing build already prints its diagnostics and job summary.
       - name: Upload build artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -282,7 +285,5 @@ jobs:
             font
             maps
             sound
-            build.log
-            configure.log
           if-no-files-found: ignore
           retention-days: 14

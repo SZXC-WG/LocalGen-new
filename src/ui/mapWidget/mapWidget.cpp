@@ -245,6 +245,7 @@ void MapWidget::paintEvent(QPaintEvent*) {
     textChunks.clear();
 
     // Populate chunks
+    static const QString halfArmyText = QStringLiteral("50%");
     for (int r = startRow; r <= endRow; ++r) {
         for (int c = startCol; c <= endCol; ++c) {
             const DisplayTile& tile = tileAt(r, c);
@@ -259,8 +260,13 @@ void MapWidget::paintEvent(QPaintEvent*) {
                     center, bigRect, invScale, invScale));
             }
 
+            const QString& displayText =
+                (takingHalfArmy && r == focusRow && c == focusCol)
+                    ? halfArmyText
+                    : tile.text;
+
             if (tile.lightIcon) {
-                if (tile.type == TILE_BLANK && tile.text.isEmpty()) {
+                if (tile.type == TILE_BLANK && displayText.isEmpty()) {
                     tileChunks[9].append(QPainter::PixmapFragment::create(
                         center, bigRect, invScale, invScale));
                 } else {
@@ -272,8 +278,8 @@ void MapWidget::paintEvent(QPaintEvent*) {
                 }
             }
 
-            if (!tile.text.isEmpty()) {
-                textChunks[tile.text].append(QPainter::PixmapFragment::create(
+            if (!displayText.isEmpty()) {
+                textChunks[displayText].append(QPainter::PixmapFragment::create(
                     center, textRect, invScale, invScale));
             }
         }
@@ -502,6 +508,7 @@ void MapWidget::setFocusEnabled(bool enabled) {
     } else {
         setFocusPolicy(Qt::NoFocus);
         focusRow = focusCol = -1;
+        takingHalfArmy = false;
         update();
     }
 }
@@ -512,6 +519,7 @@ void MapWidget::keyPressEvent(QKeyEvent* event) {
         case Qt::Key_C: fitCenter(); return;
         case Qt::Key_Space:
             focusRow = focusCol = -1;
+            takingHalfArmy = false;
             update();
             return;
         case Qt::Key_0:
@@ -536,15 +544,15 @@ void MapWidget::keyPressEvent(QKeyEvent* event) {
                     moveQueue->pop_back();
                     focusRow = fromTile.x - 1;
                     focusCol = fromTile.y - 1;
+                    takingHalfArmy = false;
                     update();
                 }
                 return;
             case Qt::Key_Z:
                 if (focusRow != -1) {
-                    DisplayTile& tile = tileAt(focusRow, focusCol);
-                    if (!isImpassableTile(tile.type)) {
-                        tile.text = "50%";
-                        takingHalfArmy = true;
+                    if (takingHalfArmy ||
+                        !isImpassableTile(tileAt(focusRow, focusCol).type)) {
+                        takingHalfArmy = !takingHalfArmy;
                         update();
                     }
                 }
@@ -592,9 +600,9 @@ void MapWidget::keyPressEvent(QKeyEvent* event) {
                 moveQueue->emplace_back(
                     MoveType::MOVE_ARMY, Coord(oldRow + 1, oldCol + 1),
                     Coord(focusRow + 1, focusCol + 1), takingHalfArmy);
-                takingHalfArmy = false;
             }
         }
+        takingHalfArmy = false;
         update();
     } else {
         QWidget::keyPressEvent(event);
@@ -603,15 +611,18 @@ void MapWidget::keyPressEvent(QKeyEvent* event) {
 
 void MapWidget::bindMoveQueue(std::deque<Move>* queue) {
     moveQueue = queue;
+    if (moveQueue == nullptr) takingHalfArmy = false;
     update();
 }
 
 void MapWidget::setFocusCell(int r, int c) {
+    if (focusRow != r || focusCol != c) takingHalfArmy = false;
     focusRow = r, focusCol = c;
     update();
 }
 
 void MapWidget::centerOnCell(int r, int c) {
+    if (focusRow != r || focusCol != c) takingHalfArmy = false;
     focusRow = r, focusCol = c;
     qreal cellPixelSize = cellSize * scale;
     QPointF cellCenter((c + 0.5) * cellPixelSize, (r + 0.5) * cellPixelSize);

@@ -1,17 +1,24 @@
 <div align="center">
 
-<img alt="Icon" src="https://github.com/SZXC-WG/LocalGen-new/blob/master/res/img/favicon.png?raw=true" height=128 />
+<img alt="LocalGen Icon" src="https://github.com/SZXC-WG/LocalGen-new/blob/master/res/img/favicon.png?raw=true" height="128" />
 
-<h1>Local Generals.io</h1>
+<h1>Local Generals.io (LocalGen)</h1>
+
+<p><strong>An unofficial, cross-platform, offline clone of generals.io built with Qt 6 and C++20.</strong></p>
+
+<p>
+  <strong>English</strong> | <a href="./README.zh-cn.md">简体中文</a>
+</p>
 
 ![GitHub Created At](https://img.shields.io/github/created-at/SZXC-WG/LocalGen-new)
 ![GitHub Total Downloads](https://img.shields.io/github/downloads/SZXC-WG/LocalGen-new/total)
-[![GitHub stars](https://img.shields.io/github/stars/SZXC-WG/LocalGen-new.svg?style=social)](https://github.com/SZXC-WG/LocalGen-new/stargazers)  
+[![GitHub stars](https://img.shields.io/github/stars/SZXC-WG/LocalGen-new.svg?style=social)](https://github.com/SZXC-WG/LocalGen-new/stargazers)<br>
 ![GitHub last commit](https://img.shields.io/github/last-commit/SZXC-WG/LocalGen-new)
 [![GitHub commit activity](https://img.shields.io/github/commit-activity/t/SZXC-WG/LocalGen-new?label=total%20commits)](https://github.com/SZXC-WG/LocalGen-new/commits)
-[![GitHub contributors](https://img.shields.io/github/contributors/SZXC-WG/LocalGen-new)](https://github.com/SZXC-WG/LocalGen-new/contributors)  
+[![GitHub contributors](https://img.shields.io/github/contributors/SZXC-WG/LocalGen-new)](https://github.com/SZXC-WG/LocalGen-new/contributors)
+
 [![GitHub Release](https://img.shields.io/github/v/release/SZXC-WG/LocalGen-new?label=latest%20stable)](https://github.com/SZXC-WG/LocalGen-new/releases/latest)
-[![GitHub Release Date](https://img.shields.io/github/release-date/SZXC-WG/LocalGen-new?label=date)](https://github.com/SZXC-WG/LocalGen-new/releases/latest)  
+[![GitHub Release Date](https://img.shields.io/github/release-date/SZXC-WG/LocalGen-new?label=date)](https://github.com/SZXC-WG/LocalGen-new/releases/latest)<br>
 [![GitHub Pre-Release](https://img.shields.io/github/v/release/SZXC-WG/LocalGen-new?include_prereleases&label=latest%20preview)](https://github.com/SZXC-WG/LocalGen-new/releases)
 [![GitHub Pre-Release Date](https://img.shields.io/github/release-date-pre/SZXC-WG/LocalGen-new?label=date)](https://github.com/SZXC-WG/LocalGen-new/releases)
 
@@ -21,48 +28,97 @@
 
 </div>
 
-## Intro
+## Overview
 
-Welcome to the **Local Generals.io (LocalGen)** project!
+Welcome to **Local Generals.io (LocalGen)** — an open-source desktop implementation of [generals.io](https://generals.io) designed for offline play, custom map authoring, and AI/bot experimentation.
 
-With LocalGen, you can now play **[generals.io](http://generals.io)** **entirely offline**!
+LocalGen v6 (`master` branch) is a cross-platform rewrite powered by **C++20** and **Qt 6.7+**, targeting Windows, Linux, and macOS (both `x86_64` and `ARM64`).
 
-Play immediately with **out-of-the-box** bots or challenge your friends over the **same LAN** network!
+### Features
 
-Interested? Get started by downloading **LocalGen** from the [releases page](http://github.com/SZXC-WG/LocalGen-new/releases).
+- **Offline Local Matches (2–16 Players)** — Play against 10 ready-to-play built-in bots or spectate full bot-vs-bot matches with adjustable game speed (`1x` to `1000x`), live leaderboard, real-time army/land trend charts (linear & log scales), and an in-game event/chat feed.
+- **Procedural & Custom Maps** — Generate balanced random maps up to `100x100`, or play on 40+ bundled `.lgmp` custom maps supporting mountains, cities, swamps, deserts, lookouts, observatories, neutral armies, and lit tiles.
+- **Game Modifiers** — Customize rulesets with 9 active modifiers: *Watchtower*, *Misty Veil*, *Crystal Clear*, *Fading Smog*, *Leapfrog*, *City State*, *Defenseless*, *Slippery*, and *Silent War*.
+- **Built-in Map Creator** — Design, open, edit, and save maps (`.lgmp` / legacy `.lg`), open official `.json` maps, or import maps directly by title from `generals.io`.
+- **Headless Bot Simulator** — Evaluate and benchmark C++ bots at scale with multi-threaded execution, Plackett-Luce FFA OpenSkill ratings, Wilson 95% win-rate confidence intervals, and per-half-turn latency profiling.
 
-Got a new idea or discovered a bug? We welcome contributions! Simply **open an issue or submit a pull request**, and we’ll get back to you as soon as possible.
+> [!NOTE]
+> LocalGen v6 is under active development (`6.0.0-dev`). **Web Game (LAN/online multiplayer)**, **Replay loading**, **Audio effects**, and the **Defection** modifier are currently planned and not yet available in v6.
 
-To contribute your own bot, check out the instructions in the [contribution guide](./CONTRIBUTING.md) and the [bot README](./src/bots/README.md).
+## Quick Start
 
-## [Releases (Changelog)](http://github.com/SZXC-WG/LocalGen-new/releases)
+Download the latest prebuilt package for Windows, Linux, or macOS from the [GitHub Releases](https://github.com/SZXC-WG/LocalGen-new/releases) page.
 
 > [!IMPORTANT]
->
-> If the provided Linux AppImage fails to run, try installing the OpenGL runtime:
+> **Linux AppImage users:** If the AppImage fails to launch due to a missing OpenGL runtime, install `libopengl0`:
 >
 > ```bash
 > sudo apt install libopengl0
 > ```
 
-## Building the project
+For full rules, terrain behaviors, modifier details, and keyboard/mouse controls, see the [Gameplay, Terrain, Modifiers & Controls Guide](./docs/gameplay.md).
 
-You'll need Qt 6.7+, CMake 3.19+, and Ninja 1.10+ installed under PATH. Run the following commands, using the actual Qt6 toolchain path on your system (typically `$QT_ROOT_DIR/lib/cmake/Qt6/qt.toolchain.cmake`):
+## Documentation
+
+| Document | Audience | Description |
+| --- | --- | --- |
+| [Gameplay & Modifiers Guide](./docs/gameplay.md) | Players | Rules, terrain & vision mechanics, modifiers, map creator, and controls |
+| [Bot Development & API Reference](./docs/bot-development.md) | Bot Authors | Full C++20 bot lifecycle, `BasicBot` / `BoardView` API, and best practices |
+| [Built-in Bots Overview](./src/bots/README.md) | Players & Devs | Directory of all built-in bots, authors, complexity, and submission checklist |
+| [Bot Simulator CLI](./simulator/README.md) | Bot Authors | Headless CLI options, OpenSkill rating output, and benchmarking workflows |
+| [Contributing Guide](./CONTRIBUTING.md) | Contributors | Branch policy, development setup, coding style, and PR workflow |
+| [Associated Files & Formats](./docs/associated-files.md) | Users & Devs | `.lgmp`, `.lg`, `.json` map formats and runtime/planned file conventions |
+| [Commit Guidelines](./docs/commit-regulations.md) | Contributors | Commit message format, types, and history conventions |
+| [C++ Naming & Style Conventions](./docs/naming-method.md) | Contributors | Naming conventions and `.clang-format` rules |
+
+## Building from Source
+
+### Prerequisites
+
+Ensure the following tools are installed and available in `PATH`:
+
+- A **C++20**-compliant compiler (GCC, Clang, or MSVC)
+- **Qt 6.7+** with the `Widgets`, `Svg`, `Network`, and `Charts` modules (note: `Charts` / `qtcharts` is an optional Qt add-on component)
+- **CMake 3.19+**
+- **Ninja 1.10+**
+
+### Configure & Build
+
+Replace `/path/to/qt.toolchain.cmake` with your actual Qt 6 toolchain file (typically `$QT_ROOT_DIR/lib/cmake/Qt6/qt.toolchain.cmake`):
 
 ```bash
 cmake -B build -S . -G "Ninja Multi-Config" -DCMAKE_TOOLCHAIN_FILE=/path/to/qt.toolchain.cmake
 cmake --build build --config Release
 ```
 
-Then find the executable under `build/Release`.
+The build produces two executables under `build/Release/` (with `maps/` and `fonts/` copied next to the `LocalGen-new` executable — directly in `build/Release/` on Windows/Linux, or inside `LocalGen-new.app/Contents/MacOS/` on macOS):
+
+- `LocalGen-new` (`LocalGen-new.exe` on Windows, `LocalGen-new.app` on macOS) — the main Qt desktop application
+- `LocalGen-bot-simulator` (`LocalGen-bot-simulator.exe` on Windows) — the headless CLI bot benchmark tool
+
+### Platform Packaging Notes
 
 > [!NOTE]
->
-> On Windows, create a portable package with `windeployqt` after the build.
->
-> On macOS, the build creates `build/Release/LocalGen-new.app`. To deploy Qt frameworks, sanitize the DMG copy, ad-hoc sign, and package it into a Finder-launchable DMG, run `bash scripts/package-macos-dmg.sh build/Release/LocalGen-new.app LocalGen-new.dmg`.
->
-> Avoid `macdeployqt ... -dmg` here: recent Qt/macOS combinations can leave disallowed bundle metadata on copied frameworks, which breaks the app signature inside the generated DMG.
+> - **Windows:** When running binaries directly from `build/Release/`, ensure `$QT_ROOT_DIR/bin` is in `PATH`. To create a standalone portable folder, copy `LocalGen-new.exe`, `maps/`, `fonts/`, and `LICENSE` into a staging directory and run `windeployqt` on `LocalGen-new.exe`.
+> - **macOS:** Building produces `build/Release/LocalGen-new.app`. To deploy Qt frameworks, sanitize copied bundle metadata, ad-hoc sign, and build a Finder-launchable DMG, run:
+>   ```bash
+>   bash scripts/package-macos-dmg.sh build/Release/LocalGen-new.app LocalGen-new.dmg
+>   ```
+>   Avoid `macdeployqt ... -dmg`: recent Qt/macOS combinations can leave disallowed extended metadata on copied frameworks and invalidate the app signature inside the resulting DMG.
+
+## Contributing
+
+Bug reports, feature proposals, map packs, and new bots are all welcome!
+
+- Read the [Contributing Guide](./CONTRIBUTING.md) to set up a development build and learn our workflow.
+- Want to write your own AI bot? Start with the [Bot Development Guide](./docs/bot-development.md) and the [Built-in Bots README](./src/bots/README.md).
+- Please follow our [Code of Conduct](./CODE_OF_CONDUCT.md) when participating in the community.
+
+## License
+
+LocalGen is licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](./LICENSE) for the full text.
+
+Bundled **Quicksand** fonts in `res/fonts/` are licensed separately under the **SIL Open Font License 1.1** (see [res/fonts/OFL.txt](./res/fonts/OFL.txt)) and are not covered by GPL-3.0-or-later.
 
 ## Star History
 
@@ -76,16 +132,9 @@ Then find the executable under `build/Release`.
 
 ## Disclaimer
 
-The "Local Generals.io" project (hereinafter referred to as "LocalGen") is an independent, open-source project developed by the SZXC-WG community. LocalGen is in no way affiliated with, associated with, endorsed by, sponsored by, or connected to `generals.io` or its original developers.
+**Local Generals.io (LocalGen)** is an independent, unofficial open-source project developed by the SZXC-WG community. It is not affiliated with, endorsed by, sponsored by, or officially connected to `generals.io` or its creators.
 
-`generals.io`, along with its name, logo, and all associated assets, are the exclusive trademarks and properties of their respective owners. All rights to the original online game are reserved by them.
-
-LocalGen is a strictly unofficial, fan-made tool designed for local, offline environments. Its primary purpose is to provide an isolated space for local gameplay, educational purposes, and AI/bot development. LocalGen does not connect to, interact with, or attempt to replicate the proprietary backend services of the official `generals.io` platform.
-
-Please note:
-
-- Any bugs, issues, or feature requests regarding LocalGen should be directed solely to the issue tracker of this repository and should not be reported to the `generals.io` support team.
-- The use of LocalGen does not imply any endorsement by `generals.io`, nor does it grant any special rights or privileges on the official `generals.io` servers.
-- Users must comply with the Terms of Service of `generals.io` when using the official platform. The developers of LocalGen bear no responsibility for how individual users choose to utilize this tool in relation to the original game.
-
-By using LocalGen, you acknowledge and agree to this disclaimer.
+- **Trademarks & Ownership:** `generals.io`, along with its name, branding, and original assets, are the exclusive property of their respective owners, who reserve all rights to the official online game.
+- **Purpose & Offline Scope:** LocalGen is a fan-made desktop project built for offline play, custom map creation, learning, and AI/bot development. It does not connect to official `generals.io` match servers or attempt to replicate its proprietary backend services. Its only optional network interaction is user-initiated map importing in the Map Creator via the public `generals.io` map endpoint.
+- **Support & Bug Reports:** Please direct all LocalGen bug reports, questions, and feature requests exclusively to this repository's [Issue Tracker](https://github.com/SZXC-WG/LocalGen-new/issues) — do not contact the official `generals.io` support team.
+- **Compliance & Liability:** Using LocalGen confers no rights or privileges on `generals.io`. Users are solely responsible for complying with the `generals.io` Terms of Service when accessing the official platform or importing public maps. Consistent with [GPL-3.0-or-later](./LICENSE), this software is provided **"as is"**, without warranty of any kind, and the maintainers assume no liability for how it is used.

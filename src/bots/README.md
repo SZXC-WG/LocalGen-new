@@ -1,58 +1,67 @@
-## Local Generals.io Built-in Bots
+# Local Generals.io Built-in Bots
 
-This directory hosts the source code of the bots that are **compiled directly into the Local Generals.io executable**.
+This directory contains the C++20 source files for bots compiled directly into both the `LocalGen-new` desktop application and the `LocalGen-bot-simulator` CLI tool.
 
-We welcome every kind of contribution, including but not limited to:
+We welcome contributions of all kinds:
 
 - Adding a new bot
-- Improving an existing bot
-- Fixing bugs in existing bots
+- Improving strategy, modifier awareness, or performance of existing bots
+- Fixing bugs or thread-safety issues
 
-If you believe a bot doesn't belong here, please open an issue so we can discuss it.
+For the complete C++20 API reference, lifecycle details, and best practices, see the **[Bot Development & API Reference](../../docs/bot-development.md)**.
 
-### Current Bot Overview
+## Built-in Bot Overview
 
-Here is a summary of current bot implementations included in this directory. The implementation and time complexity values below are rough **per-turn strict worst-case** estimates. Here, $n$ is the number of map tiles, and $k$ is the number of candidate source stacks considered by a multi-source planner. Some advanced bots are typically faster on ordinary maps.
+The table below lists every bot currently in `src/bots/`. Enabled bots are compiled via `LOCALGEN_BOT_SOURCES` in [`CMakeLists.txt`](../../CMakeLists.txt).
 
-| Bot | Author | Enabled | Impl Complexity | Time Complexity | Algorithm Summary |
-| --- | --- | --- | --- | --- | --- |
-| DummyBot | AppOfficer | ❌ | Low | $O(n)$ | Example Heuristic Greedy |
-| SmartRandomBot | AppOfficer / GoodCoder666 | ✅ | Low | $O(n)$ | Largest-Stack Greedy |
-| KtqBot | ktq1124298818 / GoodCoder666 | ✅ | Low | $O(n)$ | Single-Focus Local Greedy |
-| XrzBot | xiaruize0911 | ❌ | Low | $O(n)$ | Focused Random Greedy |
-| ZlyBot | AppOfficer | ✅ | Medium | $O(n)$ | Single-Focus BFS Heuristic |
-| ZlyBot v2 | AppOfficer | ✅ | Medium | $O(n \log n)$ | Memory-Aware Weighted Search |
-| ZlyBot v2.1 | AppOfficer | ✅ | Medium | $O(n \log n)$ | Dual-Focus Defensive Search |
-| SzlyBot | GoodCoder666 | ✅ | Medium | $O(n)$ | Terrain-Weighted BFS Heuristic |
-| GcBot | GoodCoder666 | ✅ | Medium | $O(n)$ | Adaptive Heuristic BFS |
-| XiaruizeBot | xiaruize0911 | ✅ | High | $O(kn^2)$ | Multi-Source Strategic Search |
-| KutuBot | pinkHC | ✅ | High | $O(n \log n)$ | Unified Strategic Objective Planner |
-| LyBot | pinkHC | ❌ | High | $O(n^2)$ | Multiplayer Objective Planner |
-| oimbot | oimasterkafuu | ✅ | High | $O(n^2)$ | Memory-Aware Threat/Objective Planner |
+Time complexities are rough **per-half-turn strict worst-case** estimates, where $n$ is the number of map tiles and $k$ is the number of candidate source stacks considered by a multi-source planner. Most advanced bots run much faster in practice on typical maps.
 
-### Adding a New Bot
+| Registered Name | Source File | Enabled | Author(s) | Impl Complexity | Time Complexity | Algorithm Summary |
+| --- | --- | :---: | --- | --- | --- | --- |
+| `SmartRandomBot` | [`smartRandomBot.cpp`](./smartRandomBot.cpp) | ✅ | AppOfficer / GoodCoder666 | Low | $O(n)$ | Largest-stack greedy |
+| `KtqBot` | [`ktqBot.cpp`](./ktqBot.cpp) | ✅ | ktq1124298818 / GoodCoder666 | Low | $O(n)$ | Single-focus local greedy |
+| `ZlyBot` | [`zlyBot.cpp`](./zlyBot.cpp) | ✅ | AppOfficer | Medium | $O(n)$ | Single-focus BFS heuristic |
+| `ZlyBot v2` | [`zlyBot_v2.cpp`](./zlyBot_v2.cpp) | ✅ | AppOfficer | Medium | $O(n \log n)$ | Memory-aware weighted search |
+| `ZlyBot v2.1` | [`zlyBot_v2.1.cpp`](./zlyBot_v2.1.cpp) | ✅ | AppOfficer | Medium | $O(n \log n)$ | Dual-focus defensive search |
+| `SzlyBot` | [`szlyBot.cpp`](./szlyBot.cpp) | ✅ | GoodCoder666 | Medium | $O(n)$ | Terrain-weighted BFS heuristic |
+| `GcBot` | [`gcBot.cpp`](./gcBot.cpp) | ✅ | GoodCoder666 | Medium | $O(n)$ | Adaptive heuristic BFS |
+| `XiaruizeBot` | [`xiaruizeBot.cpp`](./xiaruizeBot.cpp) | ✅ | xiaruize0911 | High | $O(kn^2)$ | Multi-source strategic search |
+| `KutuBot` | [`KutuBot.cpp`](./KutuBot.cpp) | ✅ | pinkHC | High | $O(n \log n)$ | Unified strategic objective planner |
+| `oimbot` | [`oimBot.cpp`](./oimBot.cpp) | ✅ | oimasterkafuu and contributors | High | $O(n^2)$ | Memory-aware threat/objective planner |
+| `DummyBot` | [`DummyBot.cpp`](./DummyBot.cpp) | ❌ | AppOfficer | Low | $O(n)$ | Minimal reference implementation |
+| `XrzBot` | [`xrzBot.cpp`](./xrzBot.cpp) | ❌ | xiaruize0911 | Low | $O(n)$ | Focused random greedy |
+| `LyBot` | [`LyBot.cpp`](./LyBot.cpp) | ❌ | pinkHC | High | $O(n^2)$ | Multiplayer objective planner |
+| `ZlyBot v3-alpha.1` | [`zlyBot_v3.cpp`](./zlyBot_v3.cpp) | ❌ | AppOfficer | High | $O(n^2)$ | Experimental accessibility & route-DP planner (WIP) |
 
-Before submitting a bot to this folder, make sure it satisfies **all** of the following requirements:
+> [!TIP]
+> Registered names with spaces (such as `"ZlyBot v2"` or `"ZlyBot v2.1"`) must be quoted when passed to `LocalGen-bot-simulator --bots`.
 
-1. The bot is written in C++ (or another language that can be compiled as C++).
-2. It uses C++20 features only; the code must compile with a C++20-compliant compiler.
-3. The entire implementation lives in a single source file (`*.cpp`).
-4. That source file includes the header `src/core/bot.h`.
-5. Your bot class
-   - Has a unique name (i.e., does not clash with existing bots).
-   - Inherits from `BasicBot`.
-   - Overrides the `requestMove` method.
-6. The bot is registered via the `REGISTER_BOT` macro.
+## Template & Reference Files
 
-See `dummyBot.cpp` for a reference implementation.
+- [`template.cpp`](./template.cpp) — Minimal skeleton for starting a new bot.
+- [`DummyBot.cpp`](./DummyBot.cpp) — Annotated minimal working example (not enabled in `CMakeLists.txt`). For a modern starter that explicitly clears `moveQueue` and uses `forEachTile`, see the [Minimal Working Bot](../../docs/bot-development.md#minimal-working-bot) example.
 
-### Submission Checklist
+## Requirements for Adding a New Bot
 
-If your bot meets the above requirements:
+Before opening a pull request, make sure your bot satisfies **all** of the following requirements:
 
-1. Place the source file in `src/bots/`.
-2. Give the file a clear, unique name (e.g., `MyUniqueBot.cpp`).
-3. Add it to `LOCALGEN_BOT_SOURCES` in `CMakeLists.txt`.
-4. Commit your changes and open a pull request. 🎉
+1. Written in standard **C++20** (must compile cleanly on GCC, Clang, and MSVC across `x86_64` and `ARM64`).
+2. Self-contained in a **single source file** (`src/bots/<yourBot>.cpp`), with helper types/functions scoped inside the bot class or an anonymous `namespace`.
+3. Includes `"core/bot.h"` and `"core/game.hpp"`.
+4. Defines a uniquely named class inheriting from `BasicBot`, with no required constructor arguments, overriding:
+   - `init(index_t playerId, const GameConstantsPack& constants)`
+   - `requestMove(const BoardView& boardView, const std::vector<RankItem>& rank)`
+5. Registers itself with a unique name via **`BotRegistrar`** (duplicate names overwrite earlier registrations):
+   ```cpp
+   static BotRegistrar<MyBot> myBot_reg("MyBot");
+   ```
+6. **Thread-safe** — no mutable `static` or global variables (multiple instances run concurrently in `LocalGen-bot-simulator`).
+7. Formatted with the repository's [`.clang-format`](../../.clang-format) and includes an `SPDX-License-Identifier: GPL-3.0-or-later` file header.
 
-If your bot does **not** meet all of these requirements, please read our [contribution guide](../../CONTRIBUTING.md#contributing-a-bot) for alternative contribution paths.
+## Submission Checklist
+
+1. Place your source file in `src/bots/` with a clear, unique filename (e.g., `myBot.cpp`).
+2. Add `src/bots/myBot.cpp` to `LOCALGEN_BOT_SOURCES` in [`CMakeLists.txt`](../../CMakeLists.txt).
+3. Build both `Debug` and `Release` targets and benchmark your bot using [`LocalGen-bot-simulator`](../../simulator/README.md) with `--shuffle --latency`.
+4. Add your bot's row to the table above.
+5. Open a pull request referencing your algorithm summary and simulator benchmark results. See [CONTRIBUTING.md](../../CONTRIBUTING.md#contributing-a-bot) for full review standards.

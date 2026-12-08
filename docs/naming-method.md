@@ -1,16 +1,40 @@
-# **Local Generals.io v6 (Qt) 代码命名规范**
+# C++ Naming & Style Conventions
 
-1. **命名空间 (namespace)**
-   命名空间应使用**全小写字母并用下划线分隔**（例如 `namespace local_generals`）。
-2. **类 (class)、结构体 (struct) 等类型**  
-   类型名应采用**大驼峰命名法**（PascalCase）。对于简单的别名 (alias)，可以使用单个单词并加上后缀 `_t` 来命名。
-3. **枚举类型 (enum)**  
-   枚举类型应使用**全小写字母并用下划线分隔**（例如 `enum_type_e`），并在结尾添加 `_e` 后缀。枚举内部的常量应使用**全大写字母并用下划线分隔**（例如 `ENUM_CONSTANT`）。
-4. **方法 (function) 和变量 (variable)**  
-   大多数方法名和变量名应使用**小驼峰命名法**（camelCase），即首字母小写，后续每个单词首字母大写。
-5. **常量 (constant)**  
-   常量应使用**全大写字母并用下划线分隔**的命名方式（例如 `MAX_VALUE`, `PI_CONSTANT`）。
-6. **宏定义 (macro)**  
-   全局宏应采用**全大写字母并用下划线分隔**（例如 `#define GLOBAL_MACRO`）。对于局部宏（即在局部用 `#define` 定义并在使用后通过 `#undef` 删除的宏），命名要求较为宽松，但建议避免使用无意义的名称。
-7. **局部变量命名**  
-   对于极为局部的局部变量，命名要求不严格，但应避免使用如 `i`、`j` 等没有描述性的单字母命名，以确保代码的可读性。
+This document summarizes the naming and formatting conventions used in **Local Generals.io (LocalGen v6)**. All C++ code targets **C++20** and is formatted with `clang-format` using the repository's [`.clang-format`](../.clang-format) configuration.
+
+## Formatting (`.clang-format`)
+
+Run `clang-format` on modified C++ files before committing (VS Code formats automatically on save via `.vscode/settings.json`). Key settings:
+
+- **Base style:** Google
+- **Standard:** C++20
+- **Indentation:** 4 spaces (`UseTab: Never`)
+- **Column limit:** 80 characters
+- **Short `case` statements:** Aligned consecutively and allowed on a single line
+
+## Naming Rules
+
+| Entity | Convention | Examples |
+| --- | --- | --- |
+| **Namespaces** | `snake_case` | `namespace detail`, `namespace local_generals` |
+| **Classes & Structs** | `PascalCase` | `BasicBoard`, `BasicGame`, `GameConstantsPack`, `TileView` |
+| **Primitive / Core Type Aliases** | `snake_case` with `_t` suffix | `index_t`, `army_t`, `pos_t`, `turn_t`, `speed_t`, `mask_t` |
+| **Unscoped Enums** | `snake_case` with `_e` suffix | `enum tile_type_e` |
+| **Scoped Enums (`enum class`)** | `PascalCase` | `enum class MoveType` |
+| **Enum Values** | `UPPER_SNAKE_CASE` | `TILE_CITY`, `TILE_OBSTACLE`, `MoveType::MOVE_ARMY` |
+| **Functions & Methods** | `camelCase` | `isMoveAvailable()`, `updateHardVision()`, `forEachTile()` |
+| **Variables & Parameters** | `camelCase` (private members may use a trailing `_`) | `playerCount`, `halfTurnPhase`, `width_`, `tiles_` |
+| **Constants** | `UPPER_SNAKE_CASE` (public/header) or `kPascalCase` (local/internal `constexpr`) | `TILE_TYPE_COUNT`, `MAGIC_6`, `kDirs`, `kConfidenceZ95` |
+| **Global Macros** | `UPPER_SNAKE_CASE` (prefer `constexpr` over macros where possible) | `APP_VERSION_STRING` |
+
+### Additional Guidelines
+
+- **Header guards:** Use `#pragma once` in all headers.
+- **License header:** Include the SPDX header at the top of new source and header files:
+  ```cpp
+  // Copyright (C) 2026 YourName
+  // SPDX-License-Identifier: GPL-3.0-or-later
+  ```
+- **Descriptive locals:** Prefer meaningful variable names over cryptic single letters, except for conventional loop indices or grid coordinates (`r`/`c`, `x`/`y`, `i`/`j` in tight scopes).
+- **Header-only core & ODR hygiene:** Mark free functions in `src/core/*.hpp` as `inline` or `constexpr` (and keep internal helpers in `namespace detail`) to avoid One Definition Rule violations across translation units.
+- **Bot translation unit isolation:** Keep bot helper classes/functions inside your bot class or an anonymous `namespace` so multiple bots in `src/bots/` never collide at link time.

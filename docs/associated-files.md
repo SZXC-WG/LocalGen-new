@@ -45,9 +45,9 @@ Unrecognized tile codes are marked as red `ERR` tiles with a warning dialog in t
 
 Replay recording and deterministic re-simulation are implemented in [`src/core/replay.hpp`](../src/core/replay.hpp), and binary `.lgr` I/O is implemented in [`src/core/replayIO.hpp`](../src/core/replayIO.hpp).
 
-| Extension | Format | Magic | Optional Sections | Implemented In |
+| Extension | Format | Magic | Optional Sections | Supported By |
 | :---: | --- | :---: | --- | --- |
-| `.lgr` | LocalGen v6 Replay | `0x4C473652` (`"LG6R"`) | Chat messages (`chat`), player move queues (`queu`) | `src/core/replay.hpp`, `src/core/replayIO.hpp` |
+| `.lgr` | LocalGen v6 Replay | `0x4C473652` (`"LG6R"`) | Chat messages (`chat`), player move queues (`queu`) | Local Game (Save Replay / `Ctrl+S`), Replay Viewer (open & save) |
 
 ### `.lgr` Format Summary
 
@@ -76,12 +76,13 @@ Replay recording and deterministic re-simulation are implemented in [`src/core/r
 
 ## Runtime Asset Directories
 
-During build, CMake copies two directories next to the `LocalGen-new` executable (directly in `build/Release/` on Windows/Linux, or inside `LocalGen-new.app/Contents/MacOS/` on macOS):
+During build, CMake copies two asset directories next to the `LocalGen-new` executable (directly in `build/Release/` on Windows/Linux, or inside `LocalGen-new.app/Contents/MacOS/` on macOS), and replay saving creates a `replays/` folder in the same location:
 
 | Directory | Contents | Usage |
 | --- | --- | --- |
 | `maps/` | Bundled and custom `.lgmp` files | Scanned each time **Local Game** opens (ignoring symlinks; empty titles fall back to filenames and duplicates append `(<filename>)`). Drop `.lgmp` files here without restarting. |
 | `fonts/` | `Quicksand-Regular.ttf`, `Quicksand-Medium.ttf`, `Quicksand-Bold.ttf` | Loaded at startup in [`src/main.cpp`](../src/main.cpp); missing fonts trigger a startup warning. Licensed under SIL OFL 1.1. |
+| `replays/` | Saved `.lgr` replay files | Default directory for **Save Replay** and **Load Replay** (created automatically on first save). |
 
 ## Planned & Legacy File Types
 

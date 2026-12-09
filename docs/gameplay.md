@@ -9,7 +9,7 @@ Launching `LocalGen-new` opens the main menu:
 - **Local Game** — Configure and play offline matches with 2–16 players (1 optional human player plus built-in AI bots, or an all-bot spectator match).
 - **Create Map** — Open the interactive Map Creator to author, edit, or import custom maps.
 - **Web Game** *(planned)* — Not yet implemented in v6.
-- **Load Replay** *(planned)* — Not yet implemented in v6.
+- **Load Replay** — Open saved `.lgr` replay files in the interactive Replay Viewer.
 
 Right-click anywhere on the main menu window to open the **About** and **About Qt** dialogs.
 
@@ -146,6 +146,7 @@ Modifiers can be freely combined in the **Local Game** dialog, subject to the vi
 | `C` | Fit and center the entire map in the window |
 | `0` / `9` | Zoom in / zoom out |
 | `Enter` | Focus the bottom-left chat box to send a message (human players only) |
+| `Ctrl+S` | Save a `.lgr` replay of the current match up to the current turn (with independent toggles for chat messages and move queues) |
 | `Esc` | Open the Surrender confirmation dialog (while playing as a living human; closes the game window when spectating or after elimination) |
 
 ### HUD Panels
@@ -154,6 +155,16 @@ Modifiers can be freely combined in the **Local Game** dialog, subject to the vi
 - **Leaderboard (top-right):** Shows live player rankings, skull icon (`>= 1` kill), army, and land totals; eliminated players are darkened. Click to collapse/expand.
 - **Chat & Event Feed (bottom-left):** Announces active modifiers, special tiles, captures, surrenders, victories, and player/bot messages with turn numbers.
 - **Analysis Chart (bottom-right, optional):** Plots smoothed per-step **Army** or **Land** trends for every player, with toggle switches for **Army / Land** and **Linear / Log** scales.
+- **Post-Game Replay Bar (top-left after match end):** Provides one-click **Watch Replay** (opens the just-finished match immediately with full move-queue overlays) and **Save Replay** (exports to `.lgr` with independent toggles for chat messages and player move queues).
+
+## Replay Viewer
+
+Open any saved `.lgr` file via **Load Replay** on the main menu, or click **Watch Replay** right after a local match finishes:
+
+- **Playback & Timeline Scrubber:** Play/pause (`Space`), step backward/forward by half-turn (`Left`/`Right` or `,`/`.`; hold `Shift` to jump 5 full turns), jump to start/end (`Home`/`End`), drag or click anywhere along the timeline bar, and adjust playback speed from `0.5x` to `64x` (`Up`/`Down`, `[`/`]`, `-`/`+`). Colored ticks along the timeline mark captures, surrenders, and victory with hover tooltips.
+- **Perspective (POV) Switching:** Use the **POV** checkbox column on the left side of the leaderboard to toggle any subset of players (showing the exact union of their perspectives, including Watchtower, Misty Veil, Fading Smog, Lookouts, Observatories, and Lit tiles). Leaving all boxes unchecked shows the unobstructed **Full Map**, while checking all players shows the union of every player's vision (tiles unseen by anyone remain in fog of war). Press `F` to clear all checkboxes back to Full Map, `V` / `Tab` to cycle perspectives, or `G` to center on the General when a single player is selected.
+- **Move Queue Overlays:** When a `.lgr` replay was saved with player move queues enabled, the viewer renders queued arrows on the map; toggle with the **Queues** button or `Q`.
+- **Interactive Analysis Chart & Event Log:** The full-match Army/Land chart displays a live playback cursor — click or drag directly on the chart to seek to that step. Toggle the chart (`A`) or chat/event feed (`M`), inspect match details (**Info**), save/re-export with custom optional sections (`Ctrl+S`), or open another replay (`Ctrl+O`).
 
 ## Map Creator
 

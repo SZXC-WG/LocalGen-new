@@ -39,11 +39,12 @@ LocalGen v6（`master` 分支）基于 **C++20** 与 **Qt 6.7+** 全新跨平台
 - **离线本地对局（2–16 人）** — 内置 10 个开箱即用的对战 Bot，既可亲自参战也可全图观战纯 Bot 混战；支持 `1x`–`1000x` 对局速度调节、实时排行榜、兵力/领地趋势分析图表（线性与对数坐标）以及局内事件与聊天面板。
 - **随机地图与自定义地图** — 支持最高 `100×100` 的平衡随机地图生成，并内置 40+ 张 `.lgmp` 特色地图，涵盖山脉、城市、沼泽、沙漠、瞭望塔（Lookout）、天文台（Observatory）、中立兵力与永久照明格（Lit Tile）。
 - **丰富的 Modifiers（游戏变体）** — 已支持 9 项规则变体：*Watchtower*、*Misty Veil*、*Crystal Clear*、*Fading Smog*、*Leapfrog*、*City State*、*Defenseless*、*Slippery* 与 *Silent War*。
+- **对局录制与交互式回放（Replay Viewer）** — 支持将本地对局保存为紧凑的统一 `.lgr` 文件（可独立选择是否包含聊天消息与每回合移动队列）；内置 `0.5x`–`64x` 变速播放、时间轴事件标记与瞬时拖拽跳转、全图/任意玩家战争迷雾视角切换以及可点击跳转的兵力/领地趋势图。
 - **内置地图编辑器（Map Creator）** — 支持可视化绘制与元数据编辑，支持打开与保存 `.lgmp` / 旧版 `.lg`，打开官方 `.json` 地图，并支持按地图名称直接从 `generals.io` 在线导入。
 - **无界面 Bot 评测模拟器（Bot Simulator）** — 多线程命令行对战评估工具，提供 Plackett-Luce FFA OpenSkill 评分、胜率 Wilson 95% 置信区间以及每半回合决策微秒级耗时统计。
 
 > [!NOTE]
-> LocalGen v6 目前处于活跃开发阶段（`6.0.0-dev`）。**网络/局域网联机（Web Game）**、**回放加载（Load Replay）**、**音效系统**以及 **Defection** 变体仍在规划中，暂未在 v6 中开放。
+> LocalGen v6 目前处于活跃开发阶段（`6.0.0-dev`）。**网络/局域网联机（Web Game）**、**音效系统**以及 **Defection** 变体仍在规划中，暂未在 v6 中开放。
 
 ## 快速开始
 
@@ -69,7 +70,7 @@ LocalGen v6（`master` 分支）基于 **C++20** 与 **Qt 6.7+** 全新跨平台
 | [Built-in Bots Overview](./src/bots/README.md) | 玩家 / 开发者 | 内置 Bot 清单、作者、复杂度对比与提交流程检查表 |
 | [Bot Simulator CLI](./simulator/README.md) | Bot 开发者 | 命令行参数、OpenSkill 评分指标与批量对战评测指南 |
 | [Contributing Guide](./CONTRIBUTING.md) | 贡献者 | 分支维护策略、开发环境配置、代码规范与 PR 提交流程 |
-| [Associated Files & Formats](./docs/associated-files.md) | 用户 / 开发者 | `.lgmp`、`.lg`、`.json` 地图格式与运行时/规划文件说明 |
+| [Associated Files & Formats](./docs/associated-files.md) | 用户 / 开发者 | `.lgmp`/`.lg`/`.json` 地图、`.lgr` 回放格式与运行时文件说明 |
 | [Commit Guidelines](./docs/commit-regulations.md) | 贡献者 | Commit 信息格式、提交类型与历史管理规范 |
 | [C++ Naming & Style Conventions](./docs/naming-method.md) | 贡献者 | 命名约定与 `.clang-format` 格式规范 |
 
@@ -80,7 +81,7 @@ LocalGen v6（`master` 分支）基于 **C++20** 与 **Qt 6.7+** 全新跨平台
 请确保以下工具已安装并位于系统 `PATH` 中：
 
 - 支持 **C++20** 的编译器（GCC、Clang 或 MSVC）
-- **Qt 6.7+**（需包含 `Widgets`、`Svg`、`Network` 与 `Charts` 模块；注意 `Charts` / `qtcharts` 为可选附加组件，安装时需单独勾选）
+- **Qt 6.7+**（需包含 `Widgets`、`Svg` 与 `Network` 模块）
 - **CMake 3.19+**
 - **Ninja 1.10+**
 

@@ -39,11 +39,12 @@ LocalGen v6 (`master` branch) is a cross-platform rewrite powered by **C++20** a
 - **Offline Local Matches (2–16 Players)** — Play against 10 ready-to-play built-in bots or spectate full bot-vs-bot matches with adjustable game speed (`1x` to `1000x`), live leaderboard, real-time army/land trend charts (linear & log scales), and an in-game event/chat feed.
 - **Procedural & Custom Maps** — Generate balanced random maps up to `100x100`, or play on 40+ bundled `.lgmp` custom maps supporting mountains, cities, swamps, deserts, lookouts, observatories, neutral armies, and lit tiles.
 - **Game Modifiers** — Customize rulesets with 9 active modifiers: *Watchtower*, *Misty Veil*, *Crystal Clear*, *Fading Smog*, *Leapfrog*, *City State*, *Defenseless*, *Slippery*, and *Silent War*.
+- **Match Recording & Replay Viewer** — Record local matches and save them into compact `.lgr` files (with independent toggles to include chat messages and/or per-turn move queues), then review matches with variable speed (`0.5x`–`64x`), timeline event markers, instant scrubbing, per-player fog-of-war POV switching, and click-to-seek analysis charts.
 - **Built-in Map Creator** — Design, open, edit, and save maps (`.lgmp` / legacy `.lg`), open official `.json` maps, or import maps directly by title from `generals.io`.
 - **Headless Bot Simulator** — Evaluate and benchmark C++ bots at scale with multi-threaded execution, Plackett-Luce FFA OpenSkill ratings, Wilson 95% win-rate confidence intervals, and per-half-turn latency profiling.
 
 > [!NOTE]
-> LocalGen v6 is under active development (`6.0.0-dev`). **Web Game (LAN/online multiplayer)**, **Replay loading**, **Audio effects**, and the **Defection** modifier are currently planned and not yet available in v6.
+> LocalGen v6 is under active development (`6.0.0-dev`). **Web Game (LAN/online multiplayer)**, **Audio effects**, and the **Defection** modifier are currently planned and not yet available in v6.
 
 ## Quick Start
 
@@ -67,7 +68,7 @@ For full rules, terrain behaviors, modifier details, and keyboard/mouse controls
 | [Built-in Bots Overview](./src/bots/README.md) | Players & Devs | Directory of all built-in bots, authors, complexity, and submission checklist |
 | [Bot Simulator CLI](./simulator/README.md) | Bot Authors | Headless CLI options, OpenSkill rating output, and benchmarking workflows |
 | [Contributing Guide](./CONTRIBUTING.md) | Contributors | Branch policy, development setup, coding style, and PR workflow |
-| [Associated Files & Formats](./docs/associated-files.md) | Users & Devs | `.lgmp`, `.lg`, `.json` map formats and runtime/planned file conventions |
+| [Associated Files & Formats](./docs/associated-files.md) | Users & Devs | `.lgmp`/`.lg`/`.json` maps, `.lgr` replays, and runtime file conventions |
 | [Commit Guidelines](./docs/commit-regulations.md) | Contributors | Commit message format, types, and history conventions |
 | [C++ Naming & Style Conventions](./docs/naming-method.md) | Contributors | Naming conventions and `.clang-format` rules |
 
@@ -78,7 +79,7 @@ For full rules, terrain behaviors, modifier details, and keyboard/mouse controls
 Ensure the following tools are installed and available in `PATH`:
 
 - A **C++20**-compliant compiler (GCC, Clang, or MSVC)
-- **Qt 6.7+** with the `Widgets`, `Svg`, `Network`, and `Charts` modules (note: `Charts` / `qtcharts` is an optional Qt add-on component)
+- **Qt 6.7+** with the `Widgets`, `Svg`, and `Network` modules
 - **CMake 3.19+**
 - **Ninja 1.10+**
 

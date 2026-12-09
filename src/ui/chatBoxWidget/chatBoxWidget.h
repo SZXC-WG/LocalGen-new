@@ -9,7 +9,7 @@
 #include <vector>
 
 class QLineEdit;
-class QListWidget;
+class ChatHistoryView;
 
 struct ChatMessageSegment {
     QString text;
@@ -29,16 +29,24 @@ class ChatBoxWidget : public QFrame {
     explicit ChatBoxWidget(QWidget* parent = nullptr);
 
     void appendMessage(const ChatMessageEntry& message);
+    void clearMessages();
     void focusInput();
     void setInputEnabled(bool enabled);
+
+    static constexpr int historyCapacity() noexcept {
+        return maxHistoryEntries;
+    }
 
    signals:
     void messageSubmitted(const QString& message);
 
+   protected:
+    void paintEvent(QPaintEvent* event) override;
+
    private:
     void emitPendingMessage();
 
-    QListWidget* historyList = nullptr;
+    ChatHistoryView* historyView = nullptr;
     QLineEdit* inputLine = nullptr;
 
     static constexpr int maxHistoryEntries = 100;

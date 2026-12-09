@@ -118,6 +118,7 @@ void LGserver::sockListen() {
 }
 
 void LGserver::procMessage(int sockID) {
+    if (sockID < 1 || sockID > LGgame::playerCnt) return;
     if (recvBuf[0] == 43) {
         if (recvBuf[1] == CHAR_AD) {
             sockCon[sockID] = false;
@@ -156,7 +157,7 @@ void LGserver::sockCollect() {
     std::lock_guard<std::mutex> mGuard(mLock);
 
     for (int i = 1; i < totSock; i++)
-        if (sockCon[i]) {
+        if (sockCon[i] && i <= LGgame::playerCnt) {
             int res = recv(serverSocket[i], recvBuf, sizeof(recvBuf), 0);
             if (res > 0) procMessage(i);
             memset(recvBuf, 0, sizeof(recvBuf));
@@ -235,13 +236,16 @@ int LGserver::GAME() {
     }
 
     LGgame::cheatCode = 1048575;
-    LGgame::gameMesC = 0;
 
-    int robotId[64];
-    std::deque<int> movement;
-
-    for (int i = plCnt + 1; i <= plCnt + rbCnt; ++i)
-        robotId[i] = mtrd() % 300 + 1;
+    std::uniform_int_distribution<int> botid_dis(0, 799);
+    for (int i = 1; i <= LGgame::playerCnt; ++i) {
+        if (i <= plCnt) {
+            LGgame::robotId[i] = -100;  // human player, no bot
+            continue;
+        }
+        LGgame::robotId[i] = botid_dis(mtrd);
+        LGbot::initBot(i, LGgame::robotId[i]);
+    }
 
     zipSendBuf();
     sockBroadcast();
@@ -299,29 +303,13 @@ int LGserver::GAME() {
         LGgame::updateMap();
         sockCollect();
 
-        if (!movement.empty()) movement.pop_front();
-
-        for (int i = plCnt + 1; i <= plCnt + rbCnt; ++i) {
-            if (!LGgame::isAlive[i]) continue;
-            switch (robotId[i]) {
-                case 1 ... 100: {
-                    moveS mv =
-                        smartRandomBot::calcNextMove(i, LGgame::playerCoo[i]);
-                    if (LGgame::checkMove(mv)) LGgame::inlineMove.push_back(mv);
-                } break;
-                case 101 ... 200: {
-                    moveS mv = xrzBot::calcNextMove(i, LGgame::playerCoo[i]);
-                    if (LGgame::checkMove(mv)) LGgame::inlineMove.push_back(mv);
-                } break;
-                case 201 ... 300: {
-                    moveS mv =
-                        xiaruizeBot::calcNextMove(i, LGgame::playerCoo[i]);
-                    if (LGgame::checkMove(mv)) LGgame::inlineMove.push_back(mv);
-                } break;
-            }
-        }
+        for (int i = 1; i <= LGgame::playerCnt; ++i)
+            LGgame::playerFocus[i] = LGgame::playerCoo[i];
+        LGgame::queueBotMoves(false);
 
         LGgame::flushMove();
+        LGgame::statistics();
+        LGgame::applyElimination();
         zipSendBuf();
         sockBroadcast();
 
@@ -360,7 +348,7 @@ int LGserver::GAME() {
                     lackTurn = LGgame::curTurn - needFlushToTurn;
                 }
                 cleardevice();
-                printMap(LGgame::cheatCode, LGgame::playerCoo[0]);
+                printMap(LGgame::cheatCode, LGgame::playerCoo[1]);
                 LGgame::ranklist(true);
                 LGview::drawHudBar(
                     {LGgame::curTurn, '.', false, true,

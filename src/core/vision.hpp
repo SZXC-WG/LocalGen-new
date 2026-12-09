@@ -27,24 +27,37 @@
 #include "tile.hpp"
 #include "utils.hpp"
 
-/// Per-game visibility state machine and BoardView projector.
+/// Per-game visibility state and BoardView projector.
+///
+/// Only persistent visibility planes (`vision` and Fading Smog `softVision`)
+/// live on `Vision`, so copying a `Vision` or `GameState` snapshot carries no
+/// temporary scratch buffers.
 class Vision {
+   public:
+    using mask_t = uint16_t;
+
+    /// Reusable temporary working buffers for `Vision::update()`.
+    struct Scratch {
+        std::vector<mask_t> plane;
+        std::vector<mask_t> softReach;
+        std::vector<pos_t> softFrontier;
+        std::vector<pos_t> litTiles;
+        pos_t height = 0;
+        pos_t width = 0;
+    };
+
+   protected:
     // Visibility is stored as a 16-bit player bitmask (`mask_t`) per tile
     // across the padded `(height + 2) x (width + 2)` grid (border padding is
     // 0):
     //   - `vision`:     Hard vision during an update, merged with `softVision`
-    //                   and `litTiles` at the end.
+    //                   and lit tiles at the end.
     //   - `softVision`: Persistent soft-vision memory under Fading Smog.
-    //   - `scratch`:    Temporary plane for hard-vision dilation and
-    //                   soft-vision connectivity.
-   protected:
-    using mask_t = uint16_t;
     static constexpr std::pair<int, int> kDirs[4] = {
         {-1, 0}, {1, 0}, {0, -1}, {0, 1}};
 
-    std::vector<mask_t> vision, scratch;
-    std::vector<mask_t> softVision, softReach;
-    std::vector<pos_t> softFrontier, litTiles;
+    std::vector<mask_t> vision;
+    std::vector<mask_t> softVision;
 
     /// Bitmask for `player`, or `0` if neutral (`-1`).
     static constexpr mask_t playerBit(index_t player) noexcept {
@@ -76,11 +89,11 @@ class Vision {
         }
     }
 
-    /// Dilate `scratch` by 1 step in all 8 directions into `vision`.
-    void dilateHardVision(const Board& board) noexcept {
+    /// Dilate `scratch.plane` by 1 step in all 8 directions into `vision`.
+    void dilateHardVision(const Board& board, const Scratch& scratch) noexcept {
         const pos_t height = board.getHeight(), width = board.getWidth();
         const pos_t stride = board.stride();
-        const mask_t* __restrict s = scratch.data();
+        const mask_t* __restrict s = scratch.plane.data();
         mask_t* __restrict v = vision.data();
         for (pos_t x = 1; x <= height; ++x) {
             for (pos_t y = 1, t = x * stride + 1; y <= width; ++y, ++t) {
@@ -149,11 +162,12 @@ class Vision {
 
     /// Recompute hard vision specialized for the active vision modifiers.
     template <bool watchtower, bool mistyVeil>
-    void updateHardVision(const Board& board) {
+    void updateHardVision(const Board& board, Scratch& scratch) {
         const pos_t height = board.getHeight(), width = board.getWidth();
         const pos_t stride = board.stride();
         const Tile* map = board.tiles().data();
-        litTiles.clear();
+        mask_t* __restrict plane = scratch.plane.data();
+        scratch.litTiles.clear();
         std::fill(vision.begin(), vision.end(), 0);
 
         for (pos_t x = 1; x <= height; ++x) {
@@ -161,10 +175,10 @@ class Vision {
                 const Tile& tile = map[t];
                 const mask_t owner = playerBit(tile.occupier);
 
-                scratch[t] = owner;
+                plane[t] = owner;
                 if constexpr (mistyVeil) vision[t] |= owner;
 
-                if (tile.lit) litTiles.push_back(t);
+                if (tile.lit) scratch.litTiles.push_back(t);
 
                 if (tile.type == TILE_LOOKOUT && tile.occupier == -1) {
                     addLookoutVision(board, x, y);
@@ -186,7 +200,7 @@ class Vision {
             }
         }
 
-        if constexpr (!mistyVeil) dilateHardVision(board);
+        if constexpr (!mistyVeil) dilateHardVision(board, scratch);
     }
 
     // ---- Soft Vision (Fading Smog) Helpers ----------------------------------
@@ -205,13 +219,13 @@ class Vision {
 
     /// Prune soft vision to 4-connected components rooted at owned territory
     /// (blocked by enemy territory), optionally expanding by 1 orthogonal step.
-    void updateSoftVision(const Board& board, bool expand) {
+    void updateSoftVision(const Board& board, bool expand, Scratch& scratch) {
         const pos_t height = board.getHeight(), width = board.getWidth();
         const pos_t stride = board.stride();
         const pos_t end = static_cast<pos_t>(board.tiles().size()) - stride;
-        mask_t* pass = scratch.data();
-        mask_t* reach = softReach.data();
-        softFrontier.clear();
+        mask_t* pass = scratch.plane.data();
+        mask_t* reach = scratch.softReach.data();
+        scratch.softFrontier.clear();
 
         // 1. Seed owned tiles (`pass[t]` holds `owner` from updateHardVision)
         //    and sweep forward (top-left to bottom-right).
@@ -238,20 +252,20 @@ class Vision {
 
             if (added & ((pass[below] & ~reach[below]) |
                          (pass[right] & ~reach[right]))) {
-                softFrontier.push_back(t);
+                scratch.softFrontier.push_back(t);
             }
         }
 
         // 3. Flood-fill any remaining winding paths.
-        while (!softFrontier.empty()) {
-            const pos_t t = softFrontier.back();
-            softFrontier.pop_back();
+        while (!scratch.softFrontier.empty()) {
+            const pos_t t = scratch.softFrontier.back();
+            scratch.softFrontier.pop_back();
             const mask_t curReach = reach[t];
             for (pos_t nb : {t - stride, t + stride, t - 1, t + 1}) {
                 const mask_t added = curReach & pass[nb] & ~reach[nb];
                 if (added) {
                     reach[nb] |= added;
-                    softFrontier.push_back(nb);
+                    scratch.softFrontier.push_back(nb);
                 }
             }
         }
@@ -265,7 +279,7 @@ class Vision {
             }
             for (pos_t x = 1; x <= height; ++x) {
                 for (pos_t y = 1, t = x * stride + 1; y <= width; ++y, ++t) {
-                    softVision[t] |= orthoMask(scratch, t, stride);
+                    softVision[t] |= orthoMask(scratch.plane, t, stride);
                 }
             }
         }
@@ -273,16 +287,17 @@ class Vision {
         // 5. Commit pruned soft vision and merge into final vision.
         for (pos_t t = stride; t < end; ++t) {
             const mask_t next =
-                knownVision(t) & orthoMask(softReach, t, stride);
+                knownVision(t) & orthoMask(scratch.softReach, t, stride);
             softVision[t] = next;
             vision[t] |= next;
         }
     }
 
    public:
-    /// Recompute player visibility after a board update.
+    /// Recompute player visibility after a board update using caller-owned
+    /// reusable `scratch` buffers.
     void update(const Board& board, const Modifiers& modifiers,
-                index_t playerCount, turn_t halfTurn = 0) {
+                index_t playerCount, turn_t halfTurn, Scratch& scratch) {
         assert(isValidModifiers(modifiers));
         assert(0 < playerCount && playerCount <= 16);
         const mask_t allPlayers = (uint32_t(1) << playerCount) - 1;
@@ -292,8 +307,15 @@ class Vision {
 
         if (vision.size() != totalSize) {
             vision.assign(totalSize, 0);
-            scratch.assign(totalSize, 0);
             softVision.clear();
+        }
+
+        if (scratch.plane.size() != totalSize || scratch.height != height ||
+            scratch.width != width) {
+            scratch.plane.assign(totalSize, 0);
+            scratch.softReach.clear();
+            scratch.height = height;
+            scratch.width = width;
         }
 
         if (modifiers.crystalClear) {
@@ -304,22 +326,33 @@ class Vision {
         }
 
         if (modifiers.watchtower)
-            modifiers.mistyVeil ? updateHardVision<true, true>(board)
-                                : updateHardVision<true, false>(board);
+            modifiers.mistyVeil ? updateHardVision<true, true>(board, scratch)
+                                : updateHardVision<true, false>(board, scratch);
         else
-            modifiers.mistyVeil ? updateHardVision<false, true>(board)
-                                : updateHardVision<false, false>(board);
+            modifiers.mistyVeil
+                ? updateHardVision<false, true>(board, scratch)
+                : updateHardVision<false, false>(board, scratch);
 
         if (!modifiers.fadingSmog) {
             softVision.clear();
         } else if (softVision.empty() || halfTurn == 0) {
-            softReach.assign(totalSize, 0);
+            scratch.softReach.assign(totalSize, 0);
             softVision = vision;
         } else {
-            updateSoftVision(board, halfTurn % 25 == 0);
+            if (scratch.softReach.size() != totalSize) {
+                scratch.softReach.assign(totalSize, 0);
+            }
+            updateSoftVision(board, halfTurn % 25 == 0, scratch);
         }
 
-        for (pos_t t : litTiles) vision[t] = allPlayers;
+        for (pos_t t : scratch.litTiles) vision[t] = allPlayers;
+    }
+
+    /// Convenience overload allocating a temporary scratch workspace.
+    void update(const Board& board, const Modifiers& modifiers,
+                index_t playerCount, turn_t halfTurn = 0) {
+        Scratch scratch;
+        update(board, modifiers, playerCount, halfTurn, scratch);
     }
 
     /// Tile visibility check for a player.
@@ -336,21 +369,36 @@ class Vision {
         return visible(board, pos.x, pos.y, player);
     }
 
-    /// Populate a player's view of `board` into `boardView`.
-    constexpr void view(const Board& board, index_t player,
-                        BoardView& boardView) const {
+    /// Populate the union view of all players selected in `playerMask` into
+    /// `boardView` (bit `i` corresponds to player `i`).
+    constexpr void unionView(const Board& board, uint16_t playerMask,
+                             BoardView& boardView) const {
         const pos_t height = board.getHeight(), width = board.getWidth();
         if (boardView.getHeight() != height || boardView.getWidth() != width) {
             boardView = BoardView(height, width);
         }
         const pos_t stride = board.stride();
-        const mask_t mask = playerBit(player);
-        const auto srcTiles = board.tiles();
-        const auto dstTiles = boardView.tiles();
+        const Tile* __restrict src = board.tiles().data();
+        TileView* __restrict dst = boardView.tiles().data();
+        const mask_t* __restrict vis = vision.data();
         for (pos_t x = 1; x <= height; ++x) {
             for (pos_t y = 1, t = x * stride + 1; y <= width; ++y, ++t)
-                dstTiles[t].updateFrom(srcTiles[t], vision[t] & mask);
+                dst[t].updateFrom(src[t], (vis[t] & playerMask) != 0);
         }
+    }
+
+    /// Return the union view of all players selected in `playerMask`.
+    constexpr BoardView unionView(const Board& board,
+                                  uint16_t playerMask) const {
+        BoardView boardView(board.getHeight(), board.getWidth());
+        unionView(board, playerMask, boardView);
+        return boardView;
+    }
+
+    /// Populate a player's view of `board` into `boardView`.
+    constexpr void view(const Board& board, index_t player,
+                        BoardView& boardView) const {
+        unionView(board, playerBit(player), boardView);
     }
 
     /// Return a player's view of `board`.

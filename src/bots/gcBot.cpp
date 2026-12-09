@@ -10,6 +10,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <queue>
 #include <random>
 #include <vector>
@@ -42,8 +43,11 @@ class GcBot : public BasicBot {
     std::vector<value_t> distPenalty;
     std::vector<TileInfo> tiles;
     std::vector<Coord> bfsQueue;
+    std::vector<Coord> path;
     std::vector<Coord> seenGeneral;
     std::vector<std::pair<value_t, Coord>> unknownPlains;
+    std::vector<std::pair<value_t, Coord>> unknownObsAdj;
+    std::vector<std::pair<value_t, Coord>> unknownSwamps;
     value_t tileTypeValue[9];
     Coord prevTarget;
     Coord lastPos;
@@ -131,15 +135,26 @@ class GcBot : public BasicBot {
         }
     }
 
-    Coord moveTowards(Coord st, Coord dest) const {
-        Coord nxt;
-        while ((nxt = tileAt(dest).par) != st) {
-            dest = nxt;
-            if (dest.x == -1 || dest.y == -1) {
-                return st;
-            }
+    inline void pushMove(Coord from, Coord to) {
+        moveQueue.emplace_back(MoveType::MOVE_ARMY,
+                               Coord(from.x + 1, from.y + 1),
+                               Coord(to.x + 1, to.y + 1), false);
+    }
+
+    Coord enqueuePath(Coord st, Coord dest) {
+        path.clear();
+        for (Coord cur = dest; cur != st; cur = tileAt(cur).par) {
+            if (!inBoard(cur)) return st;
+            path.push_back(cur);
         }
-        return dest;
+        if (path.empty()) return st;
+
+        Coord from = st;
+        for (auto it = path.rbegin(); it != path.rend(); ++it) {
+            pushMove(from, *it);
+            from = *it;
+        }
+        return path.back();
     }
 
     Coord maxArmyPos() const {
@@ -177,11 +192,7 @@ class GcBot : public BasicBot {
                     tile.occupier = view.occupier;
                     if (type == TILE_GENERAL && tile.occupier != -1)
                         seenGeneral[tile.occupier] = Coord(i, j);
-                    army_t seenArmy = view.army;
-                    tile.army = (tile.army < 0 || tile.occupier == id ||
-                                 tile.occupier == -1)
-                                    ? seenArmy
-                                    : (seenArmy + tile.army) / 2;
+                    tile.army = view.army;
                 } else {
                     if (!tile.known) tile.type = type;
                     if (tile.occupier == id) {
@@ -193,7 +204,7 @@ class GcBot : public BasicBot {
         }
     }
 
-    Move selectOpening() {
+    void selectOpening() {
         Coord coo = seenGeneral[id];
         army_t minArmy = tileAt(coo).army - 1;
         lastPos = coo;
@@ -208,16 +219,18 @@ class GcBot : public BasicBot {
                 }
             }
         }
-        if (lastPos == coo) return Move();
-        return Move(MoveType::MOVE_ARMY, coo, lastPos, false);
+        if (lastPos != coo) pushMove(coo, lastPos);
     }
 
-    Move calcMove(const std::vector<RankItem>& rank) {
+    void calcMove(const std::vector<RankItem>& rank) {
         const RankItem& self = *std::find_if(
             rank.begin(), rank.end(),
             [this](const RankItem& item) { return item.player == id; });
 
-        if (turn < 13 && self.land == 1) return selectOpening();
+        if (turn < 13 && self.land == 1) {
+            selectOpening();
+            return;
+        }
 
         const double armyStrength =
             std::log(std::min(static_cast<army_t>(3000), self.army) + 1.0);
@@ -264,42 +277,74 @@ class GcBot : public BasicBot {
             value_t maxBlockValue = -INF;
 
             unknownPlains.clear();
+            unknownObsAdj.clear();
+            unknownSwamps.clear();
             for (pos_t i = 0; i < height; ++i) {
                 for (pos_t j = 0; j < width; ++j) {
                     const TileInfo& tile = tileAt(i, j);
-                    if (tile.dist >= 500 || tile.eval <= -100 ||
+                    if (tile.dist == 0 || tile.dist >= 500 ||
+                        tile.eval <= -100 ||
                         (tile.type != TILE_PLAIN && tile.type != TILE_SWAMP))
                         continue;
-                    bool needExploration =
-                        (tile.type == TILE_PLAIN && !tile.known);
-                    if (!needExploration)
-                        for (auto [dx, dy] : delta) {
-                            auto nx = i + dx, ny = j + dy;
-                            if (!accessible(nx, ny)) continue;
-                            const TileInfo& nTile = tileAt(nx, ny);
-                            if (nTile.type == TILE_OBSTACLE && !nTile.known) {
-                                needExploration = true;
-                                break;
-                            }
-                        }
-                    if (needExploration)
+                    if (tile.type == TILE_PLAIN && !tile.known) {
                         unknownPlains.emplace_back(tile.dist, Coord(i, j));
+                        continue;
+                    }
+                    bool adjUnknownObs = false;
+                    for (auto [dx, dy] : delta) {
+                        auto nx = i + dx, ny = j + dy;
+                        if (!inBoard(nx, ny)) continue;
+                        const TileInfo& nTile = tileAt(nx, ny);
+                        if (nTile.type == TILE_OBSTACLE && !nTile.known) {
+                            adjUnknownObs = true;
+                            break;
+                        }
+                    }
+                    if (tile.type == TILE_PLAIN) {
+                        if (adjUnknownObs)
+                            unknownObsAdj.emplace_back(tile.dist, Coord(i, j));
+                    } else if ((adjUnknownObs || !tile.known) &&
+                               tile.eval > 50) {
+                        unknownSwamps.emplace_back(tile.dist, Coord(i, j));
+                    }
                 }
             }
-            if (!unknownPlains.empty()) {
-                std::size_t k = unknownPlains.size() / 4;
-                std::nth_element(unknownPlains.begin(),
-                                 unknownPlains.begin() + k,
-                                 unknownPlains.end());
-                targetPos = unknownPlains[k].second;
-                maxBlockValue =
-                    static_cast<value_t>(4.0 * std::sqrt(self.army)) -
-                    tileAt(targetPos).dist * 3;
+            int exploreTier = 0;
+            auto* exploreCandidates = &unknownPlains;
+            if (exploreCandidates->empty()) {
+                exploreCandidates = &unknownObsAdj;
+                exploreTier = 1;
+            }
+            if (exploreCandidates->empty()) {
+                exploreCandidates = &unknownSwamps;
+                exploreTier = 2;
+            }
+            if (!exploreCandidates->empty()) {
+                std::size_t k = exploreCandidates->size() / 4;
+                std::nth_element(exploreCandidates->begin(),
+                                 exploreCandidates->begin() + k,
+                                 exploreCandidates->end());
+                targetPos = (*exploreCandidates)[k].second;
+                const double exploreCap =
+                    exploreTier == 0 ? 100.0 : (exploreTier == 1 ? 75.0 : 32.0);
+                const double exploreCoeff = exploreTier == 2 ? 2.0 : 4.0;
+                const double exploreBase =
+                    std::min(exploreCap, exploreCoeff * std::sqrt(self.army));
+                maxBlockValue = static_cast<value_t>(exploreBase) -
+                                tileAt(targetPos).dist * 3;
             }
 
+            const value_t baseEval = tileAt(coo).eval;
             auto computeTileValue = [&](const Coord& pos) -> value_t {
                 const TileInfo& tile = tileAt(pos);
-                value_t tileValue = tileTypeValue[tile.type] + tile.eval / 5 -
+                const value_t netEval = tile.eval - baseEval;
+                const value_t evalBonus =
+                    netEval >= 0
+                        ? static_cast<value_t>(std::min<double>(
+                              netEval / 5.0,
+                              3.0 * std::sqrt(static_cast<double>(netEval))))
+                        : netEval / 5;
+                value_t tileValue = tileTypeValue[tile.type] + evalBonus -
                                     (tile.dist + tile.army / 2);
                 if (seenGeneral[id].x != -1) {
                     tileValue -= distPenalty[approxDist(pos, seenGeneral[id])];
@@ -341,14 +386,13 @@ class GcBot : public BasicBot {
 
         if (targetPos.x == -1) {
             lastPos = Coord(-1, -1);
-            return Move();
+            return;
         }
 
         if (tileAt(coo).type == TILE_SWAMP || dis(rnd) > 0.07 ||
             tileAt(targetPos).eval > 150) {
-            Coord nextPos = moveTowards(coo, targetPos);
-            lastPos = nextPos;
-            return Move(MoveType::MOVE_ARMY, coo, nextPos, false);
+            lastPos = enqueuePath(coo, targetPos);
+            return;
         }
 
         evaluateRouteCosts(targetPos);
@@ -371,13 +415,11 @@ class GcBot : public BasicBot {
 
         if (newFocus == Coord(-1, -1)) {
             lastPos = Coord(-1, -1);
-            return Move();
+            return;
         }
 
         evaluateRouteCosts(newFocus);
-        Coord nextPos = moveTowards(newFocus, targetPos);
-        lastPos = nextPos;
-        return Move(MoveType::MOVE_ARMY, newFocus, nextPos, false);
+        lastPos = enqueuePath(newFocus, targetPos);
     }
 
    public:
@@ -413,10 +455,7 @@ class GcBot : public BasicBot {
         turn += (halfTurn & 1);
         updateMemory(board);
         moveQueue.clear();
-        Move move = calcMove(rank);
-        if (move.type == MoveType::MOVE_ARMY)
-            ++move.from.x, ++move.from.y, ++move.to.x, ++move.to.y;
-        moveQueue.push_back(move);
+        calcMove(rank);
     }
 };
 

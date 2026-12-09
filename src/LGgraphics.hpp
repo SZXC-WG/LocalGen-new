@@ -1022,7 +1022,6 @@ void replayPage() {
         printMap(1048575, {-1, -1});
         LGview::drawHudBar({LGreplay::rreplay.curTurn, '.', false, false,
                             0, 0});
-        LGgame::statistics();
         LGgame::ranklist(true);
         jumpbut.display();
         jumpsmbut.detect().display();

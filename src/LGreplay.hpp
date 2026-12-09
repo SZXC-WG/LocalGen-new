@@ -154,33 +154,6 @@ int QwQ(Movement mov) {
     if (!LGgame::checkMove(mov.move)) LGgame::inlineMove.push_back(mov.move);
     return 0;
 }
-void updMap(int turn) {
-    for (int i = 1; i <= mapH; ++i) {
-        for (int j = 1; j <= mapW; ++j) {
-            if (gameMap[i][j].player == 0) continue;
-            switch (gameMap[i][j].type) {
-                case 0: {
-                    if (turn % 25 == 0) ++gameMap[i][j].army;
-                    break;
-                }
-                case 1: {
-                    if (gameMap[i][j].army > 0)
-                        if (!(--gameMap[i][j].army)) gameMap[i][j].player = 0;
-                    break;
-                }
-                case 2: break;
-                case 3: {
-                    ++gameMap[i][j].army;
-                    break;
-                }
-                case 4: {
-                    ++gameMap[i][j].army;
-                    break;
-                }
-            }
-        }
-    }
-}
 void replayMap::download() {
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j) rMap[i][j] = gameMap[i][j];
@@ -196,10 +169,13 @@ void RReplay::resetGame() {
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j) gameMap[i][j] = startMap[i][j];
     for (int i = 1; i <= LGgame::playerCnt; ++i) LGgame::isAlive[i] = 1;
+    LGgame::curTurn = 0;
+    LGgame::inlineMove.clear();
+    LGgame::statistics();
 }
 bool RReplay::_nextTurn() {
-    updMap(curTurn);
-    ++curTurn;
+    LGgame::updateMap();
+    curTurn = LGgame::curTurn;
     while (1) {
         if (fread(readBuf, 1, 1, file) != 1) return 1;
         ++seekPos;
@@ -209,12 +185,13 @@ bool RReplay::_nextTurn() {
         QwQ(readMove(readBuf));
     }
     LGgame::flushMove();
+    LGgame::statistics();
     return 0;
 }
 int RReplay::nextTurn() {
     if (curTurn == totTurn) return 1;
-    updMap(curTurn);
-    ++curTurn;
+    LGgame::updateMap();
+    curTurn = LGgame::curTurn;
     fseek(file, 1, SEEK_CUR);
     ++seekPos;
     while (seekPos < turnPos[curTurn]) {
@@ -223,6 +200,7 @@ int RReplay::nextTurn() {
         QwQ(readMove(readBuf));
     }
     LGgame::flushMove();
+    LGgame::statistics();
     return 0;
 }
 void RReplay::gotoTurn(int turnid) {
@@ -254,11 +232,27 @@ void RReplay::initReplay(string Fname) {
     }
     seekPos = 0;
     fseek(file, 0, SEEK_SET);
-    fread(readBuf, 1, 5, file);
-    seekPos += 5;
-    LGgame::playerCnt = ston(readBuf, 1);
-    mapH = ston(readBuf + 1, 2);
-    mapW = ston(readBuf + 3, 2);
+    fread(readBuf, 1, 7, file);
+    seekPos += 7;
+    if (ston(readBuf, 1) != REPLAY_VERSION) {
+        MessageBoxW(nullptr, L"Unsupported replay version!", L"Local Generals.io",
+                    MB_OK);
+        fclose(file);
+        closegraph();
+        exit(0);
+    }
+    LGgame::playerCnt = ston(readBuf + 1, 1);
+    mapH = ston(readBuf + 2, 2);
+    mapW = ston(readBuf + 4, 2);
+    setModifierBits(ston(readBuf + 6, 1));
+    if (LGgame::playerCnt < 1 || LGgame::playerCnt > MAX_PLAYERS ||
+        mapH < 1 || mapH > MAX_MAP_SIZE || mapW < 1 || mapW > MAX_MAP_SIZE) {
+        MessageBoxW(nullptr, L"Corrupted replay file!", L"Local Generals.io",
+                    MB_OK);
+        fclose(file);
+        closegraph();
+        exit(0);
+    }
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j)
             gameMap[i][j] = readBlock(file), seekPos += 6;
@@ -276,7 +270,7 @@ void RReplay::initReplay(string Fname) {
     replayMap rmap;
     rmap.download();
     midStates.push_back(rmap);
-    while (1) {
+    while (totTurn < MAX_REPLAY_TURNS) {
         turnPos[totTurn++] = seekPos - 1;
         if (_nextTurn()) break;
         if (totTurn % 100 == 0) {

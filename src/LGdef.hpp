@@ -185,6 +185,8 @@ constexpr int LEN_ZIP = 100005, CHAR_AD = 48, LEN_MOVE = 30005,
               replaySorter = 2000;
 constexpr int SSN = 205, SSL = 100005;
 constexpr int SKPORT = 14514;
+constexpr int MAX_PLAYERS = 16, MAX_MAP_SIZE = 500;
+constexpr int MAX_REPLAY_TURNS = 1000000;
 
 const int CTHour = atoi(__TIME__);
 const int CTMin = atoi(&__TIME__[3]);
@@ -678,7 +680,6 @@ struct WReplay {
 string ts(int x);
 Block readBlock(FILE* fp);
 int QwQ(Movement mov);
-void updMap(int turn);
 struct replayMap {
     Block rMap[105][105];
     bool alive[21];

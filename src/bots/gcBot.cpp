@@ -79,14 +79,24 @@ class GcBot : public BasicBot {
         return std::abs(st.x - dest.x) + std::abs(st.y - dest.y);
     }
 
-    void evaluateRouteCosts(Coord st) {
-        const army_t cityBonus = tileAt(st).army / 12;
+    inline bool hasUnknownAdjObs(pos_t x, pos_t y) const {
+        for (auto [dx, dy] : delta) {
+            pos_t nx = x + dx, ny = y + dy;
+            if (!inBoard(nx, ny)) continue;
+            const TileInfo& nTile = tileAt(nx, ny);
+            if (nTile.type == TILE_OBSTACLE && !nTile.known) return true;
+        }
+        return false;
+    }
+
+    void evaluateRouteCosts(Coord st, army_t cityBonus = -1) {
+        const army_t bonus = cityBonus >= 0 ? cityBonus : tileAt(st).army / 12;
         auto gv = [&](const TileInfo& tile) -> value_t {
             if (tile.type == TILE_SWAMP) return -2;
             if (tile.type == TILE_OBSTACLE) return 0;
             if (!tile.known) return 2;
             if (tile.occupier == id) return tile.army - 1;
-            if (tile.type == TILE_CITY) return -tile.army / 2 + cityBonus;
+            if (tile.type == TILE_CITY) return -tile.army / 2 + bonus;
             return -tile.army;
         };
 
@@ -135,6 +145,36 @@ class GcBot : public BasicBot {
         }
     }
 
+    int collectExploreCandidates(value_t minEval) {
+        unknownPlains.clear();
+        unknownObsAdj.clear();
+        unknownSwamps.clear();
+        for (pos_t i = 0; i < height; ++i) {
+            for (pos_t j = 0; j < width; ++j) {
+                const TileInfo& tile = tileAt(i, j);
+                if (tile.dist == 0 || tile.dist >= 500 ||
+                    tile.eval <= minEval ||
+                    (tile.type != TILE_PLAIN && tile.type != TILE_SWAMP))
+                    continue;
+                if (tile.type == TILE_PLAIN && !tile.known) {
+                    unknownPlains.emplace_back(tile.dist, Coord(i, j));
+                    continue;
+                }
+                bool adjUnknownObs = hasUnknownAdjObs(i, j);
+                if (tile.type == TILE_PLAIN) {
+                    if (adjUnknownObs)
+                        unknownObsAdj.emplace_back(tile.dist, Coord(i, j));
+                } else if ((adjUnknownObs || !tile.known) && tile.eval > 50) {
+                    unknownSwamps.emplace_back(tile.dist, Coord(i, j));
+                }
+            }
+        }
+        if (!unknownPlains.empty()) return 0;
+        if (!unknownObsAdj.empty()) return 1;
+        if (!unknownSwamps.empty()) return 2;
+        return -1;
+    }
+
     inline void pushMove(Coord from, Coord to) {
         moveQueue.emplace_back(MoveType::MOVE_ARMY,
                                Coord(from.x + 1, from.y + 1),
@@ -155,6 +195,46 @@ class GcBot : public BasicBot {
             from = *it;
         }
         return path.back();
+    }
+
+    Coord findCloserFocus(pos_t maxDist, value_t minSurplus) const {
+        Coord best(-1, -1);
+        pos_t bestDist = maxDist;
+        value_t bestEval = -INF;
+        for (pos_t i = 0; i < height; ++i) {
+            for (pos_t j = 0; j < width; ++j) {
+                const TileInfo& tile = tileAt(i, j);
+                if (tile.occupier == id && tile.army > 1 && tile.dist > 0 &&
+                    tile.dist <= bestDist && tile.eval >= minSurplus) {
+                    if (tile.dist < bestDist ||
+                        (tile.dist == bestDist && tile.eval > bestEval)) {
+                        bestDist = tile.dist;
+                        bestEval = tile.eval;
+                        best = Coord(i, j);
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    Coord findWeightedFocus() const {
+        value_t maxWeight = -INF;
+        Coord newFocus(-1, -1);
+        for (pos_t i = 0; i < height; ++i) {
+            for (pos_t j = 0; j < width; ++j) {
+                const TileInfo& tile = tileAt(i, j);
+                if (tile.occupier == id && tile.army > 1 && tile.dist < 500) {
+                    value_t weight = tile.eval - 30 * tile.dist;
+                    if (tile.type == TILE_GENERAL) weight -= weight / 4;
+                    if (weight > maxWeight) {
+                        maxWeight = weight;
+                        newFocus = Coord(i, j);
+                    }
+                }
+            }
+        }
+        return newFocus;
     }
 
     Coord maxArmyPos() const {
@@ -267,7 +347,7 @@ class GcBot : public BasicBot {
 
         evaluateRouteCosts(coo);
         Coord targetPos(-1, -1);
-        static std::uniform_real_distribution<double> dis(0, 1);
+        std::uniform_real_distribution<double> dis(0, 1);
 
         if (targetId != -1) {
             targetPos = seenGeneral[targetId];
@@ -276,62 +356,26 @@ class GcBot : public BasicBot {
                    tileAt(prevTarget).known) {
             value_t maxBlockValue = -INF;
 
-            unknownPlains.clear();
-            unknownObsAdj.clear();
-            unknownSwamps.clear();
-            for (pos_t i = 0; i < height; ++i) {
-                for (pos_t j = 0; j < width; ++j) {
-                    const TileInfo& tile = tileAt(i, j);
-                    if (tile.dist == 0 || tile.dist >= 500 ||
-                        tile.eval <= -100 ||
-                        (tile.type != TILE_PLAIN && tile.type != TILE_SWAMP))
-                        continue;
-                    if (tile.type == TILE_PLAIN && !tile.known) {
-                        unknownPlains.emplace_back(tile.dist, Coord(i, j));
-                        continue;
-                    }
-                    bool adjUnknownObs = false;
-                    for (auto [dx, dy] : delta) {
-                        auto nx = i + dx, ny = j + dy;
-                        if (!inBoard(nx, ny)) continue;
-                        const TileInfo& nTile = tileAt(nx, ny);
-                        if (nTile.type == TILE_OBSTACLE && !nTile.known) {
-                            adjUnknownObs = true;
-                            break;
-                        }
-                    }
-                    if (tile.type == TILE_PLAIN) {
-                        if (adjUnknownObs)
-                            unknownObsAdj.emplace_back(tile.dist, Coord(i, j));
-                    } else if ((adjUnknownObs || !tile.known) &&
-                               tile.eval > 50) {
-                        unknownSwamps.emplace_back(tile.dist, Coord(i, j));
-                    }
-                }
-            }
-            int exploreTier = 0;
-            auto* exploreCandidates = &unknownPlains;
-            if (exploreCandidates->empty()) {
-                exploreCandidates = &unknownObsAdj;
-                exploreTier = 1;
-            }
-            if (exploreCandidates->empty()) {
-                exploreCandidates = &unknownSwamps;
-                exploreTier = 2;
-            }
-            if (!exploreCandidates->empty()) {
+            int exploreTier = collectExploreCandidates(-100);
+            auto exploreScore = [&](int tier, pos_t dist) -> value_t {
+                const double cap =
+                    tier == 0 ? 100.0 : (tier == 1 ? 75.0 : 32.0);
+                const double coeff = tier == 2 ? 2.0 : 4.0;
+                const double base = std::min(cap, coeff * std::sqrt(self.army));
+                return static_cast<value_t>(base) - dist * 3;
+            };
+            if (exploreTier != -1) {
+                auto* exploreCandidates =
+                    exploreTier == 0
+                        ? &unknownPlains
+                        : (exploreTier == 1 ? &unknownObsAdj : &unknownSwamps);
                 std::size_t k = exploreCandidates->size() / 4;
                 std::nth_element(exploreCandidates->begin(),
                                  exploreCandidates->begin() + k,
                                  exploreCandidates->end());
                 targetPos = (*exploreCandidates)[k].second;
-                const double exploreCap =
-                    exploreTier == 0 ? 100.0 : (exploreTier == 1 ? 75.0 : 32.0);
-                const double exploreCoeff = exploreTier == 2 ? 2.0 : 4.0;
-                const double exploreBase =
-                    std::min(exploreCap, exploreCoeff * std::sqrt(self.army));
-                maxBlockValue = static_cast<value_t>(exploreBase) -
-                                tileAt(targetPos).dist * 3;
+                maxBlockValue =
+                    exploreScore(exploreTier, tileAt(targetPos).dist);
             }
 
             const value_t baseEval = tileAt(coo).eval;
@@ -358,7 +402,9 @@ class GcBot : public BasicBot {
                     const TileInfo& tile = tileAt(pos);
                     if (tile.occupier != id && tile.dist < 500 &&
                         !isImpassableTile(tile.type) &&
-                        tile.type != TILE_SPAWN) {
+                        tile.type != TILE_SPAWN &&
+                        !(tile.known && tile.type == TILE_SWAMP &&
+                          tile.occupier == -1)) {
                         value_t blockValue = computeTileValue(pos);
                         if (blockValue > maxBlockValue) {
                             maxBlockValue = blockValue;
@@ -370,8 +416,21 @@ class GcBot : public BasicBot {
 
             if (prevTarget.x != -1) {
                 const TileInfo& pTile = tileAt(prevTarget);
-                if (pTile.occupier != id && !isImpassableTile(pTile.type)) {
+                if (pTile.occupier != id && !isImpassableTile(pTile.type) &&
+                    pTile.dist < 500) {
                     value_t prevBlockValue = computeTileValue(prevTarget);
+                    if (exploreTier == 1 && pTile.type == TILE_PLAIN &&
+                        pTile.eval > -100 &&
+                        hasUnknownAdjObs(prevTarget.x, prevTarget.y)) {
+                        prevBlockValue = std::max(prevBlockValue,
+                                                  exploreScore(1, pTile.dist));
+                    } else if (exploreTier == 2 && pTile.type == TILE_SWAMP &&
+                               pTile.eval > 50 &&
+                               (!pTile.known ||
+                                hasUnknownAdjObs(prevTarget.x, prevTarget.y))) {
+                        prevBlockValue = std::max(prevBlockValue,
+                                                  exploreScore(2, pTile.dist));
+                    }
                     value_t keepTargetMargin =
                         std::max(100.0, 0.03 * std::pow(self.army, 0.86));
                     if (maxBlockValue - prevBlockValue < keepTargetMargin) {
@@ -389,35 +448,34 @@ class GcBot : public BasicBot {
             return;
         }
 
+        const pos_t cooDist = tileAt(targetPos).dist;
+        const value_t cooTargetEval = tileAt(targetPos).eval;
+        if (targetId == -1 && !tileAt(targetPos).known && cooDist >= 18 &&
+            cooDist < 500 && tileAt(coo).type != TILE_SWAMP) {
+            const value_t minSurplus = std::max<value_t>(
+                30, std::min<value_t>(300, tileAt(coo).army / 4));
+            evaluateRouteCosts(targetPos, 0);
+            Coord bestCloser = findCloserFocus(cooDist - 6, minSurplus);
+            if (bestCloser.x != -1) {
+                evaluateRouteCosts(bestCloser);
+                lastPos = enqueuePath(bestCloser, targetPos);
+                return;
+            }
+            evaluateRouteCosts(coo);
+        }
+
         if (tileAt(coo).type == TILE_SWAMP || dis(rnd) > 0.07 ||
-            tileAt(targetPos).eval > 150) {
+            cooTargetEval > 150) {
             lastPos = enqueuePath(coo, targetPos);
             return;
         }
 
         evaluateRouteCosts(targetPos);
-
-        value_t maxWeight = -INF;
-        Coord newFocus(-1, -1);
-        for (pos_t i = 0; i < height; ++i) {
-            for (pos_t j = 0; j < width; ++j) {
-                const TileInfo& tile = tileAt(i, j);
-                if (tile.occupier == id && tile.army > 1) {
-                    value_t weight = tile.eval - 30 * tile.dist;
-                    if (tile.type == TILE_GENERAL) weight -= weight / 4;
-                    if (weight > maxWeight) {
-                        maxWeight = weight;
-                        newFocus = Coord(i, j);
-                    }
-                }
-            }
-        }
-
-        if (newFocus == Coord(-1, -1)) {
+        Coord newFocus = findWeightedFocus();
+        if (newFocus.x == -1) {
             lastPos = Coord(-1, -1);
             return;
         }
-
         evaluateRouteCosts(newFocus);
         lastPos = enqueuePath(newFocus, targetPos);
     }
@@ -440,7 +498,7 @@ class GcBot : public BasicBot {
         lastPos = Coord(-1, -1);
 
         seenGeneral.assign(playerCnt, Coord(-1, -1));
-        tiles.resize(height * width);
+        tiles.assign(height * width, TileInfo{});
 
         int maxManhattanDist = height + width;
         distPenalty.resize(maxManhattanDist);

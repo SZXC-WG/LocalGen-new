@@ -41,6 +41,39 @@ When importing `.json` maps, the JSON object must include valid `width`, `height
 
 Unrecognized tile codes are marked as red `ERR` tiles with a warning dialog in the Map Creator so they can be fixed before saving.
 
+## Supported Replay Format
+
+Replay recording and deterministic re-simulation are implemented in [`src/core/replay.hpp`](../src/core/replay.hpp), and binary `.lgr` I/O is implemented in [`src/core/replayIO.hpp`](../src/core/replayIO.hpp).
+
+| Extension | Format | Magic | Optional Sections | Implemented In |
+| :---: | --- | :---: | --- | --- |
+| `.lgr` | LocalGen v6 Replay | `0x4C473652` (`"LG6R"`) | Chat messages (`chat`), player move queues (`queu`) | `src/core/replay.hpp`, `src/core/replayIO.hpp` |
+
+### `.lgr` Format Summary
+
+`.lgr` is a unified, self-contained big-endian binary format with language-agnostic primitives (length-prefixed UTF-8 strings, `int64` UTC epoch-millisecond timestamps, and RFC-1950 zlib compression via `qCompress`). The uncompressed header can be read directly via `readReplayHeader()` without decompressing the payload:
+
+1. **Uncompressed Header & Metadata:**
+   - **Magic number:** `0x4C473652` (`"LG6R"`).
+   - **Format version:** `quint16 formatVersion` (currently `1`).
+   - **Rules version:** `quint16 rulesVersion` (currently `1`; bumped independently when gameplay simulation rules change).
+   - **Advisory flags:** `quint32 flags` (fast header hints for optional chunks):
+     - Bit `0` (`0x01`): `HAS_CHAT` — payload contains a `chat` chunk.
+     - Bit `1` (`0x02`): `HAS_MOVE_QUEUES` — payload contains a `queu` chunk.
+   - **Metadata & rules:**
+     - UTF-8 `appVersion`, `qint64 recordedAtUtcMs` (UTC epoch ms, `0` if unset), UTF-8 `mapTitle`, UTF-8 `mapAuthor`.
+     - `quint32 initialSpeed`, `quint32 totalHalfTurns`, `qint32 winner` (`-1` if unfinished), 32-byte `finalStateHash` (standard SHA-256 of the canonical big-endian final `GameState` — turn/phase, modifiers, rank-ordered `(player, alive, killCount, surrLeft)`, board dimensions, and row-major tiles — or 32 zero bytes if omitted).
+     - `quint32 modifiersMask` (bitmask of the 10 `Modifiers` flags).
+     - `quint8 playerCount` (`1..16`), followed by `(UTF-8 name, quint8 kind)` per player (`0 = Unknown`, `1 = Human`, `2 = Bot`).
+     - `quint16 width`, `quint16 height`.
+2. **Compressed Payload (`quint32 compressedSize` + `qCompress` level 9):**
+   - Decompresses to a sequence of self-describing TLV chunks: `[4-byte ASCII tag][quint32 bodyLen][body]`.
+   - **PNG-style critical/ancillary rule:** tags starting with an **uppercase** ASCII letter (`A`–`Z`) are required (unknown tags fail loading); tags starting with a **lowercase** ASCII letter (`a`–`z`) are optional (unknown tags are skipped cleanly for forward compatibility).
+   - **`INIT` *(required)*:** post-spawn board at half-turn `0`, row-major `1..height` × `1..width`, with a compact tile header (`type`, `lit`, `hasArmy`, `hasOccupier`), optional `qint8 occupier`, and optional zigzag-varint `int64_t army` (`TILE_OBSTACLE` and ownerless `TILE_GENERAL` are rejected).
+   - **`MOVE` *(required)*:** for each half-turn `0 .. totalHalfTurns - 1`, `quint8 moveCount` followed by compact `(player, move)` records. Every `MOVE_ARMY` stores only `from` (`uint8_t` coords when `width, height <= 255`, else `uint16_t`) plus a 2-bit orthogonal direction (`Up`/`Down`/`Left`/`Right`).
+   - **`chat` *(optional)*:** `quint32 chatCount` followed by `(quint32 halfTurn, qint8 sender, UTF-8 text)` entries for player/bot chat messages (system announcements, captures, surrenders, and victory events are deterministically regenerated during simulation).
+   - **`queu` *(optional)*:** predicted-baseline sparse delta stream (`quint32 opCount`, followed by sorted `(quint32 halfTurn, quint8 playerOp, ...)` records supporting `Clear`, `Edit(popBack, appendMoves)`, and `Replace(moves)`). Consecutive chained moves (`move[k].from == move[k-1].to`) omit `from` (1 byte per step), and players matching the deterministic queue prediction (such as single-step bots or steady human paths) emit 0 bytes.
+
 ## Runtime Asset Directories
 
 During build, CMake copies two directories next to the `LocalGen-new` executable (directly in `build/Release/` on Windows/Linux, or inside `LocalGen-new.app/Contents/MacOS/` on macOS):
@@ -56,7 +89,5 @@ These file types are reserved in the design or retained for reference from v5, a
 
 | File / Extension | Category | Notes |
 | :---: | --- | --- |
-| `.lgr` | Replay *(planned)* | Standard replay file storing the data required to re-simulate a match. |
-| `.lgra` | Advanced Replay *(planned)* | Extended replay format recording extra per-turn metadata such as player move queues. |
 | `settings.json` | Configuration *(planned)* | Persistent v6 user preferences file. |
 | `settings.lgsts` | Configuration *(legacy v5)* | Legacy v5 settings file (no longer used in v6). |

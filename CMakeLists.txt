@@ -70,6 +70,8 @@ set(LOCALGEN_CORE_SOURCES
     src/core/modifiers.hpp
     src/core/move.hpp
     src/core/player.hpp
+    src/core/replay.hpp
+    src/core/replayIO.hpp
     src/core/tile.hpp
     src/core/utils.hpp
     src/core/vision.hpp

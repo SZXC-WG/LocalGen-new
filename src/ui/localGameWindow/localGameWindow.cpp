@@ -3,8 +3,10 @@
 
 #include "localGameWindow.h"
 
+#include <QDateTime>
 #include <QElapsedTimer>
-#include <QFont>
+#include <QFileInfo>
+#include <QHBoxLayout>
 #include <QMessageBox>
 #include <QRandomGenerator>
 #include <QVBoxLayout>
@@ -12,53 +14,13 @@
 #include <cmath>
 #include <utility>
 
+#include "../replayWindow/replayDialogs.h"
+#include "../replayWindow/replayWindow.h"
+#include "../utils/gameDisplay.hpp"
 #include "core/bot.h"
 #include "core/map.hpp"
 #include "core/mapgen.hpp"
 #include "ui/utils/surrenderConfirmDialog.hpp"
-
-namespace {
-
-QColor playerColor(index_t playerId) {
-    static const QColor palette[16] = {
-        "#FF0000", "#2792FF", "#008000", "#008080", "#FF7010", "#F032E6",
-        "#800080", "#9B0101", "#B3AC32", "#9A5E24", "#1031FF", "#594CA5",
-        "#85A91C", "#F87375", "#B47FCA", "#B49971"};
-    return palette[playerId % 16];
-}
-
-DisplayTile toDisplayTile(const TileView& tile) {
-    DisplayTile display;
-    display.type = tile.type;
-    if (!tile.visible) {
-        const int shade = tile.type == TILE_SWAMP ? 128 : 57;
-        display.color.setRgb(shade, shade, shade);
-        display.displayBorders = false;
-        return display;
-    }
-    if (tile.occupier >= 0) {
-        display.color = playerColor(tile.occupier);
-    } else {
-        switch (tile.type) {
-            case TILE_MOUNTAIN:
-            case TILE_LOOKOUT:
-            case TILE_OBSERVATORY:
-            case TILE_OBSTACLE:    display.color.setRgb(187, 187, 187); break;
-            case TILE_SWAMP:
-            case TILE_CITY:        display.color.setRgb(128, 128, 128); break;
-            default:               display.color.setRgb(220, 220, 220); break;
-        }
-    }
-    if (tile.army != 0 || tile.type == TILE_CITY) {
-        display.text = QString::number(tile.army);
-        if (tile.occupier == -1 && tile.type == TILE_NEUTRAL) {
-            display.color.setRgb(128, 128, 128);
-        }
-    }
-    return display;
-}
-
-}  // namespace
 
 LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
     : QDialog(parent) {
@@ -110,9 +72,11 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
 
     std::vector<Player*> players;
     std::vector<std::string> names;
+    std::vector<ReplayPlayerKind> playerKinds;
 
     players.reserve(numPlayers);
     names.reserve(numPlayers);
+    playerKinds.reserve(numPlayers);
 
     for (const QString& name : config.players) {
         if (name == "Human") {
@@ -121,6 +85,7 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
                 [this](const BoardView& boardView) { updateView(boardView); });
             players.push_back(humanPlayer);
             names.push_back("Human");
+            playerKinds.push_back(ReplayPlayerKind::Human);
             continue;
         }
         std::string stdName = name.toStdString();
@@ -128,6 +93,7 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
         if (bot == nullptr) continue;
         players.push_back(bot);
         names.push_back(std::move(stdName));
+        playerKinds.push_back(ReplayPlayerKind::Bot);
     }
 
     game = new BasicGame(std::move(players), std::move(names),
@@ -147,28 +113,25 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
         return;
     }
 
+    ReplayMetadata replayMeta;
+    replayMeta.appVersion = QStringLiteral(APP_VERSION_STRING);
+    replayMeta.recordedAt = QDateTime::currentDateTimeUtc();
+    replayMeta.mapTitle = config.mapTitle.trimmed().isEmpty()
+                              ? QStringLiteral("Standard")
+                              : config.mapTitle.trimmed();
+    replayMeta.mapAuthor = config.mapAuthor.trimmed();
+    replayMeta.initialSpeed =
+        static_cast<uint32_t>(std::max(config.gameSpeed, 1));
+    replayRecorder.begin(*game, std::move(replayMeta), std::move(playerKinds),
+                         true, true);
+
     QVBoxLayout* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(gameMap);
     setLayout(layout);
     resize(800, 600);
 
-    turnLabelShadow = new QFrame(this);
-    turnLabelShadow->setAutoFillBackground(true);
-    QPalette palette = turnLabelShadow->palette();
-    palette.setColor(QPalette::Window, QColor(0, 128, 128));
-    turnLabelShadow->setPalette(palette);
-
-    turnLabel = new QLabel("Turn 0", this);
-    turnLabel->setFont(QFont("Quicksand", 12, QFont::Bold));
-    turnLabel->setAutoFillBackground(true);
-    palette = turnLabel->palette();
-    palette.setColor(QPalette::Window, Qt::white);
-    palette.setColor(QPalette::WindowText, Qt::black);
-    turnLabel->setPalette(palette);
-    turnLabel->setContentsMargins(16, 8, 16, 8);
-    turnLabel->setMinimumWidth(120);
-    turnLabel->setAlignment(Qt::AlignCenter);
+    turnBadge = new dark_ui::TurnBadge(this);
 
     chatBox = new ChatBoxWidget(this);
     connect(chatBox, &ChatBoxWidget::messageSubmitted, this,
@@ -179,7 +142,7 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
         std::vector<QColor> colors;
         std::vector<QString> playerNames;
         for (index_t i = 0; i < game->getPlayerCount(); ++i) {
-            colors.push_back(playerColor(i));
+            colors.push_back(game_display::playerColor(i));
             playerNames.push_back(QString::fromStdString(game->getName(i)));
         }
         analysisChartWidget = new AnalysisChartWidget(
@@ -190,6 +153,8 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
     leaderboardWidget->setScoreVisibility(showScores, showScores);
     connect(leaderboardWidget, &LeaderboardWidget::preferredSizeChanged, this,
             &LocalGameWindow::positionFloatingWidgets);
+
+    setupPostGameBar();
 
     if (humanPlayer != nullptr) {
         gameMap->bindMoveQueue(humanPlayer->getMoveQueue());
@@ -219,48 +184,14 @@ void LocalGameWindow::handleChatSubmission(const QString& message) {
 }
 
 void LocalGameWindow::handleGameEvent(const GameEvent& event) {
+    replayRecorder.recordEvent(event);
     chatBox->appendMessage(formatChatMessage(event));
 }
 
 ChatMessageEntry LocalGameWindow::formatChatMessage(
     const GameEvent& event) const {
-    ChatMessageEntry entry;
-    entry.turnText = QString::number(event.turn);
-    if (event.halfTurnPhase != 0) {
-        entry.turnText.append('.');
-    }
-
-    auto appendText = [&entry](const QString& text) {
-        if (!text.isEmpty()) {
-            entry.segments.push_back(ChatMessageSegment{text, false, {}});
-        }
-    };
-    auto appendPlayer = [this, &entry](index_t playerId,
-                                       const QString& suffix = QString()) {
-        entry.segments.push_back(ChatMessageSegment{
-            playerDisplayName(playerId) + suffix, true, playerColor(playerId)});
-    };
-
-    std::visit(overloaded{[&](const GameMessageWin& msg) {
-                              appendPlayer(msg.winner);
-                              appendText("wins!");
-                          },
-                          [&](const GameMessageCapture& msg) {
-                              appendPlayer(msg.capturer);
-                              appendText("captured");
-                              appendPlayer(msg.captured, ".");
-                          },
-                          [&](const GameMessageSurrender& msg) {
-                              appendPlayer(msg.player);
-                              appendText("surrendered.");
-                          },
-                          [&](const GameMessageText& msg) {
-                              if (msg.sender != -1)
-                                  appendPlayer(msg.sender, ":");
-                              appendText(QString::fromStdString(msg.text));
-                          }},
-               event.data);
-    return entry;
+    return game_display::formatGameEventMessage(
+        event, [this](index_t id) { return playerDisplayName(id); });
 }
 
 QString LocalGameWindow::playerDisplayName(index_t playerId) const {
@@ -276,7 +207,7 @@ void LocalGameWindow::updateView(const BoardView& boardView) {
     for (int r = 0; r < height; ++r) {
         for (int c = 0; c < width; ++c) {
             const TileView& tileView = boardView.tileAt(r + 1, c + 1);
-            gameMap->tileAt(r, c) = toDisplayTile(tileView);
+            gameMap->tileAt(r, c) = game_display::toDisplayTile(tileView);
             if (tileView.type == TILE_GENERAL &&
                 tileView.occupier == humanPlayerId) {
                 generalRow = r, generalCol = c;
@@ -297,7 +228,9 @@ void LocalGameWindow::runHalfTurn() {
 
     QElapsedTimer elapsedTimer;
     elapsedTimer.start();
+    replayRecorder.recordBeforeStep(*game);
     game->step();
+    replayRecorder.recordAfterStep(*game);
     const bool gameOver = game->getAlivePlayerCount() <= 1;
     if (!game->isAlive(humanPlayerId) || gameOver) {
         gameMap->bindMoveQueue(nullptr);
@@ -305,14 +238,17 @@ void LocalGameWindow::runHalfTurn() {
     }
     updateLeaderboard(game->ranklist());
 
-    turnLabel->setText(
-        QString(game->getHalfTurnPhase() == 0 ? "Turn %1" : "Turn %1.")
-            .arg(game->getCurTurn()));
+    turnBadge->setText(game_display::formatTurnLabel(game->getCurTurn(),
+                                                     game->getHalfTurnPhase()));
 
     double elapsedMs = static_cast<double>(elapsedTimer.nsecsElapsed()) / 1e6;
 
     if (gameOver) {
         stopGameLoop();
+        if (postGameBar != nullptr) {
+            postGameBar->show();
+            positionFloatingWidgets();
+        }
         return;
     }
 
@@ -340,73 +276,82 @@ void LocalGameWindow::updateLeaderboard(const std::vector<RankItem>& rank) {
     if (analysisChartWidget != nullptr) {
         analysisChartWidget->updateAnalysis(rank);
     }
-
-    std::vector<LeaderboardRow> rows;
-    rows.reserve(rank.size());
-    for (const auto& item : rank) {
-        rows.push_back({QString::fromStdString(game->getName(item.player)),
-                        item.army, playerColor(item.player), item.land,
-                        item.killCount > 0, item.alive});
-    }
-
-    leaderboardWidget->setRows(std::move(rows));
-    positionFloatingWidgets();
+    leaderboardWidget->setRows(game_display::toLeaderboardRows(
+        rank, [this](index_t id) { return playerDisplayName(id); }));
 }
 
 void LocalGameWindow::positionFloatingWidgets() {
-    if (analysisChartWidget != nullptr) {
-        const int analysisWidth = std::clamp(width() / 3, 340, 560);
-        const int analysisHeight = std::clamp(height() / 2, 340, 520);
-        const int x = std::max(0, width() - analysisWidth);
-        const int y = std::max(0, height() - analysisHeight);
-        analysisChartWidget->setGeometry(x, y, analysisWidth, analysisHeight);
-        analysisChartWidget->raise();
+    game_display::positionFloatingHud(
+        {size(), turnBadge, postGameBar, leaderboardWidget, chatBox,
+         analysisChartWidget, true, analysisChartWidget != nullptr});
+}
+
+void LocalGameWindow::setupPostGameBar() {
+    QHBoxLayout* barLayout = nullptr;
+    postGameBar = game_display::createFloatingToolbar(this, barLayout);
+
+    btnWatchReplay = game_display::createHudButton("Watch Replay", postGameBar,
+                                                   {}, false, true);
+    connect(btnWatchReplay, &QPushButton::clicked, this,
+            &LocalGameWindow::onWatchReplayRequested);
+    barLayout->addWidget(btnWatchReplay);
+
+    btnSaveReplay = game_display::createHudButton(
+        "Save Replay", postGameBar, "Save replay file (.lgr) [Ctrl+S]");
+    connect(btnSaveReplay, &QPushButton::clicked, this,
+            &LocalGameWindow::onSaveReplayRequested);
+    barLayout->addWidget(btnSaveReplay);
+
+    postGameBar->hide();
+}
+
+void LocalGameWindow::onSaveReplayRequested() {
+    if (!replayRecorder.isActive()) return;
+
+    const bool resumeTimer = gameRunning && halfTurnTimer != nullptr;
+    if (resumeTimer) halfTurnTimer->stop();
+    replayRecorder.updateFinalStateHash(*game);
+
+    const QString savedPath =
+        replay_dialogs::promptSaveReplay(this, replayRecorder.data());
+    if (!savedPath.isEmpty()) {
+        appendLocalSystemNotice(
+            QString("Replay saved: %1").arg(QFileInfo(savedPath).fileName()));
     }
 
-    if (leaderboardWidget != nullptr) {
-        const int x = std::max(0, width() - leaderboardWidget->width());
-        leaderboardWidget->move(x, 0);
-        leaderboardWidget->raise();
-    }
-
-    if (chatBox != nullptr) {
-        int rightBoundary = width();
-        if (analysisChartWidget != nullptr)
-            rightBoundary = std::min(rightBoundary, analysisChartWidget->x());
-        if (leaderboardWidget != nullptr)
-            rightBoundary = std::min(rightBoundary, leaderboardWidget->x());
-
-        const int availableWidth = std::max(0, rightBoundary);
-        const int desiredWidth = std::clamp(width() / 4, 280, 380);
-        const int panelWidth = std::min(desiredWidth, availableWidth);
-        const int desiredHeight = std::clamp(height() / 3, 220, 340);
-        const int panelHeight = std::min(desiredHeight, height());
-        const int y = std::max(0, height() - panelHeight);
-
-        if (panelWidth > 0 && panelHeight > 0) {
-            chatBox->setGeometry(0, y, panelWidth, panelHeight);
-            chatBox->show();
-            chatBox->raise();
-        } else {
-            chatBox->hide();
-        }
-    }
-
-    if (turnLabel != nullptr) {
-        turnLabel->move(6, 6);
-        turnLabelShadow->setGeometry(
-            turnLabel->geometry().adjusted(2, 2, 2, 2));
-        turnLabelShadow->raise();
-        turnLabel->raise();
+    if (resumeTimer && gameRunning) {
+        scheduleNextHalfTurn(halfTurnDurationMs);
     }
 }
 
+void LocalGameWindow::onWatchReplayRequested() {
+    if (!replayRecorder.isActive()) return;
+    replayRecorder.updateFinalStateHash(*game);
+
+    ReplayWindow replayWindow(this, replayRecorder.buildReplay({true, true}));
+    if (replayWindow.layout() == nullptr) return;
+    replayWindow.setWindowIcon(this->windowIcon());
+    replayWindow.exec();
+}
+
+void LocalGameWindow::appendLocalSystemNotice(const QString& text) {
+    if (chatBox == nullptr || game == nullptr) return;
+    const GameEvent notice{game->getCurTurn(), game->getHalfTurnPhase(),
+                           GameMessageText{-1, text.toStdString()}};
+    chatBox->appendMessage(formatChatMessage(notice));
+}
+
 bool LocalGameWindow::eventFilter(QObject* watched, QEvent* event) {
-    if (watched == gameMap && event->type() == QEvent::KeyPress &&
-        canHumanChat() && chatBox != nullptr) {
+    if (watched == gameMap && event->type() == QEvent::KeyPress) {
         QKeyEvent* keyEvent = static_cast<QKeyEvent*>(event);
-        if (keyEvent->key() == Qt::Key_Return ||
-            keyEvent->key() == Qt::Key_Enter) {
+        if ((keyEvent->modifiers() & Qt::ControlModifier) &&
+            keyEvent->key() == Qt::Key_S) {
+            onSaveReplayRequested();
+            return true;
+        }
+        if (canHumanChat() && chatBox != nullptr &&
+            (keyEvent->key() == Qt::Key_Return ||
+             keyEvent->key() == Qt::Key_Enter)) {
             chatBox->focusInput();
             return true;
         }
@@ -416,6 +361,11 @@ bool LocalGameWindow::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void LocalGameWindow::keyPressEvent(QKeyEvent* event) {
+    if ((event->modifiers() & Qt::ControlModifier) &&
+        event->key() == Qt::Key_S) {
+        onSaveReplayRequested();
+        return;
+    }
     int key = event->key();
     if (gameRunning && game->isAlive(humanPlayerId) && generalRow != -1) {
         if (key == Qt::Key_Escape) {

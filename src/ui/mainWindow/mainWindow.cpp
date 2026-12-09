@@ -11,6 +11,9 @@
 #include "../localGameDialog/localGameDialog.h"
 #include "../localGameWindow/localGameWindow.h"
 #include "../mapCreatorWindow/mapCreatorWindow.h"
+#include "../replayWindow/replayDialogs.h"
+#include "../replayWindow/replayWindow.h"
+#include "core/replayIO.hpp"
 #include "ui_mainWindow.h"
 
 MainWindow::MainWindow(QWidget* parent)
@@ -41,9 +44,22 @@ void MainWindow::on_btnWebGame_clicked() {
 }
 
 void MainWindow::on_btnLoadReplay_clicked() {
-    QMessageBox::information(
-        this, "Not implemented",
-        "The replay loading feature is not available yet.");
+    const QString filename = replay_dialogs::promptOpenReplayFile(this);
+    if (filename.isEmpty()) return;
+
+    QString errMsg;
+    ReplayData replay = loadReplay(filename, errMsg);
+    if (!errMsg.isEmpty()) {
+        QMessageBox::critical(this, "Load Replay", errMsg);
+        return;
+    }
+
+    ReplayWindow window(nullptr, std::move(replay), filename);
+    if (window.layout() == nullptr) return;
+    window.setWindowIcon(this->windowIcon());
+    this->hide();
+    window.exec();
+    this->show();
 }
 
 void MainWindow::on_btnCreateMap_clicked() {

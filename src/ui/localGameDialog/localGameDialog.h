@@ -15,10 +15,12 @@ class LocalGameDialog;
 QT_END_NAMESPACE
 
 struct LocalGameConfig {
-    int gameSpeed;
-    bool enableSounds, showAnalysis;
+    int gameSpeed = 1;
+    bool enableSounds = false, showAnalysis = false;
     QString mapFilePath;
-    int mapWidth, mapHeight;
+    QString mapTitle;
+    QString mapAuthor;
+    int mapWidth = 20, mapHeight = 20;
     QStringList players;
     Modifiers modifiers{};
 };

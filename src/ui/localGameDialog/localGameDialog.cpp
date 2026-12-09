@@ -17,6 +17,7 @@
 #include <QRandomGenerator>
 #include <QScrollBar>
 #include <QStringList>
+#include <array>
 
 #include "../utils/comboBoxPopupCompatibility.hpp"
 #include "core/bot.h"
@@ -28,11 +29,13 @@ namespace {
 constexpr int MapPathRole = Qt::UserRole;
 constexpr int MapWidthRole = Qt::UserRole + 1;
 constexpr int MapHeightRole = Qt::UserRole + 2;
+constexpr int MapAuthorRole = Qt::UserRole + 3;
 
 struct LocalMapChoice {
     QString filePath;
     QString fileName;
     QString displayName;
+    QString author;
     int width, height;
 };
 
@@ -50,25 +53,21 @@ QStringList toQStringList(const std::vector<std::string>& vec) {
 LocalGameDialog::LocalGameDialog(QWidget* parent)
     : QDialog(parent), ui(new Ui::LocalGameDialog) {
     ui->setupUi(this);
+    const std::array<QCheckBox*, 3> visionMutuallyExclusive = {
+        ui->checkBox_watchtower, ui->checkBox_mistyVeil,
+        ui->checkBox_fadingSmog};
     connect(ui->checkBox_crystalClear, &QCheckBox::toggled, this,
-            [this](bool checked) {
+            [visionMutuallyExclusive](bool checked) {
                 if (!checked) return;
-                ui->checkBox_watchtower->setChecked(false);
-                ui->checkBox_mistyVeil->setChecked(false);
-                ui->checkBox_fadingSmog->setChecked(false);
+                for (QCheckBox* box : visionMutuallyExclusive) {
+                    box->setChecked(false);
+                }
             });
-    connect(ui->checkBox_watchtower, &QCheckBox::toggled, this,
-            [this](bool checked) {
-                if (checked) ui->checkBox_crystalClear->setChecked(false);
-            });
-    connect(ui->checkBox_mistyVeil, &QCheckBox::toggled, this,
-            [this](bool checked) {
-                if (checked) ui->checkBox_crystalClear->setChecked(false);
-            });
-    connect(ui->checkBox_fadingSmog, &QCheckBox::toggled, this,
-            [this](bool checked) {
-                if (checked) ui->checkBox_crystalClear->setChecked(false);
-            });
+    for (QCheckBox* box : visionMutuallyExclusive) {
+        connect(box, &QCheckBox::toggled, this, [this](bool checked) {
+            if (checked) ui->checkBox_crystalClear->setChecked(false);
+        });
+    }
     connect(ui->checkBox_silentWar, &QCheckBox::toggled, this,
             [this](bool checked) {
                 ui->checkBox_showAnalysis->setEnabled(!checked);
@@ -84,14 +83,19 @@ LocalGameDialog::LocalGameDialog(QWidget* parent)
 LocalGameDialog::~LocalGameDialog() { delete ui; }
 
 LocalGameConfig LocalGameDialog::config() const {
-    LocalGameConfig config{
-        ui->spinBox_gameSpeed->value(),
-        ui->checkBox_enableSounds->isChecked(),
-        ui->checkBox_showAnalysis->isChecked(),
-        ui->comboBox_gameMap->currentData(MapPathRole).toString(),
-        ui->spinBox_mapWidth->value(),
-        ui->spinBox_mapHeight->value(),
-        {}};
+    LocalGameConfig config;
+    config.gameSpeed = ui->spinBox_gameSpeed->value();
+    config.enableSounds = ui->checkBox_enableSounds->isChecked();
+    config.showAnalysis = ui->checkBox_showAnalysis->isChecked();
+    config.mapFilePath =
+        ui->comboBox_gameMap->currentData(MapPathRole).toString();
+    config.mapTitle = config.mapFilePath.isEmpty()
+                          ? QStringLiteral("Standard")
+                          : ui->comboBox_gameMap->currentText();
+    config.mapAuthor =
+        ui->comboBox_gameMap->currentData(MapAuthorRole).toString();
+    config.mapWidth = ui->spinBox_mapWidth->value();
+    config.mapHeight = ui->spinBox_mapHeight->value();
     config.modifiers.watchtower = ui->checkBox_watchtower->isChecked();
     config.modifiers.mistyVeil = ui->checkBox_mistyVeil->isChecked();
     config.modifiers.crystalClear = ui->checkBox_crystalClear->isChecked();
@@ -100,6 +104,7 @@ LocalGameConfig LocalGameDialog::config() const {
     config.modifiers.cityState =
         ui->checkBox_cityState->isChecked() && config.mapFilePath.isEmpty();
     config.modifiers.defenseless = ui->checkBox_defenseless->isChecked();
+    config.modifiers.defection = ui->checkBox_defection->isChecked();
     config.modifiers.slippery = ui->checkBox_slippery->isChecked();
     config.modifiers.silentWar = ui->checkBox_silentWar->isChecked();
     config.showAnalysis = config.showAnalysis && !config.modifiers.silentWar;
@@ -142,10 +147,10 @@ void LocalGameDialog::populateAvailableMaps() {
             if (doc.board.getWidth() <= 0 || doc.board.getHeight() <= 0)
                 continue;
 
-            LocalMapChoice choice{fileInfo.absoluteFilePath(),
-                                  fileInfo.fileName(),
-                                  doc.metadata.title.trimmed(),
-                                  doc.board.getWidth(), doc.board.getHeight()};
+            LocalMapChoice choice{
+                fileInfo.absoluteFilePath(),  fileInfo.fileName(),
+                doc.metadata.title.trimmed(), doc.metadata.author.trimmed(),
+                doc.board.getWidth(),         doc.board.getHeight()};
             if (choice.displayName.isEmpty()) {
                 choice.displayName = choice.fileName;
             }
@@ -164,6 +169,7 @@ void LocalGameDialog::populateAvailableMaps() {
         mapCombo->addItem(displayName, choice.filePath);
         mapCombo->setItemData(index, choice.width, MapWidthRole);
         mapCombo->setItemData(index, choice.height, MapHeightRole);
+        mapCombo->setItemData(index, choice.author, MapAuthorRole);
     }
 
     auto* popupView = mapCombo->view();

@@ -7,7 +7,7 @@
 #include <QEvent>
 #include <QFrame>
 #include <QKeyEvent>
-#include <QLabel>
+#include <QPushButton>
 #include <QResizeEvent>
 #include <QString>
 #include <QTimer>
@@ -19,8 +19,10 @@
 #include "../leaderboardWidget/leaderboardWidget.h"
 #include "../localGameDialog/localGameDialog.h"
 #include "../mapWidget/mapWidget.h"
+#include "../utils/darkWidgets.hpp"
 #include "core/game.hpp"
 #include "core/player.hpp"
+#include "core/replay.hpp"
 
 // Helper class
 class HumanPlayer : public Player {
@@ -65,6 +67,10 @@ class LocalGameWindow : public QDialog {
     void scheduleNextHalfTurn(double delayMs);
     void stopGameLoop();
     void positionFloatingWidgets();
+    void setupPostGameBar();
+    void onSaveReplayRequested();
+    void onWatchReplayRequested();
+    void appendLocalSystemNotice(const QString& text);
 
    protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -78,8 +84,11 @@ class LocalGameWindow : public QDialog {
     HumanPlayer* humanPlayer = nullptr;
     BasicGame* game = nullptr;
     QTimer* halfTurnTimer = nullptr;
-    QLabel* turnLabel = nullptr;
-    QFrame* turnLabelShadow = nullptr;
+    dark_ui::TurnBadge* turnBadge = nullptr;
+    QFrame* postGameBar = nullptr;
+    QPushButton* btnWatchReplay = nullptr;
+    QPushButton* btnSaveReplay = nullptr;
+    ReplayRecorder replayRecorder;
     bool gameRunning = false;
     double halfTurnDurationMs = 500.0;
 

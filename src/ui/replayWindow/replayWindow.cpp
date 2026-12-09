@@ -391,12 +391,9 @@ void ReplayWindow::rebuildDynamicWidgets() {
 }
 
 void ReplayWindow::updateWindowTitle() {
-    const QString mapTitle = engine.data().metadata.mapTitle.trimmed();
-    QString title = "Replay";
-    if (!mapTitle.isEmpty()) {
-        title += " - " + mapTitle;
-    } else if (!currentFilePath.isEmpty()) {
-        title += " - " + QFileInfo(currentFilePath).fileName();
+    QString title = QStringLiteral("Replay");
+    if (!currentFilePath.isEmpty()) {
+        title += QStringLiteral(" - ") + QFileInfo(currentFilePath).fileName();
     }
     setWindowTitle(title);
 }

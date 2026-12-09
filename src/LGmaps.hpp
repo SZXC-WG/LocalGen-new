@@ -43,12 +43,16 @@ inline BlockView view(int Code, coordS position) {
     return view(Code, position.x, position.y);
 }
 
+/// Whether (x, y) is inside the playable area.
+inline bool inMap(int x, int y) { return x >= 1 && x <= mapH && y >= 1 && y <= mapW; }
+
+/// Player controlling the lookout at (x, y): the strongest 4-adjacent owner.
 int lookoutController(int x, int y) {
     if (gameMap[x][y].type != BLOCK_LOOKOUT) return -1;
     int ret = 0, troop = 0;
     for (int i = -1; i <= 1; ++i) {
         for (int j = -1; j <= 1; ++j) {
-            if (i * j == 0) {
+            if (i * j == 0 && inMap(x + i, y + j)) {
                 if (gameMap[x + i][y + j].player != 0) {
                     if (gameMap[x + i][y + j].army > troop) {
                         troop = gameMap[x + i][y + j].army;
@@ -60,6 +64,7 @@ int lookoutController(int x, int y) {
     }
     return ret;
 }
+/// Whether the players in Code can see (x, y).
 bool isVisible(int x, int y, int Code) {
     if (gameMap[x][y].lit) return true;
     if (Code & (1 << gameMap[x][y].player)) return true;
@@ -67,25 +72,26 @@ bool isVisible(int x, int y, int Code) {
         (LGset::modifier::Watchtower && gameMap[x][y].type == BLOCK_CITY)) {
         for (int i = -1; i <= 1; ++i)
             for (int j = -1; j <= 1; ++j)
-                if (Code & (1 << gameMap[x + i][y + j].player)) return true;
+                if (inMap(x + i, y + j) && Code & (1 << gameMap[x + i][y + j].player))
+                    return true;
     }
     for (int i = 0; i < 8; ++i) {
-        if (gameMap[x - i][y].type == BLOCK_OBSERVATORY) {
+        if (inMap(x - i - 1, y) && gameMap[x - i][y].type == BLOCK_OBSERVATORY) {
             if (Code & (1 << gameMap[x - i - 1][y].player)) return true;
         }
-        if (gameMap[x + i][y].type == BLOCK_OBSERVATORY) {
+        if (inMap(x + i + 1, y) && gameMap[x + i][y].type == BLOCK_OBSERVATORY) {
             if (Code & (1 << gameMap[x + i + 1][y].player)) return true;
         }
-        if (gameMap[x][y - i].type == BLOCK_OBSERVATORY) {
+        if (inMap(x, y - i - 1) && gameMap[x][y - i].type == BLOCK_OBSERVATORY) {
             if (Code & (1 << gameMap[x][y - i - 1].player)) return true;
         }
-        if (gameMap[x][y + i].type == BLOCK_OBSERVATORY) {
+        if (inMap(x, y + i + 1) && gameMap[x][y + i].type == BLOCK_OBSERVATORY) {
             if (Code & (1 << gameMap[x][y + i + 1].player)) return true;
         }
     }
     for (int i = -2; i <= 2; ++i) {
         for (int j = -2; j <= 2; ++j) {
-            if (gameMap[x + i][y + j].type == BLOCK_LOOKOUT) {
+            if (inMap(x + i, y + j) && gameMap[x + i][y + j].type == BLOCK_LOOKOUT) {
                 if (Code & (1 << lookoutController(x + i, y + j))) return true;
             }
         }
@@ -93,6 +99,7 @@ bool isVisible(int x, int y, int Code) {
     if (LGset::modifier::Watchtower) {
         for (int i = -4; i <= 4; ++i) {
             for (int j = -4 + abs(i); j <= 4 - abs(i); ++j) {
+                if (!inMap(x + i, y + j)) continue;
                 if ((gameMap[x + i][y + j].type == 3 ||
                      gameMap[x + i][y + j].type == 4)) {
                     if (Code & (1 << gameMap[x + i][y + j].player)) return true;

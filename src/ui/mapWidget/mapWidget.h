@@ -27,6 +27,11 @@ struct DisplayTile {
     bool displayBorders = true;
 };
 
+struct MoveOverlay {
+    QColor color = Qt::white;
+    std::vector<Move> moves;
+};
+
 class MapWidget : public QWidget {
     Q_OBJECT
 
@@ -50,8 +55,12 @@ class MapWidget : public QWidget {
     void realloc(int w, int h);
 
     void fitCenter();
+    void zoomIn();
+    void zoomOut();
 
     void bindMoveQueue(std::deque<Move>* queue);
+    void setMoveOverlays(std::vector<MoveOverlay> overlays);
+    void clearMoveOverlays();
     void setFocusCell(int r, int c);
     void centerOnCell(int r, int c);
 
@@ -110,6 +119,7 @@ class MapWidget : public QWidget {
     int _mapWidth = 0, _mapHeight = 0;
     std::vector<DisplayTile> displayTiles;
     std::deque<Move>* moveQueue = nullptr;
+    std::vector<MoveOverlay> moveOverlays;
 
     // Cached rendering data
     QPixmap pixmapCache[11];  // 0-8: TILE_SPAWN to TILE_OBSTACLE;

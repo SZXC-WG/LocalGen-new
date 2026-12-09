@@ -88,8 +88,17 @@ void MapWidget::fitCenter() {
     update();
 }
 
+void MapWidget::zoomIn() {
+    zoomAt(QPointF(width() * 0.5, height() * 0.5), zoomFactor);
+}
+
+void MapWidget::zoomOut() {
+    zoomAt(QPointF(width() * 0.5, height() * 0.5), 1.0 / zoomFactor);
+}
+
 static void drawArrow(QPainter& painter, const QPointF& p1, int dx, int dy,
-                      qreal length, qreal width) {
+                      qreal length, qreal width,
+                      const QColor& foreground = Qt::white) {
     // 1. Calculate geometry
     QPointF arrowEnd(p1.x() + dx * length, p1.y() + dy * length);
 
@@ -118,7 +127,7 @@ static void drawArrow(QPainter& painter, const QPointF& p1, int dx, int dy,
     painter.drawPath(path);
 
     // 3. Draw Main Body (Foreground)
-    QPen mainPen(Qt::white);
+    QPen mainPen(foreground);
     mainPen.setWidthF(width);
     mainPen.setCapStyle(Qt::RoundCap);
     mainPen.setJoinStyle(Qt::RoundJoin);
@@ -127,26 +136,14 @@ static void drawArrow(QPainter& painter, const QPointF& p1, int dx, int dy,
     painter.drawPath(path);
 }
 
-static QSvgRenderer& getSvgRenderer(int cacheId) {
-    static QSvgRenderer renderer_city(QString(":/images/svg/city.svg")),
-        renderer_general(QString(":/images/svg/crown.svg")),
-        renderer_desert(QString(":/images/svg/desert.svg")),
-        renderer_lookout(QString(":/images/svg/lookout.svg")),
-        renderer_mountain(QString(":/images/svg/mountain.svg")),
-        renderer_observatory(QString(":/images/svg/observatory.svg")),
-        renderer_obstacle(QString(":/images/svg/obstacle.svg")),
-        renderer_swamp(QString(":/images/svg/swamp.svg")),
-        renderer_light(QString(":/images/svg/light.svg"));
-    static QSvgRenderer* renderers[11] = {
-        &renderer_general,  nullptr,
-        &renderer_mountain, &renderer_city,
-        &renderer_swamp,    &renderer_desert,
-        &renderer_lookout,  &renderer_observatory,
-        &renderer_obstacle, &renderer_light,
-        &renderer_light,
-    };
-    return *renderers[cacheId];
-}
+static constexpr const char* kTileSvgPaths[11] = {
+    ":/images/svg/crown.svg",    nullptr,
+    ":/images/svg/mountain.svg", ":/images/svg/city.svg",
+    ":/images/svg/swamp.svg",    ":/images/svg/desert.svg",
+    ":/images/svg/lookout.svg",  ":/images/svg/observatory.svg",
+    ":/images/svg/obstacle.svg", ":/images/svg/light.svg",
+    ":/images/svg/light.svg",
+};
 
 QPixmap& MapWidget::getPixmapCache(int cacheId, int physicalSize) {
     QPixmap& px = pixmapCache[cacheId];
@@ -156,10 +153,12 @@ QPixmap& MapWidget::getPixmapCache(int cacheId, int physicalSize) {
     px.setDevicePixelRatio(1.0);
     px.fill(Qt::transparent);
 
-    QPainter p(&px);
-    p.setRenderHint(QPainter::Antialiasing);
-    QSvgRenderer& renderer = getSvgRenderer(cacheId);
-    renderer.render(&p, QRectF(0, 0, physicalSize, physicalSize));
+    if (const char* path = kTileSvgPaths[cacheId]) {
+        QPainter p(&px);
+        p.setRenderHint(QPainter::Antialiasing);
+        QSvgRenderer renderer(QString::fromLatin1(path));
+        renderer.render(&p, QRectF(0, 0, physicalSize, physicalSize));
+    }
     return px;
 }
 
@@ -181,7 +180,7 @@ QPixmap& MapWidget::getTextPixmap(const QString& text, qreal physicalScale,
     int fontPixelSize =
         std::max(1, static_cast<int>(std::lround(targetFontHeight * dpr)));
 
-    static QFont font("Quicksand");
+    QFont font(QStringLiteral("Quicksand"));
     font.setPixelSize(fontPixelSize);
 
     // Truncate text if too wide, keeping at least 1 character
@@ -360,20 +359,28 @@ void MapWidget::paintEvent(QPaintEvent*) {
     }
 
     // Move queue
-    if (moveQueue != nullptr && !moveQueue->empty()) {
-        for (const auto& move : *moveQueue) {
-            if (move.type == MoveType::MOVE_ARMY) {
-                int r1 = move.from.x - 1, c1 = move.from.y - 1;
-                int r2 = move.to.x - 1, c2 = move.to.y - 1;
-                if ((startRow <= r1 && r1 <= endRow && startCol <= c1 &&
-                     c1 <= endCol) ||
-                    (startRow <= r2 && r2 <= endRow && startCol <= c2 &&
-                     c2 <= endCol)) {
-                    QPointF p1((c1 + 0.5) * cellSize, (r1 + 0.5) * cellSize);
-                    drawArrow(painter, p1, c2 - c1, r2 - r1, cellSize * 0.3,
-                              1.5 / scale);
-                }
+    auto drawMoveList = [&](const auto& moves, const QColor& color) {
+        for (const auto& move : moves) {
+            if (move.type != MoveType::MOVE_ARMY) continue;
+            const int r1 = move.from.x - 1, c1 = move.from.y - 1;
+            const int r2 = move.to.x - 1, c2 = move.to.y - 1;
+            if ((startRow <= r1 && r1 <= endRow && startCol <= c1 &&
+                 c1 <= endCol) ||
+                (startRow <= r2 && r2 <= endRow && startCol <= c2 &&
+                 c2 <= endCol)) {
+                const QPointF p1((c1 + 0.5) * cellSize, (r1 + 0.5) * cellSize);
+                drawArrow(painter, p1, c2 - c1, r2 - r1, cellSize * 0.3,
+                          1.5 / scale, color);
             }
+        }
+    };
+
+    if (moveQueue != nullptr && !moveQueue->empty()) {
+        drawMoveList(*moveQueue, Qt::white);
+    }
+    for (const MoveOverlay& overlay : moveOverlays) {
+        if (!overlay.moves.empty()) {
+            drawMoveList(overlay.moves, overlay.color);
         }
     }
 
@@ -522,14 +529,8 @@ void MapWidget::keyPressEvent(QKeyEvent* event) {
             takingHalfArmy = false;
             update();
             return;
-        case Qt::Key_0:
-            scale = std::min(scale * zoomFactor, maxScale);
-            update();
-            return;
-        case Qt::Key_9:
-            scale = std::max(scale / zoomFactor, minScale);
-            update();
-            return;
+        case Qt::Key_0: zoomIn(); return;
+        case Qt::Key_9: zoomOut(); return;
     }
 
     if (moveQueue) {
@@ -612,6 +613,17 @@ void MapWidget::keyPressEvent(QKeyEvent* event) {
 void MapWidget::bindMoveQueue(std::deque<Move>* queue) {
     moveQueue = queue;
     if (moveQueue == nullptr) takingHalfArmy = false;
+    update();
+}
+
+void MapWidget::setMoveOverlays(std::vector<MoveOverlay> overlays) {
+    moveOverlays = std::move(overlays);
+    update();
+}
+
+void MapWidget::clearMoveOverlays() {
+    if (moveOverlays.empty()) return;
+    moveOverlays.clear();
     update();
 }
 

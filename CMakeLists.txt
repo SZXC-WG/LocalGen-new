@@ -109,8 +109,15 @@ set(LOCALGEN_UI_SOURCES
     src/ui/localGameWindow/localGameWindow.h
     src/ui/mapCreatorWindow/mapCreatorWindow.cpp
     src/ui/mapCreatorWindow/mapCreatorWindow.h
+    src/ui/replayWindow/replayDialogs.cpp
+    src/ui/replayWindow/replayDialogs.h
+    src/ui/replayWindow/replayTimelineSlider.cpp
+    src/ui/replayWindow/replayTimelineSlider.h
+    src/ui/replayWindow/replayWindow.cpp
+    src/ui/replayWindow/replayWindow.h
     src/ui/utils/darkModalDialog.hpp
     src/ui/utils/darkWidgets.hpp
+    src/ui/utils/gameDisplay.hpp
     src/ui/utils/generalsButton.hpp
     src/ui/utils/surrenderConfirmDialog.hpp
 )

@@ -107,6 +107,8 @@ set(LOCALGEN_UI_SOURCES
     src/ui/localGameWindow/localGameWindow.h
     src/ui/mapCreatorWindow/mapCreatorWindow.cpp
     src/ui/mapCreatorWindow/mapCreatorWindow.h
+    src/ui/utils/darkModalDialog.hpp
+    src/ui/utils/darkWidgets.hpp
     src/ui/utils/generalsButton.hpp
     src/ui/utils/surrenderConfirmDialog.hpp
 )

@@ -669,6 +669,7 @@ Movement readMove(char* buf);
 struct WReplay {
     string Filename;
     FILE* file;
+    bool recording = false;  ///< false when the current game is not recorded
     WReplay(string Fname = replayFileName);
     void initReplay(string Fname = replayFileName);
     void newTurn();
@@ -690,7 +691,7 @@ struct RReplay {
     int totTurn, turnPos[1000005], seekPos, replaySize, curTurn;
     Block startMap[505][505];
     vector<replayMap> midStates;
-    char* readBuf = new char[256];
+    char readBuf[256];
     RReplay(string Fname = replayFileName);
     void resetGame();
     bool _nextTurn();

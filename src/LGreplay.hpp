@@ -82,8 +82,29 @@ Movement readMove(char* buf) {
     return mov;
 }
 
+/// Replay format version; files without it are rejected.
+constexpr int REPLAY_VERSION = 2;
+
+/// Bit order of the modifiers stored in a replay header.
+inline int modifierBits() {
+    using namespace LGset::modifier;
+    return (Leapfrog << 0) | (CityState << 1) | (MistyVeil << 2) |
+           (SilentWar << 3) | (SuburbPlain << 4) | (DeepSwamp << 5) |
+           (NeutralResist << 6) | (Watchtower << 7);
+}
+
+inline void setModifierBits(int bits) {
+    using namespace LGset::modifier;
+    Leapfrog = bits & 1, CityState = (bits >> 1) & 1,
+    MistyVeil = (bits >> 2) & 1, SilentWar = (bits >> 3) & 1,
+    SuburbPlain = (bits >> 4) & 1, DeepSwamp = (bits >> 5) & 1,
+    NeutralResist = (bits >> 6) & 1, Watchtower = (bits >> 7) & 1;
+}
+
 WReplay::WReplay(string Fname) { Filename = Fname; }
 void WReplay::initReplay(string Fname) {
+    recording = LGset::gameMode == 0;
+    if (!recording) return;
     Filename =
         Fname + "_" +
         std::to_string(
@@ -91,16 +112,22 @@ void WReplay::initReplay(string Fname) {
         ".lgr";
     file = fopen(Filename.c_str(), "w");
     string info = "";
+    info += ntoc(REPLAY_VERSION);
     info += ntoc(LGgame::playerCnt);
     info += ntos(mapH, 2);
     info += ntos(mapW, 2);
+    info += ntos(modifierBits(), 2);
     fprintf(file, info.c_str());
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j)
             fprintf(file, zipBlock(gameMap[i][j]).c_str());
 }
-void WReplay::newTurn() { fprintf(file, "_"); }
-void WReplay::newMove(Movement mov) { fprintf(file, mov.zip().c_str()); }
+void WReplay::newTurn() {
+    if (recording) fprintf(file, "_");
+}
+void WReplay::newMove(Movement mov) {
+    if (recording) fprintf(file, mov.zip().c_str());
+}
 
 string ts(int x) {
     string s = " ";
@@ -111,7 +138,7 @@ string ts(int x) {
     return s;
 }
 Block readBlock(FILE* fp) {
-    char* readBuf = new char[6];
+    char readBuf[6];
     fread(readBuf, 1, 6, fp);
     Block B;
     B.lit = cton(readBuf[0]) >> 3;
@@ -124,7 +151,7 @@ Block readBlock(FILE* fp) {
     return B;
 }
 int QwQ(Movement mov) {
-    LGgame::inlineMove.push_back(mov.move);
+    if (!LGgame::checkMove(mov.move)) LGgame::inlineMove.push_back(mov.move);
     return 0;
 }
 void updMap(int turn) {

@@ -531,6 +531,8 @@ int GAME() {
                             moveS mv{1, false, LGgame::playerFocus[1],
                                      coordS{lin, col}};
                             if (!LGgame::checkMove(mv)) {
+                                LGreplay::Movement mov(mv);
+                                LGreplay::wreplay.newMove(mov);
                                 LGgame::inlineMove.push_back(mv);
                                 LGgame::playerFocus[1] = mv.to;
                             }

@@ -19,6 +19,7 @@
 #include <locale>
 #include <mutex>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -72,6 +73,7 @@ class TimedBot : public BasicBot {
 struct Options {
     int games = 8, width = 20, height = 20, maxSteps = 1000, threads = 0;
     bool remainIndex = true, silent = false, measureLatency = false;
+    std::optional<std::uint64_t> mapSeed;
     std::string mapPath;
     Board customBoard;
     std::vector<std::string> bots = {"XiaruizeBot", "GcBot"};
@@ -126,6 +128,28 @@ bool parsePositiveInt(std::string_view text, int& value) noexcept {
         return false;
     value = parsed;
     return true;
+}
+
+bool parseUint64(std::string_view text, std::uint64_t& value) noexcept {
+    int base = 10;
+    if (text.starts_with("0x") || text.starts_with("0X")) {
+        base = 16;
+        text.remove_prefix(2);
+    }
+    if (text.empty()) return false;
+    std::uint64_t parsed = 0;
+    const auto [ptr, ec] =
+        std::from_chars(text.data(), text.data() + text.size(), parsed, base);
+    if (ec != std::errc{} || ptr != text.data() + text.size()) return false;
+    value = parsed;
+    return true;
+}
+
+std::uint64_t generateRandomSeed() {
+    std::random_device rd;
+    std::seed_seq seedSequence{rd(), rd(), rd(), rd(), rd(), rd(), rd(), rd()};
+    std::mt19937_64 engine{seedSequence};
+    return engine();
 }
 
 WinRateSummary calculateWinRateSummary(int wins, int totalGames) noexcept {
@@ -313,6 +337,8 @@ void printUsage() {
         << "  --games N          Number of matches to run (default: 8)\n"
         << "  --width N          Random map width (default: 20)\n"
         << "  --height N         Random map height (default: 20)\n"
+        << "  --seed N           Random seed for map generation (default: "
+           "random)\n"
         << "  --map PATH         Use a custom .lgmp (v6) map instead of a "
            "random map\n"
         << "  --threads N        CPU worker threads (default: auto)\n"
@@ -338,6 +364,10 @@ bool parseArgs(int argc, char** argv, Options& options) {
                                                : &options.maxSteps;
             if (i + 1 >= argc || !parsePositiveInt(argv[++i], *target))
                 return false;
+        } else if (arg == "--seed") {
+            std::uint64_t seed = 0;
+            if (i + 1 >= argc || !parseUint64(argv[++i], seed)) return false;
+            options.mapSeed = seed;
         } else if (arg == "--map") {
             if (i + 1 >= argc) return false;
             options.mapPath = argv[++i];
@@ -542,12 +572,16 @@ int main(int argc, char** argv) {
     }
 
     const int workerCount = detectWorkerCount(options);
+    const std::uint64_t baseMapSeed =
+        options.mapPath.empty()
+            ? (options.mapSeed ? *options.mapSeed : generateRandomSeed())
+            : 0;
 
     if (!options.silent) {
         std::cout << "Running " << options.games << " games on ";
         if (options.mapPath.empty()) {
             std::cout << options.width << 'x' << options.height
-                      << " random maps";
+                      << " random maps (seed: " << baseMapSeed << ')';
         } else {
             std::cout << "custom map " << options.mapPath;
         }
@@ -561,11 +595,11 @@ int main(int argc, char** argv) {
     std::atomic<bool> stopRequested{false};
     std::vector<GameResult> results(options.games);
     std::vector<std::uint64_t> mapSeeds(options.games);
-    std::random_device rd;
-    std::seed_seq seedSequence{rd(), rd(), rd(), rd(), rd(), rd(), rd(), rd()};
-    std::mt19937_64 mapSeedGenerator{seedSequence};
-    for (std::uint64_t& seed : mapSeeds) {
-        seed = mapSeedGenerator();
+    if (options.mapPath.empty()) {
+        std::mt19937_64 mapSeedGenerator{baseMapSeed};
+        for (std::uint64_t& seed : mapSeeds) {
+            seed = mapSeedGenerator();
+        }
     }
 
     std::mutex outputMutex, errorMutex;

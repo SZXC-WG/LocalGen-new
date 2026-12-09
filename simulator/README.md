@@ -31,6 +31,7 @@ Usage: LocalGen-bot-simulator [options]
 | `--games N` | `8` | Total number of matches to simulate (positive integer). |
 | `--width N` | `20` | Random map width. Ignored when `--map` is set. |
 | `--height N` | `20` | Random map height. Ignored when `--map` is set. |
+| `--seed N` | *(random)* | Unsigned 64-bit random seed (decimal or `0x` hex) for random map generation. Ignored when `--map` is set. |
 | `--map PATH` | *(none)* | Load a custom v6 `.lgmp` map for every match instead of generating random maps. |
 | `--threads N` | `auto` | Number of CPU worker threads (defaults to hardware concurrency, clamped to `[1, games]`). |
 | `--steps N` | `1000` | Maximum number of **half-turns** per match. If reached with multiple survivors, the top-ranked player wins. |

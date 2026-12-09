@@ -37,7 +37,7 @@ LocalGen-new/
 ### Requirements
 
 - **C++20** compiler (GCC, Clang, or MSVC)
-- **Qt 6.7+** with `Widgets`, `Svg`, `Network`, and `Charts` modules (`Charts` / `qtcharts` is an optional Qt add-on and must be selected explicitly when installing Qt; CI currently builds with Qt 6.8.3)
+- **Qt 6.7+** with `Widgets`, `Svg`, and `Network` modules (CI currently builds with Qt 6.8.3)
 - **CMake 3.19+**
 - **Ninja 1.10+**
 

@@ -5,52 +5,41 @@
 
 #include <QColor>
 #include <QFrame>
-#include <QList>
-#include <QPointF>
-#include <QSlider>
 #include <QString>
-#include <QtCharts/QChart>
-#include <QtCharts/QChartView>
-#include <QtCharts/QLineSeries>
-#include <QtCharts/QLogValueAxis>
-#include <QtCharts/QValueAxis>
+#include <cstddef>
 #include <vector>
 
 #include "core/game.hpp"
 
-struct PlayerAnalysisSeries {
-    QLineSeries* series = nullptr;
-    QList<QPointF> linearArmyHistory;
-    QList<QPointF> linearLandHistory;
-    QList<QPointF> logArmyHistory;
-    QList<QPointF> logLandHistory;
-};
+class AnalysisChartCanvas;
+
+namespace dark_ui {
+class SegmentedSwitch;
+}
 
 class AnalysisChartWidget : public QFrame {
     Q_OBJECT
 
    public:
-    explicit AnalysisChartWidget(QWidget* parent, size_t playerCount,
-                                 const std::vector<QColor>& playerColors,
-                                 const std::vector<QString>& playerNames);
+    explicit AnalysisChartWidget(QWidget* parent, size_t playerCount = 0,
+                                 const std::vector<QColor>& playerColors = {},
+                                 const std::vector<QString>& playerNames = {});
 
+    void reset(size_t playerCount, const std::vector<QColor>& playerColors,
+               const std::vector<QString>& playerNames);
     void updateAnalysis(const std::vector<RankItem>& rank);
+    void loadHistory(const std::vector<std::vector<RankItem>>& history);
+    void setCurrentStep(int step);
+    void setSeekEnabled(bool enabled);
+
+   signals:
+    void stepSeekRequested(int step);
+
+   protected:
+    void paintEvent(QPaintEvent* event) override;
 
    private:
-    void refreshChart();
-    void updateAxisRanges();
-
-    QChart* chart = nullptr;
-    QChartView* chartView = nullptr;
-    QValueAxis* axisX = nullptr;
-    QValueAxis* axisYLinear = nullptr;
-    QLogValueAxis* axisYLog = nullptr;
-    QSlider* metricSwitch = nullptr;
-    QSlider* scaleSwitch = nullptr;
-
-    bool showingLand = false, usingLogScale = false;
-    int sampleCount = 0;
-    army_t armyMax = 0;
-    int landMax = 0;
-    std::vector<PlayerAnalysisSeries> seriesData;
+    AnalysisChartCanvas* canvas = nullptr;
+    dark_ui::SegmentedSwitch* metricSwitch = nullptr;
+    dark_ui::SegmentedSwitch* scaleSwitch = nullptr;
 };

@@ -14,7 +14,7 @@ if(APPLE)
     set(WrapOpenGL_AGL "-framework OpenGL")
 endif()
 
-find_package(Qt6 6.7 REQUIRED COMPONENTS Widgets Svg Network Charts)
+find_package(Qt6 6.7 REQUIRED COMPONENTS Widgets Svg Network)
 
 set(LOCALGEN_PLATFORM_RESOURCES)
 
@@ -127,7 +127,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Widgets Qt6::Svg Qt6::Network Qt6::Charts)
+target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Widgets Qt6::Svg Qt6::Network)
 
 add_executable(LocalGen-bot-simulator
     simulator/botSimulator.cpp

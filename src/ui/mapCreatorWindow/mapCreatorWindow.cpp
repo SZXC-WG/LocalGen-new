@@ -716,28 +716,16 @@ void MapCreatorWindow::onOpenMap() {
         QFileDialog::getOpenFileName(this, "Open Map", "", MAP_FILE_FILTER);
     if (filename.isEmpty()) return;
 
-    MapDocument doc;
-    QString errMsg;
-    if (filename.endsWith(".lg")) {
-        doc.board = openMap_v5(filename, errMsg);
-        if (errMsg.isEmpty()) {
-            QFileInfo fileInfo(filename);
-            doc.metadata.title = fileInfo.completeBaseName();
-            doc.metadata.creationDateTime = fileInfo.birthTime();
-        }
-    } else if (filename.endsWith(".lgmp")) {
-        doc = openMap_v6(filename, errMsg);
-    } else if (filename.endsWith(".json")) {
-        doc = openOfficialMap(filename, errMsg);
-    } else {
-        errMsg =
-            "Unsupported file format. Please select a "
-            ".lg, .lgmp, or .json file.";
-    }
-
+    QString errMsg, fmt;
+    MapDocument doc = openMap(filename, errMsg, &fmt);
     if (!errMsg.isEmpty()) {
         QMessageBox::critical(this, "Error", errMsg);
         return;
+    }
+    if (fmt == u"lg") {
+        const QFileInfo fileInfo(filename);
+        doc.metadata.title = fileInfo.completeBaseName();
+        doc.metadata.creationDateTime = fileInfo.birthTime();
     }
 
     loadMapDocument(doc);

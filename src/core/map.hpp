@@ -17,9 +17,11 @@
 #include <QDataStream>
 #include <QDateTime>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QSaveFile>
 #include <QString>
 #include <QStringTokenizer>
 #include <QStringView>
@@ -41,7 +43,34 @@ struct MapDocument {
     Board board;
 };
 
+inline constexpr int MAP_V6_VALUE_BIAS = 16384;
+inline constexpr int MAP_V6_MIN_VALUE = -MAP_V6_VALUE_BIAS;
+inline constexpr int MAP_V6_MAX_VALUE = 32767 - MAP_V6_VALUE_BIAS;
+
 namespace detail {
+
+template <typename WriteFn>
+inline void saveMapFileAtomically(const QString& filename,
+                                  QIODevice::OpenMode mode, QString& errMsg,
+                                  WriteFn&& writeFn) {
+    auto fmtErr = [](const QString& prefix, const QString& detail) {
+        return detail.isEmpty() ? prefix + u'.'
+                                : prefix + QLatin1StringView(": ") + detail;
+    };
+    errMsg.clear();
+    QSaveFile mapFile(filename);
+    if (!mapFile.open(mode)) {
+        errMsg = fmtErr(QStringLiteral("Failed to open map file"),
+                        mapFile.errorString());
+        return;
+    }
+    if (!writeFn(mapFile) || !mapFile.flush() ||
+        mapFile.error() != QFileDevice::NoError || !mapFile.commit()) {
+        const QString detailErr = mapFile.errorString();
+        mapFile.cancelWriting();
+        errMsg = fmtErr(QStringLiteral("Failed to write map file"), detailErr);
+    }
+}
 
 inline constexpr quint32 MAGIC_6 = 0x4C47364D;
 inline constexpr int V5_TYPE_CODES[TILE_TYPE_COUNT] = {3, 0, 2, 4, 1, 5, 6, 7};
@@ -128,7 +157,30 @@ inline Board openMap_v5(const QString& filename, QString& errMsg) {
         errMsg = "Failed to open map file.";
         return {};
     }
-    const QByteArray encoded = mapFile.readLine();
+    QByteArray encoded = mapFile.readLine();
+    while (!encoded.isEmpty() &&
+           (encoded.endsWith('\n') || encoded.endsWith('\r'))) {
+        encoded.chop(1);
+    }
+    if (encoded.size() < 4) {
+        errMsg = "Invalid or truncated v5 map file.";
+        return {};
+    }
+    int d[4];
+    for (int i = 0; i < 4; ++i) {
+        d[i] = static_cast<unsigned char>(encoded[i]) - detail::CHAR_AD;
+        if (d[i] < 0 || d[i] >= 64) {
+            errMsg = "Invalid v5 map dimensions.";
+            return {};
+        }
+    }
+    const int height = (d[1] << 6) + d[0], width = (d[3] << 6) + d[2];
+    const qsizetype expectedSize =
+        4 + 10 * static_cast<qsizetype>(height) * width;
+    if (height <= 0 || width <= 0 || encoded.size() < expectedSize) {
+        errMsg = "Invalid or truncated v5 map data.";
+        return {};
+    }
     return detail::v5Unzip(
         std::string_view(encoded.constData(), std::size_t(encoded.size())));
 }
@@ -196,7 +248,7 @@ inline MapDocument openMap_v6(const QString& filename, QString& errMsg) {
         Tile tile;
         tile.type = static_cast<tile_type_e>((p >> 16) & 0x7);
         tile.lit = ((p >> 15) & 0x1);
-        int val = (p & 0x7FFF) - 16384;
+        int val = (p & 0x7FFF) - MAP_V6_VALUE_BIAS;
         if (tile.type == TILE_SPAWN)
             tile.spawnTeam = val;
         else
@@ -250,10 +302,7 @@ inline MapDocument openOfficialMap(const QByteArray& data, QString& errMsg) {
         return {};
     }
 
-    QDateTime creationDateTime =
-        QDateTime::fromString(createdAt, Qt::ISODateWithMs);
-    if (!creationDateTime.isValid())
-        creationDateTime = QDateTime::fromString(createdAt, Qt::ISODate);
+    QDateTime creationDateTime = QDateTime::fromString(createdAt, Qt::ISODate);
 
     if (!creationDateTime.isValid()) {
         errMsg =
@@ -332,15 +381,29 @@ inline MapDocument openOfficialMap(const QString& filename, QString& errMsg) {
     return openOfficialMap(mapFile.readAll(), errMsg);
 }
 
+inline MapDocument openMap(const QString& filename, QString& errMsg,
+                           QString* format = nullptr) {
+    errMsg.clear();
+    const QString ext = QFileInfo(filename).suffix().toLower();
+    if (format) *format = ext;
+    if (ext == u"lgmp") return openMap_v6(filename, errMsg);
+    if (ext == u"lg") return MapDocument{.board = openMap_v5(filename, errMsg)};
+    if (ext == u"json") return openOfficialMap(filename, errMsg);
+    errMsg = QStringLiteral("Unsupported map extension '") +
+             (ext.isEmpty() ? QString() : QStringLiteral(".") + ext) +
+             QStringLiteral("' (expected .lgmp, .lg, or .json).");
+    return {};
+}
+
 inline void saveMap_v5(const QString& filename, const Board& board,
                        QString& errMsg) {
-    QFile mapFile(filename);
-    if (!mapFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        errMsg = "Failed to open map file.";
-        return;
-    }
     const std::string encoded = detail::v5Zip(board);
-    mapFile.write(encoded.data(), qint64(encoded.size()));
+    detail::saveMapFileAtomically(
+        filename, QIODevice::WriteOnly | QIODevice::Text, errMsg,
+        [&](QSaveFile& f) {
+            const auto size = static_cast<qint64>(encoded.size());
+            return f.write(encoded.data(), size) == size;
+        });
 }
 
 inline void saveMap_v6(const QString& filename, const MapDocument& doc,
@@ -351,10 +414,10 @@ inline void saveMap_v6(const QString& filename, const MapDocument& doc,
 
     // 19 bits per tile, thus packed into uint32
     constexpr auto packTile = [](const Tile& tile) noexcept -> quint32 {
-        // [18..16] type (3) | [15] lit | [14..0] army+16384
+        // [18..16] type (3) | [15] lit | [14..0] army+MAP_V6_VALUE_BIAS
         int type = tile.type, lit = tile.lit,
             val = tile.type == TILE_SPAWN ? tile.spawnTeam : tile.army;
-        return (type << 16) | (lit << 15) | (val + 16384);
+        return (type << 16) | (lit << 15) | (val + MAP_V6_VALUE_BIAS);
     };
 
     QByteArray raw((height * width * 19 + 7) / 8, '\0');
@@ -370,18 +433,19 @@ inline void saveMap_v6(const QString& filename, const MapDocument& doc,
         }
     }
     QByteArray compressed = qCompress(raw, 9);
-
-    QFile mapFile(filename);
-    if (!mapFile.open(QIODevice::WriteOnly)) {
-        errMsg = "Failed to open map file.";
+    if (compressed.isEmpty()) {
+        errMsg = QStringLiteral("Failed to compress map data.");
         return;
     }
 
-    QDataStream ds(&mapFile);
-    ds.setVersion(QDataStream::Qt_6_7);
-    ds.setByteOrder(QDataStream::BigEndian);
-
-    ds << detail::MAGIC_6 << metadata.title << metadata.author
-       << metadata.creationDateTime << metadata.description;
-    ds << quint16(width) << quint16(height) << compressed;
+    detail::saveMapFileAtomically(
+        filename, QIODevice::WriteOnly, errMsg, [&](QSaveFile& f) {
+            QDataStream ds(&f);
+            ds.setVersion(QDataStream::Qt_6_7);
+            ds.setByteOrder(QDataStream::BigEndian);
+            ds << detail::MAGIC_6 << metadata.title << metadata.author
+               << metadata.creationDateTime << metadata.description;
+            ds << quint16(width) << quint16(height) << compressed;
+            return ds.status() == QDataStream::Ok;
+        });
 }

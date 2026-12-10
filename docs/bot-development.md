@@ -279,6 +279,6 @@ struct RankItem {
    - Note that neutral cities under *City State* or custom maps can have `0` or negative army (`-1`).
 5. **Profile with `localgen-sim`.** Before opening a PR, run matches in `Release` mode with `--shuffle --latency` across both random boards, custom `.lgmp` maps, and relevant `--modifiers` (see [`tools/README.md`](../tools/README.md)):
    ```bash
-   ./build/Release/tools/localgen-sim match --games 100 --shuffle --latency --bots MyBot,XiaruizeBot,KutuBot,GcBot
+   ./build/Release/tools/localgen-sim match MyBot XiaruizeBot KutuBot GcBot --games 100 --shuffle --latency
    ```
    Check both your Elo rating and `Avg Latency` (microseconds per `requestMove()` call), and use `--save-replay` to inspect tricky matches in Replay Viewer.

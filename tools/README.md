@@ -33,9 +33,9 @@ Lists all registered built-in bot names and supported game modifiers (CLI short 
 ./build/Release/tools/localgen-sim list
 ```
 
-### `localgen-sim match [options]`
+### `localgen-sim match [options] <bot1> <bot2> [bot...]`
 
-Runs multi-threaded 2-to-16 player matches using the exact same `BasicGame`, `Vision`, `generateMap`, and `BotFactory` engine as the desktop application, reporting zero-centered relative Elo ratings (with 95% CI), win rates (with Wilson 95% CI), rank/kill/survival/army/land averages, and optional per-call `requestMove()` latency.
+Runs multi-threaded matches for **2 to 16** registered bots (passed as positional arguments; repeats allowed for mirror matches; quote names containing spaces such as `"ZlyBot v2.1"`) using the exact same `BasicGame`, `Vision`, `generateMap`, and `BotFactory` engine as the desktop application, reporting zero-centered relative Elo ratings (with 95% CI), win rates (with Wilson 95% CI), rank/kill/survival/army/land averages, and optional per-call `requestMove()` latency.
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -53,21 +53,20 @@ Runs multi-threaded 2-to-16 player matches using the exact same `BasicGame`, `Vi
 | `--latency` | `false` | Wrap each bot in a timer and report average `requestMove()` latency in microseconds (`us`). |
 | `--save-replay DIR` | *(none)* | Record and save each match as `game_<index>.lgr` in `DIR` (created if needed). |
 | `--replay-queues` | `false` | When `--save-replay` is active, also store pre-step move queues in `.lgr` files. |
-| `--bots A,B,...` | `XiaruizeBot,GcBot` | Comma-separated list of **2 to 16** registered bot names (repeatable; repeats allowed for mirror matches). Quote the argument when names contain spaces (e.g., `--bots "XiaruizeBot,ZlyBot v2.1"`). |
 
 #### Examples
 
 ```bash
 # 50 head-to-head matches with deterministic seed, paired map/spawn swapping, and latency profiling
-./build/Release/tools/localgen-sim match --games 50 --seed 42 --paired --latency --bots XiaruizeBot,KutuBot
+./build/Release/tools/localgen-sim match XiaruizeBot KutuBot --games 50 --seed 42 --paired --latency
 
 # 4-bot FFA with modifiers, saving .lgr replays for review in Replay Viewer
-./build/Release/tools/localgen-sim match --games 8 --modifiers misty-veil,slippery --shuffle \
-  --save-replay ./replays_out --bots "XiaruizeBot,KutuBot,GcBot,ZlyBot v2.1"
+./build/Release/tools/localgen-sim match XiaruizeBot KutuBot GcBot "ZlyBot v2.1" \
+  --games 8 --modifiers misty-veil,slippery --shuffle --save-replay ./replays_out
 
 # Evaluate on a custom .lgmp map silently
-./build/Release/tools/localgen-sim match --games 40 --map res/maps/arena01.lgmp --steps 600 \
-  --shuffle --silent --bots "XiaruizeBot,KutuBot,GcBot,ZlyBot v2.1"
+./build/Release/tools/localgen-sim match XiaruizeBot KutuBot GcBot "ZlyBot v2.1" \
+  --games 40 --map res/maps/arena01.lgmp --steps 600 --shuffle --silent
 ```
 
 #### Exit Codes
@@ -77,7 +76,7 @@ Runs multi-threaded 2-to-16 player matches using the exact same `BasicGame`, `Vi
 | `0` | Success (or `--help` / `--version`) |
 | `1` | Invalid CLI arguments or invalid modifier combination |
 | `2` | Failed to load or validate `--map` (must be a valid v6 `.lgmp` file) |
-| `3` | Unknown bot name passed to `--bots` |
+| `3` | Unknown bot name |
 | `4` | Runtime simulation error or replay save failure |
 
 > [!NOTE]

@@ -66,29 +66,18 @@ QString normalizeModifierToken(const QString& token) {
     return out;
 }
 
-bool splitCsvTokens(const QString& list, std::string_view itemLabel,
-                    QStringList& out, std::string& errorMessage) {
+bool parseModifierList(const QString& list, Modifiers& modifiers,
+                       std::string& errorMessage) {
     if (list.trimmed().isEmpty()) {
-        errorMessage = std::string(itemLabel) + " list cannot be empty.";
+        errorMessage = "modifier list cannot be empty.";
         return false;
     }
     for (const QString& raw : list.split(u',')) {
-        const QString part = raw.trimmed();
-        if (part.isEmpty()) {
-            errorMessage = "Empty " + std::string(itemLabel) + ".";
+        const QString token = raw.trimmed();
+        if (token.isEmpty()) {
+            errorMessage = "Empty modifier.";
             return false;
         }
-        out.push_back(part);
-    }
-    return true;
-}
-
-bool parseModifierList(const QString& list, Modifiers& modifiers,
-                       std::string& errorMessage) {
-    QStringList tokens;
-    if (!splitCsvTokens(list, "modifier", tokens, errorMessage)) return false;
-
-    for (const QString& token : tokens) {
         const QString normalized = normalizeModifierToken(token);
         bool matched = false;
         for (const ModifierDescriptor& desc : MODIFIER_DESCRIPTORS) {
@@ -163,7 +152,7 @@ struct MatchOptions {
     Modifiers modifiers{};
     Board customBoard;
     QString customMapTitle = QStringLiteral("Standard"), customMapAuthor;
-    std::vector<std::string> bots = {"XiaruizeBot", "GcBot"};
+    std::vector<std::string> bots;
 };
 
 struct GameJob {
@@ -549,8 +538,6 @@ bool runMatchBatch(const MatchOptions& options, std::uint64_t baseSeed,
 
 /// Returns 0 on `--help`, 1 on arg error, -1 to proceed.
 int parseMatchOptions(const QStringList& args, MatchOptions& options) {
-    bool customBots = false;
-
     CliParser p("Run multi-threaded bot-vs-bot matches.");
     p.addInt({"games"}, "N", "Number of matches to run (default: 8)",
              options.games, 1);
@@ -586,26 +573,26 @@ int parseMatchOptions(const QStringList& args, MatchOptions& options) {
                 options.saveReplayDir);
     p.addFlag({"replay-queues"}, "Include move queues in saved .lgr replays",
               options.replayQueues);
-    p.addValues({"bots"}, "A,B,...",
-                "Comma-separated 2 to 16 bot names (repeatable; default: "
-                "XiaruizeBot,GcBot)",
-                [&](const QString& v, std::string& err) {
-                    if (!customBots) {
-                        options.bots.clear();
-                        customBots = true;
-                    }
-                    QStringList tokens;
-                    if (!splitCsvTokens(v, "bot name", tokens, err))
-                        return false;
-                    for (const QString& token : tokens)
-                        options.bots.push_back(token.toStdString());
-                    return true;
-                });
-    if (const int rc = p.parse(args); rc >= 0) return rc;
+    p.addPositional(
+        "bots",
+        "2 to 16 registered bot names (repeats allowed for mirror matches)",
+        "<bot1> <bot2> [bot...]");
 
-    if (options.bots.size() < 2 || options.bots.size() > 16) {
-        std::cerr << "Error: Between 2 and 16 bots are required.\n";
-        return 1;
+    QStringList botArgs;
+    if (const int rc = p.parse(args, &botArgs); rc >= 0) return rc;
+
+    if (botArgs.size() < 2 || botArgs.size() > 16) {
+        return p.usageError(
+            args[0],
+            "Between 2 and 16 bots are required (run 'localgen-sim list' to "
+            "see available bots).");
+    }
+    options.bots.reserve(static_cast<std::size_t>(botArgs.size()));
+    for (const QString& raw : botArgs) {
+        const QString name = raw.trimmed();
+        if (name.isEmpty())
+            return p.usageError(args[0], "Bot name cannot be empty.");
+        options.bots.push_back(name.toStdString());
     }
     if (options.paired &&
         options.games % static_cast<int>(options.bots.size()) != 0) {

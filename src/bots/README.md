@@ -34,7 +34,7 @@ Time complexities are rough **per-half-turn strict worst-case** estimates, where
 | `ZlyBot v3-alpha.1` | [`zlyBot_v3.cpp`](./zlyBot_v3.cpp) | ❌ | AppOfficer | High | $O(n^2)$ | Experimental accessibility & route-DP planner (WIP) |
 
 > [!TIP]
-> Registered names with spaces (such as `ZlyBot v2` or `ZlyBot v2.1`) must be quoted when passed to `localgen-sim match --bots` (e.g., `--bots "XiaruizeBot,ZlyBot v2.1"`).
+> Registered names with spaces (such as `ZlyBot v2` or `ZlyBot v2.1`) must be quoted when passed to `localgen-sim match` (e.g., `localgen-sim match XiaruizeBot "ZlyBot v2.1"`).
 
 ## Template & Reference Files
 

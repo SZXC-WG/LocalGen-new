@@ -294,11 +294,14 @@ class ZlyBot : public BasicBot {
         if (mode == BotMode::ATTACK) {
             findRoute(focus, generals[goalGeneralId]);
             if (!route.empty()) {
-                Move ret =
-                    Move(MoveType::MOVE_ARMY, focus, route.front(), false);
+                Coord prev = focus;
+                for (const Coord& next : route) {
+                    moveQueue.emplace_back(
+                        Move(MoveType::MOVE_ARMY, prev, next, false));
+                    prev = next;
+                }
                 focus = route.front();
                 route.pop_front();
-                moveQueue.emplace_back(ret);
             }
         } else if (mode == BotMode::EXPLORE) {
             Coord bestTarget = focus;
@@ -313,11 +316,14 @@ class ZlyBot : public BasicBot {
             }
             findRoute(focus, bestTarget);
             if (!route.empty()) {
-                Move ret =
-                    Move{MoveType::MOVE_ARMY, focus, route.front(), false};
+                Coord prev = focus;
+                for (const Coord& next : route) {
+                    moveQueue.emplace_back(
+                        Move{MoveType::MOVE_ARMY, prev, next, false});
+                    prev = next;
+                }
                 focus = route.front();
                 route.pop_front();
-                moveQueue.emplace_back(ret);
             }
         }
     }

@@ -562,10 +562,14 @@ class ZlyBot_v2_1 : public BasicBot {
                     tileAt(route.front()).army += takenArmy;
                 tileAt(focus[0]).army -= takenArmy;
 
+                moveQueue.emplace_back(ret);
+                for (auto it = route.begin() + 1; it != route.end(); ++it) {
+                    moveQueue.emplace_back(
+                        Move(MoveType::MOVE_ARMY, *(it - 1), *it, false));
+                }
                 focus[0] = route.front();
                 route.pop_front();
-                leastUsage = std::min((pos_t)route.size(), pos_t(0));
-                moveQueue.emplace_back(ret);
+                leastUsage = 0;
             }
         } else if (mode == BotMode::EXPLORE) {
             Coord bestTarget = focus[0];
@@ -593,10 +597,14 @@ class ZlyBot_v2_1 : public BasicBot {
                     tileAt(route.front()).army += takenArmy;
                 tileAt(focus[0]).army -= takenArmy;
 
+                moveQueue.emplace_back(ret);
+                for (auto it = route.begin() + 1; it != route.end(); ++it) {
+                    moveQueue.emplace_back(
+                        Move(MoveType::MOVE_ARMY, *(it - 1), *it, false));
+                }
                 focus[0] = route.front();
                 route.pop_front();
-                leastUsage = std::min((pos_t)route.size(), pos_t(0));
-                moveQueue.emplace_back(ret);
+                leastUsage = 0;
             }
         } else if (mode == BotMode::DEFEND) {
             Coord bestTarget = focus[1];
@@ -621,10 +629,14 @@ class ZlyBot_v2_1 : public BasicBot {
                     tileAt(route.front()).army += takenArmy;
                 tileAt(focus[1]).army -= takenArmy;
 
+                moveQueue.emplace_back(ret);
+                for (auto it = route.begin() + 1; it != route.end(); ++it) {
+                    moveQueue.emplace_back(
+                        Move(MoveType::MOVE_ARMY, *(it - 1), *it, false));
+                }
                 focus[1] = route.front();
                 route.pop_front();
-                leastUsage = std::min((pos_t)route.size(), pos_t(0));
-                moveQueue.emplace_back(ret);
+                leastUsage = 0;
             }
         }
     }

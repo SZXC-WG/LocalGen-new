@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <utility>
 #include <vector>
 
@@ -53,6 +54,24 @@ constexpr int uniformPercentageCount(std::uint64_t& state, int total,
                                      int lowPercent, int highPercent) noexcept {
     const int low = total * lowPercent / 100, high = total * highPercent / 100;
     return uniformInclusive(state, low, high);
+}
+
+inline long long targetMountainCount(long long totalTiles,
+                                     double mountainDensity) {
+    if (totalTiles <= 0) return 0;
+    return std::clamp<long long>(
+        static_cast<long long>(std::lround(totalTiles * mountainDensity)), 0,
+        totalTiles * 3 / 5);
+}
+
+inline void partialShuffle(std::vector<int>& items, std::size_t count,
+                           std::uint64_t& seed) noexcept {
+    const std::size_t n = items.size();
+    for (std::size_t i = 0; i < count && i + 1 < n; ++i) {
+        const std::size_t j =
+            i + static_cast<std::size_t>(fastRand(seed) % (n - i));
+        std::swap(items[i], items[j]);
+    }
 }
 
 class Generator {
@@ -106,6 +125,7 @@ class Generator {
 
    private:
     static constexpr int kNumCandidates = 96;
+    static constexpr int kMaxAttempts = kNumCandidates * 8;
     static constexpr double kComponentPenaltyWeight = 60.0;
     static constexpr std::pair<int, int> kDirections[4] = {
         {-1, 0}, {1, 0}, {0, -1}, {0, 1}};
@@ -129,14 +149,17 @@ class Generator {
     }
 
     void generateBasicTerrain() {
-        int targetMountains =
-            static_cast<int>(std::lround(totalTiles_ * mountainDensity_));
-        targetMountains = std::clamp(targetMountains, 0, totalTiles_ * 3 / 5);
+        const int maxFeasibleMountains = totalTiles_ - searchSpawnCount_;
+        const int targetMountains =
+            std::min(static_cast<int>(
+                         targetMountainCount(totalTiles_, mountainDensity_)),
+                     maxFeasibleMountains);
 
         const double baseMargin = 0.06;
         double bestScore = 1e15;
 
-        for (int cand = 0; cand < kNumCandidates || bestSpawns_.empty();
+        for (int cand = 0; cand < kMaxAttempts &&
+                           (cand < kNumCandidates || bestSpawns_.empty());
              ++cand) {
             std::ranges::fill(grid_, TILE_BLANK);
 
@@ -145,7 +168,8 @@ class Generator {
                 static_cast<double>(fastRand(searchSeed_) % 50) / 1000.0;
             int initialMountains =
                 targetMountains + static_cast<int>(totalTiles_ * currentMargin);
-            initialMountains = std::min(initialMountains, totalTiles_ * 3 / 4);
+            initialMountains = std::min(
+                {initialMountains, totalTiles_ * 3 / 4, maxFeasibleMountains});
 
             int currentMountains = 0;
             while (currentMountains < initialMountains) {
@@ -175,7 +199,6 @@ class Generator {
                     ++currentMountains;
                 }
             }
-            if (totalTiles_ - currentMountains < searchSpawnCount_) continue;
 
             if (currentMountains > targetMountains) {
                 int candidateTail = 0;
@@ -378,6 +401,14 @@ class Generator {
             bestSpawns_.swap(spawns_);
         }
 
+        if (bestSpawns_.empty()) {
+            std::ranges::fill(bestGrid_, TILE_BLANK);
+            std::iota(customQueue_.begin(), customQueue_.end(), 0);
+            partialShuffle(customQueue_, searchSpawnCount_, searchSeed_);
+            bestSpawns_.assign(customQueue_.begin(),
+                               customQueue_.begin() + searchSpawnCount_);
+        }
+
         grid_.swap(bestGrid_);
         for (int i = 0;
              i < outputSpawnCount_ && i < static_cast<int>(bestSpawns_.size());
@@ -418,12 +449,7 @@ class Generator {
         const int cityCount = uniformPercentageCount(
             decorateSeed_, availableBorderMountains, 10, 20);
 
-        for (std::size_t i = 0; i + 1 < borderMountains.size(); ++i) {
-            const std::size_t j =
-                i + static_cast<std::size_t>(fastRand(decorateSeed_) %
-                                             (borderMountains.size() - i));
-            std::swap(borderMountains[i], borderMountains[j]);
-        }
+        partialShuffle(borderMountains, borderMountains.size(), decorateSeed_);
 
         std::size_t offset = 0;
         for (int i = 0; i < lookoutCount; ++i)
@@ -446,12 +472,8 @@ class Generator {
             decorateSeed_, static_cast<int>(blankTiles.size()), 8, 15);
         if (swampCount <= 0) return;
 
-        for (int i = 0; i < swampCount; ++i) {
-            const int pick = i + static_cast<int>(fastRand(decorateSeed_) %
-                                                  (blankTiles.size() - i));
-            std::swap(blankTiles[i], blankTiles[pick]);
-            grid_[blankTiles[i]] = TILE_SWAMP;
-        }
+        partialShuffle(blankTiles, swampCount, decorateSeed_);
+        for (int i = 0; i < swampCount; ++i) grid_[blankTiles[i]] = TILE_SWAMP;
     }
 
     Board buildBoard() {
@@ -512,6 +534,13 @@ class Generator {
 };
 
 }  // namespace detail
+
+inline long long maxPassableTilesForMapGen(int width, int height,
+                                           double mountainDensity = 0.25) {
+    if (width <= 0 || height <= 0) return 0;
+    const long long total = static_cast<long long>(width) * height;
+    return total - detail::targetMountainCount(total, mountainDensity);
+}
 
 inline Board generateMap(int width, int height, int spawnCount,
                          std::uint64_t seed, bool cityState = false,

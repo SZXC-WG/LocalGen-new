@@ -1,50 +1,36 @@
-# Build workflow for LocalGen v5 (branch v5.0).
+# GitHub Actions CI for LocalGen.
 #
-# Two legs, one per target architecture:
+# Builds the shippable Windows payload (LGen.exe plus its runtime data) for
+# both supported architectures with MinGW-w64.
 #
-#   build (matrix)  Windows x86_64 and Windows i386 - full CMake builds with
-#                   the MinGW-w64 GCC toolchain, each producing a runnable
-#                   LGen.exe. The two differ only in the MSYS2 environment
-#                   (MINGW64 / MINGW32) and in which prebuilt EGE archive CMake
-#                   selects, so they share one matrix job.
-#
-# Facts derived from the repository that constrain them:
-#
-#   * CMakeLists.txt links the target with GNU-style raw flags
-#     (-static -static-libgcc -mwindows) and compiles a Win32 .rc resource,
-#     so an MSVC / clang-cl toolchain cannot be used: the project needs a
-#     MinGW-w64 GCC driver plus windres.
-#   * ege/ is a git submodule of x-ege/xege-sdk pinned to the EGE 24.04 commit,
-#     so the archives live under ege/lib/. Their objects are COFF built against
-#     the msvcrt runtime, therefore an MSYS2 *MinGW* environment must be used
-#     (UCRT64/CLANG64 would mix two C runtimes). A checkout without
-#     `submodules: recursive` leaves ege/ empty, which the checkout below
-#     enables and a dedicated step re-checks.
-#   * increment_build_number.cmake hardcodes <source>/build/LocalGen.rc and
-#     <source>/build_number.txt. CMakeLists.txt additionally configures
-#     ${PROJECT_BINARY_DIR}/LocalGen.rc at *configure* time, when BUILD_NUMBER
-#     is still empty, producing an invalid "FILEVERSION 4,3,3," line. That file
-#     only becomes valid once the UpdateBuildNumber custom target rewrites it
-#     at build time -- and it rewrites the copy inside <source>/build. So the
-#     CMake binary directory MUST be exactly `build`, otherwise windres fails.
-#   * The RC file references ../img/*.png relative to the build directory,
-#     another reason the binary dir has to sit directly under the repo root.
-#
-# Build commands mirror README.md ("Build instructions"):
-#   cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
-#   cmake --build build --config Release
+# Constraints that shape this workflow:
+#   * ege/ is a submodule pinned to the EGE 24.04 SDK. Its static archives are
+#     built for the msvcrt-based MinGW-w64 ABI, so MSYS2's MINGW32/MINGW64
+#     environments are required; UCRT64/CLANG64 would mix C runtimes.
+#   * CMake must use "build" as its binary directory, because LocalGen.rc.in
+#     resolves ../img/* relative to it.
+#   * The C++ standard is pinned explicitly: the compiler default may be newer
+#     than C++17, and a silent upgrade breaks the build.
 
-name: Build
+name: MinGW Build
 
 on:
   push:
+    branches: [v5.0]
+    tags: ['v*']
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   pull_request:
+    branches: [v5.0]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Superseded runs on the same ref are cancelled to save runner time.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -54,26 +40,10 @@ env:
   BUILD_TYPE: Release
 
 jobs:
-  # ---------------------------------------------------------------------------
-  # x86_64 and i386: shippable builds.
-  #
-  # MSYS2 keeps 32-bit and 64-bit MinGW-w64 in separate environments, so the
-  # matrix switches `msystem` and the package prefix rather than passing -m32.
-  # That keeps windres and the C runtime consistent with the compiler: a 64-bit
-  # windres fed to a 32-bit link emits an x86-64 resource object, which the
-  # linker rejects as "i386:x86-64 architecture of input file ... is
-  # incompatible with i386 output".
-  #
-  # The generators differ for a packaging reason: MSYS2 builds GNU make only
-  # for its 64-bit and clang environments (mingw-w64-make has no mingw32
-  # sub-package), while mingw-w64-i686-cmake depends on ninja. So the i386 leg
-  # drives Ninja and the x86_64 leg keeps the "MinGW Makefiles" generator the
-  # README documents.
-  # ---------------------------------------------------------------------------
   build:
     name: Windows ${{ matrix.arch }} / MinGW-w64 (Release)
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -96,47 +66,44 @@ jobs:
             ptr: 4
             ege_lib: devcpp/32
             exe_format: pei-i386
+
     defaults:
       run:
         shell: msys2 {0}
 
     steps:
-      # ege/ is a submodule, so a plain checkout would leave the build without
-      # headers or the static library.
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
-          fetch-depth: 1
           submodules: recursive
+          persist-credentials: false
 
-      # Guards the two things a broken submodule state hides: an empty ege/
-      # (submodule not initialised) and a pin that drifted off the 24.04 SDK
-      # this project is written against. Also checks that this leg's archive is
-      # present. Runs before the MSYS2 setup step, so it must not rely on the
-      # job's default msys2 shell; windows-latest ships Git Bash.
-      - name: Verify EGE submodule (24.04)
+      # Runs before MSYS2 is installed so a broken submodule state is reported
+      # even if the toolchain setup cannot start.
+      - name: Verify EGE SDK (24.04)
         shell: bash
         run: |
+          set -euo pipefail
+          if [ ! -f ege/include/ege.h ]; then
+            echo "::error title=EGE submodule missing::ege/include/ege.h not found - run 'git submodule update --init --recursive'."
+            exit 1
+          fi
           version="$(sed -n 's/^#define[[:space:]]\{1,\}EGE_VERSION[[:space:]]\{1,\}"\([^"]*\)".*/\1/p' ege/include/ege.h | head -n 1)"
           lib="ege/lib/${{ matrix.ege_lib }}/libgraphics.a"
-          echo "EGE_VERSION: ${version:-<none>}"
-          echo "archive:     $lib"
+          echo "EGE version: ${version:-<none>}"
+          echo "EGE archive: $lib"
+          if [ "$version" != "24.04" ]; then
+            echo "::error title=Unexpected EGE version::This project targets EGE 24.04, but the submodule provides '${version:-<unknown>}'."
+            exit 1
+          fi
           if [ ! -f "$lib" ]; then
             echo "::error title=EGE library missing::Expected $lib - run 'git submodule update --init --recursive'."
             exit 1
           fi
-          if [ "$version" != "24.04" ]; then
-            echo "::error title=Unexpected EGE version::This project targets EGE 24.04 but the submodule is at '${version:-<unknown>}'."
-            exit 1
-          fi
           echo "OK: EGE 24.04 headers and the ${{ matrix.arch }} archive are present."
 
-      # Installs the GCC driver (g++ + windres), CMake and this leg's build
-      # tool into the matrix's MinGW environment. The action caches the
-      # downloaded pacman packages between runs, so repeat builds skip most of
-      # the setup.
       - name: Set up MSYS2 (${{ matrix.msystem }})
-        uses: msys2/setup-msys2@v2
+        uses: msys2/setup-msys2@v2.34.0
         with:
           msystem: ${{ matrix.msystem }}
           path-type: minimal
@@ -151,46 +118,44 @@ jobs:
 
       - name: Show toolchain versions
         run: |
+          set -euo pipefail
           echo "--- target triple ---"
           g++ -dumpmachine
           echo "--- g++ ---"
           g++ --version
           echo "--- windres ---"
-          windres --version | head -n 1
+          windres --version | sed -n '1p'
           echo "--- cmake ---"
-          cmake --version | head -n 1
+          cmake --version | sed -n '1p'
 
-      # The project asks for C++17 as a *minimum* via
-      # target_compile_features(cxx_std_17), and CMake omits -std= entirely when
-      # the compiler default already satisfies that. Pinning the standard here
-      # (plus CMAKE_CXX_STANDARD_REQUIRED=ON) makes the language level explicit
-      # instead of leaving it to whatever the runner's toolchain happens to
-      # default to, which is how this build once drifted into a newer standard
-      # while the sources were still written for C++14.
       - name: Configure (CMake)
         run: |
-          set -o pipefail
+          set -euo pipefail
           cmake -S . -B "$BUILD_DIR" -G "${{ matrix.generator }}" \
             -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
             -DCMAKE_CXX_STANDARD=17 \
-            -DCMAKE_CXX_STANDARD_REQUIRED=ON 2>&1 | tee configure.log
+            -DCMAKE_CXX_STANDARD_REQUIRED=ON \
+            2>&1 | tee configure.log
 
-      # Fails loudly if the pin above ever stops taking effect, if CMake picked
-      # the archive for the wrong ABI, or if the toolchain is not really
-      # targeting the architecture this leg claims. The emitted flags live in
-      # flags.make for Makefile generators and in build.ninja for Ninja.
-      - name: Verify configuration (C++17, EGE archive, pointer size)
+      # Fails loudly if the standard pin stops taking effect, if CMake chose the
+      # archive for the wrong ABI, or if the toolchain targets another
+      # architecture. Compiler flags live in flags.make for Makefile generators
+      # and in build.ninja for Ninja.
+      - name: Verify configuration
         run: |
+          set -euo pipefail
+          flags="$BUILD_DIR/build.ninja"
           if [ -f "$BUILD_DIR/CMakeFiles/LGen.dir/flags.make" ]; then
             flags="$BUILD_DIR/CMakeFiles/LGen.dir/flags.make"
-          else
-            flags="$BUILD_DIR/build.ninja"
           fi
           std_flags="$(grep -oE -- '-std=[a-z]+\+\+[0-9]+' "$flags" | sort -u || true)"
           echo "compiler standard flags: ${std_flags:-<none>} (from $flags)"
           case "$std_flags" in
             *17*) echo "OK: C++17 is pinned." ;;
-            *) echo "::error title=C++ standard not pinned::Expected a -std=...17 flag in $flags but got '${std_flags:-<none>}'."; exit 1 ;;
+            *)
+              echo "::error title=C++ standard not pinned::Expected a -std=...17 flag in $flags but got '${std_flags:-<none>}'."
+              exit 1
+              ;;
           esac
 
           if ! grep -qF "${{ matrix.ege_lib }}" configure.log; then
@@ -205,20 +170,21 @@ jobs:
           fi
           echo "OK: EGE archive and pointer width match ${{ matrix.arch }}."
 
-      # Serial build on purpose: src/verinfo.h is regenerated by the
-      # UpdateBuildNumber custom target and is also consumed by the compile,
-      # so parallel jobs could read it mid-write. --parallel 1 keeps that
-      # guarantee under Ninja too. The project is a single translation unit,
-      # so the serial build is cheap.
       - name: Build LGen.exe
         run: |
-          set -o pipefail
-          cmake --build "$BUILD_DIR" --config "$BUILD_TYPE" --parallel 1 2>&1 | tee build.log
+          set -euo pipefail
+          cmake --build "$BUILD_DIR" --config "$BUILD_TYPE" 2>&1 | tee build.log
 
       # Catches an ABI mix-up that only shows at link time.
       - name: Verify binary architecture
         run: |
-          format="$(objdump -f "$BUILD_DIR/LGen.exe" | sed -n 's/.*file format //p' | head -n 1)"
+          set -euo pipefail
+          exe="$BUILD_DIR/LGen.exe"
+          if [ ! -s "$exe" ]; then
+            echo "::error title=Missing executable::$exe was not produced."
+            exit 1
+          fi
+          format="$(objdump -f "$exe" | sed -n 's/.*file format //p' | head -n 1)"
           echo "binary format: ${format:-<none>} (expected ${{ matrix.exe_format }})"
           if [ "$format" != "${{ matrix.exe_format }}" ]; then
             echo "::error title=Wrong binary architecture::LGen.exe is '${format:-<unknown>}', expected ${{ matrix.exe_format }}."
@@ -227,63 +193,72 @@ jobs:
 
       # The artifact is the assembled distribution, not the bare executable: the
       # game reads font/, maps/ and sound/ from its own directory at runtime.
-      # upload-artifact derives the archive root from the common parent of the
-      # paths it is given, so the executable is placed next to the data
-      # directories here and the four top-level entries ship side by side. No
-      # staging directory is created: the copy is the only step.
       - name: Stage artifact layout
         run: |
+          set -euo pipefail
           for d in font maps sound; do
             if [ ! -d "$d" ]; then
-              echo "::error title=Missing runtime data::$d/ not found in the workspace"
+              echo "::error title=Missing runtime data::$d/ not found in the workspace."
+              exit 1
+            fi
+            if [ -z "$(find "$d" -type f -print -quit)" ]; then
+              echo "::error title=Empty runtime data::$d/ contains no files."
               exit 1
             fi
           done
+          if [ ! -s "$BUILD_DIR/LGen.exe" ]; then
+            echo "::error title=Missing executable::$BUILD_DIR/LGen.exe was not produced."
+            exit 1
+          fi
           cp "$BUILD_DIR/LGen.exe" ./LGen.exe
-          ls -l LGen.exe
-          echo "data: font=$(ls -1 font | wc -l) maps=$(ls -1 maps | wc -l) sound=$(ls -1 sound | wc -l) files"
+          ls -lh LGen.exe
+          echo "data: font=$(find font -type f | wc -l) maps=$(find maps -type f | wc -l) sound=$(find sound -type f | wc -l) files"
 
-      # Turns a failed build into explicit, greppable error output plus a job
-      # summary, instead of just "Process completed with exit code 1".
+      # Turns a failed build into explicit, greppable diagnostics plus a job
+      # summary instead of only "Process completed with exit code 1".
       - name: Surface build errors
         if: failure()
         shell: bash
         run: |
-          echo "::error title=Build failed::LGen (${{ matrix.arch }}) failed to build - see the diagnostics below and the uploaded artifacts."
-          if [ ! -f build.log ]; then
-            echo "No build.log was produced, the failure happened before compilation started."
-            exit 0
-          fi
-          diag="$(grep -nE '(^|[^[:alnum:]_])error:|error C[0-9]{4}|undefined reference|incompatible with|CMake Error|No such file or directory|\*\*\* \[' build.log | head -n 80 || true)"
+          set -uo pipefail
+          echo "::error title=Build failed::LGen (${{ matrix.arch }}) failed to build - see the diagnostics below and the job summary."
+          diag=""
+          for log in build.log configure.log; do
+            if [ -f "$log" ]; then
+              diag="$(grep -nE '(^|[^[:alnum:]_])error:|error C[0-9]{4}|undefined reference|incompatible with|CMake Error|No such file or directory|\*\*\* \[' "$log" | head -n 80 || true)"
+              if [ -n "$diag" ]; then
+                echo "===== $log diagnostics (first 80 matching lines) ====="
+                printf '%s\n' "$diag"
+                echo "======================================================"
+                break
+              fi
+            fi
+          done
           if [ -z "$diag" ]; then
             diag="(no compiler diagnostic line matched - see the step log)"
+            echo "$diag"
           fi
-          echo "===== build diagnostics (first 80 matching lines) ====="
-          printf '%s\n' "$diag"
-          echo "======================================================"
           if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
             {
               echo "### Build failed (${{ matrix.arch }})"
-              echo ""
+              echo
               echo '```'
               printf '%s\n' "$diag"
               echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+            } >> "$GITHUB_STEP_SUMMARY" || true
           fi
           exit 0
 
-      # The artifact is the shippable payload only: the executable plus the
-      # runtime data directories. Build and configure logs stay on the runner;
-      # a failing build already prints its diagnostics and job summary.
       - name: Upload build artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: LGen-windows-${{ matrix.arch }}
           path: |
             LGen.exe
+            LICENSE
             font
             maps
             sound
-          if-no-files-found: ignore
+          if-no-files-found: error
+          overwrite: true
           retention-days: 14

@@ -11,7 +11,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OPTIMIZE_DEPENDENCIES ON)
 
 option(LOCALGEN_BUILD_GUI "Build the Qt desktop GUI application" ON)
-option(LOCALGEN_BUILD_SIMULATOR "Build the headless bot simulator CLI" ON)
+option(LOCALGEN_BUILD_CLI "Build headless CLI tools (localgen-sim, localgen-map, localgen-replay)" ON)
 option(LOCALGEN_UNITY_BUILD "Enable Unity Build for UI sources" ON)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -68,9 +68,12 @@ target_include_directories(localgen_core INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
+target_compile_definitions(localgen_core INTERFACE
+    APP_VERSION_STRING="${LOCALGEN_FULL_VERSION}"
+)
 target_link_libraries(localgen_core INTERFACE Qt6::Core)
 
-if(LOCALGEN_BUILD_GUI OR LOCALGEN_BUILD_SIMULATOR)
+if(LOCALGEN_BUILD_GUI OR LOCALGEN_BUILD_CLI)
     add_library(localgen_bots OBJECT ${LOCALGEN_BOT_SOURCES})
     set_target_properties(localgen_bots PROPERTIES
         AUTOMOC OFF
@@ -137,10 +140,6 @@ if(LOCALGEN_BUILD_GUI)
         AUTOGEN_PARALLEL AUTO
         UNITY_BUILD ${LOCALGEN_UNITY_BUILD}
         UNITY_BUILD_BATCH_SIZE 4
-    )
-
-    target_compile_definitions(${PROJECT_NAME} PRIVATE
-        APP_VERSION_STRING="${LOCALGEN_FULL_VERSION}"
     )
 
     set(LOCALGEN_UI_SOURCES
@@ -238,17 +237,33 @@ if(LOCALGEN_BUILD_GUI)
     )
 endif()
 
-if(LOCALGEN_BUILD_SIMULATOR)
-    add_executable(LocalGen-bot-simulator
-        simulator/botSimulator.cpp
-    )
-    set_target_properties(LocalGen-bot-simulator PROPERTIES
-        AUTOMOC OFF
-        AUTOUIC OFF
-        AUTORCC OFF
-    )
-    target_link_libraries(LocalGen-bot-simulator PRIVATE
-        localgen_core
-        localgen_bots
+if(LOCALGEN_BUILD_CLI)
+    get_property(_localgen_is_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+    if(_localgen_is_multi_config)
+        set(LOCALGEN_CLI_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/tools")
+    else()
+        set(LOCALGEN_CLI_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/tools")
+    endif()
+
+    set(LOCALGEN_CLI_TARGETS)
+    foreach(_cli IN ITEMS sim map replay)
+        set(_target "localgen-${_cli}")
+        add_executable(${_target} "tools/${_cli}/main.cpp")
+        target_include_directories(${_target} PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools
+        )
+        target_link_libraries(${_target} PRIVATE localgen_core)
+        set_target_properties(${_target} PROPERTIES
+            AUTOMOC OFF
+            AUTOUIC OFF
+            AUTORCC OFF
+            RUNTIME_OUTPUT_DIRECTORY "${LOCALGEN_CLI_OUTPUT_DIR}"
+        )
+        list(APPEND LOCALGEN_CLI_TARGETS ${_target})
+    endforeach()
+    target_link_libraries(localgen-sim PRIVATE localgen_bots)
+
+    add_custom_target(localgen_cli
+        DEPENDS ${LOCALGEN_CLI_TARGETS}
     )
 endif()

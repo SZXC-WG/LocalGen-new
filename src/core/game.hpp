@@ -639,6 +639,13 @@ class BasicGame {
         for (Player* player : players) delete player;
     }
 
+    /// Seed the RNG used by `initSpawn()` for deterministic spawn assignment.
+    void setSpawnSeed(std::uint64_t seed) {
+        std::seed_seq seq{static_cast<std::uint32_t>(seed),
+                          static_cast<std::uint32_t>(seed >> 32)};
+        rng.seed(seq);
+    }
+
     /// Initialize spawns, board tiles, players, and initial vision.
     /// Returns 0 on success, 1 if spawns are insufficient, 2 if modifiers are
     /// invalid.

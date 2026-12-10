@@ -36,6 +36,10 @@ class BotFactory {
         creators[name] = std::move(c);
     }
 
+    bool contains(const std::string& name) const {
+        return creators.contains(name);
+    }
+
     std::vector<std::string> list() const {
         auto keys = std::views::keys(creators);
         return {keys.begin(), keys.end()};

@@ -714,7 +714,8 @@ bool sockCon[SSN], lisEnd, lisCon;
 SOCKET serverSocket[SSN];
 char sendBuf[SSL], recvBuf[SSL];
 
-void zipSendBuf();
+void zipSendBuf(int viewer);
+void sockSendMaps();
 void sockListen();
 void procMessage(int sockID);
 void sockBroadcast();

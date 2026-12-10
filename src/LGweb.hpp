@@ -16,6 +16,9 @@
 
 #include "LGdef.hpp"
 
+/// Wire protocol version; a mismatch is rejected during the handshake.
+constexpr int WEB_PROTOCOL = 2;
+
 bool initSock() {
     WORD w_req = MAKEWORD(2, 2);
     WSADATA wsadata;
@@ -30,9 +33,10 @@ bool initSock() {
     return false;
 }
 
-void LGserver::zipSendBuf() {
+void LGserver::zipSendBuf(int viewer) {
     int p = 0, i, j;
     long long k1 = LGgame::curTurn, k2;
+    const int code = 1 << viewer;
     sendBuf[p++] = 44;
     sendBuf[p++] = LGgame::playerCnt + CHAR_AD;
     sendBuf[p++] = LGgame::gameSpeed + CHAR_AD;
@@ -43,8 +47,8 @@ void LGserver::zipSendBuf() {
 
     for (i = 1; i <= LGgame::playerCnt; i++) {
         sendBuf[p++] = LGgame::isAlive[i] + CHAR_AD;
-        sendBuf[p++] = LGgame::playerCoo[i].x + CHAR_AD;
-        sendBuf[p++] = LGgame::playerCoo[i].y + CHAR_AD;
+        sendBuf[p++] = (i == viewer ? LGgame::playerCoo[i].x : -1) + CHAR_AD;
+        sendBuf[p++] = (i == viewer ? LGgame::playerCoo[i].y : -1) + CHAR_AD;
     }
 
     k1 = mapH, k2 = mapW;
@@ -55,9 +59,10 @@ void LGserver::zipSendBuf() {
 
     for (i = 1; i <= mapH; i++)
         for (j = 1; j <= mapW; j++) {
-            sendBuf[p++] = gameMap[i][j].player + CHAR_AD;
-            sendBuf[p] = (gameMap[i][j].type << 2) + (gameMap[i][j].lit << 1);
-            k1 = gameMap[i][j].army;
+            const bool seen = isVisible(i, j, code);
+            sendBuf[p++] = (seen ? gameMap[i][j].player : 0) + CHAR_AD;
+            sendBuf[p] = (gameMap[i][j].type << 2) + ((seen ? 1 : 0) << 1);
+            k1 = seen ? gameMap[i][j].army : 0;
 
             if (k1 < 0) {
                 k1 = -k1;
@@ -126,12 +131,18 @@ void LGserver::procMessage(int sockID) {
         } else {
             if (lisEnd)
                 sendBuf[1] = CHAR_AD;
+            else if (recvBuf[1] - CHAR_AD != WEB_PROTOCOL)
+                sendBuf[1] = CHAR_AD + 1;  // version mismatch
             else
                 sendBuf[1] = sockID + CHAR_AD;
 
             sendBuf[0] = 43;
             sendBuf[2] = '\0';
             send(serverSocket[sockID], sendBuf, sizeof(sendBuf), 0);
+            if (sendBuf[1] != sockID + CHAR_AD) {
+                sockCon[sockID] = false;
+                return;
+            }
             LGgame::isAlive[sockID] = true;
         }
     } else {
@@ -151,6 +162,16 @@ void LGserver::sockBroadcast() {
         if (sockCon[i]) send(serverSocket[i], sendBuf, sizeof(sendBuf), 0);
 
     memset(sendBuf, 0, sizeof(sendBuf));
+}
+
+void LGserver::sockSendMaps() {
+    std::lock_guard<std::mutex> mGuard(mLock);
+
+    for (int i = 1; i < totSock; i++)
+        if (sockCon[i] && i <= LGgame::playerCnt) {
+            zipSendBuf(i);
+            send(serverSocket[i], sendBuf, sizeof(sendBuf), 0);
+        }
 }
 
 void LGserver::sockCollect() {
@@ -247,8 +268,7 @@ int LGserver::GAME() {
         LGbot::initBot(i, LGgame::robotId[i]);
     }
 
-    zipSendBuf();
-    sockBroadcast();
+    sockSendMaps();
     sendBuf[0] = 42;
     sendBuf[1] = '\0';
     sockBroadcast();
@@ -310,8 +330,7 @@ int LGserver::GAME() {
         LGgame::flushMove();
         LGgame::statistics();
         LGgame::applyElimination();
-        zipSendBuf();
-        sockBroadcast();
+        sockSendMaps();
 
         /* Server doesn't need a game end tip. */
         // if(!gameEnd) {
@@ -373,8 +392,14 @@ int LGserver::GAME() {
 
 void LGclient::dezipRecvBuf() {
     int p = 1, i, j, k;
-    LGgame::playerCnt = recvBuf[p++] - CHAR_AD;
-    LGgame::gameSpeed = recvBuf[p++] - CHAR_AD;
+    const int newPlayerCnt = recvBuf[p++] - CHAR_AD;
+    const int newSpeed = recvBuf[p++] - CHAR_AD;
+    if (newPlayerCnt < 1 || newPlayerCnt > MAX_PLAYERS) {
+        failSock = 6;
+        return;
+    }
+    LGgame::playerCnt = newPlayerCnt;
+    LGgame::gameSpeed = newSpeed;
     LGgame::curTurn = recvBuf[p++] - CHAR_AD;
     LGgame::curTurn += ((recvBuf[p++] - CHAR_AD) << 6);
     LGgame::curTurn += ((recvBuf[p++] - CHAR_AD) << 12);
@@ -386,10 +411,14 @@ void LGclient::dezipRecvBuf() {
         LGgame::playerCoo[i].y = recvBuf[p++] - CHAR_AD;
     }
 
-    mapH = recvBuf[p++] - CHAR_AD;
-    mapH += ((recvBuf[p++] - CHAR_AD) << 6);
-    mapW = recvBuf[p++] - CHAR_AD;
-    mapW += ((recvBuf[p++] - CHAR_AD) << 6);
+    const int newH = (recvBuf[p + 1] - CHAR_AD << 6) + recvBuf[p] - CHAR_AD;
+    const int newW = (recvBuf[p + 3] - CHAR_AD << 6) + recvBuf[p + 2] - CHAR_AD;
+    if (newH < 1 || newH > MAX_MAP_SIZE || newW < 1 || newW > MAX_MAP_SIZE) {
+        failSock = 6;
+        return;
+    }
+    mapH = newH, mapW = newW;
+    p += 4;
 
     for (i = 1; i <= mapH; i++)
         for (j = 1; j <= mapW; j++) {
@@ -573,7 +602,8 @@ int LGclient::GAME() {
     IPbox.visible(false);
     cleardevice();
     sendBuf[0] = 43;
-    sendBuf[1] = '\0';
+    sendBuf[1] = WEB_PROTOCOL + CHAR_AD;
+    sendBuf[2] = '\0';
     sockMessage();
 
     for (; is_run() && lisCon; delay_fps(60)) {
@@ -603,9 +633,9 @@ int LGclient::GAME() {
         }
     }
 
-    LGgame::cheatCode = (1 << playerNumber);
+    LGgame::cheatCode = 0;  // visibility is decided by the server
     std::deque<int> movement;
-    printMap(LGgame::cheatCode, LGgame::playerCoo[playerNumber]);
+    printMap(0, LGgame::playerCoo[playerNumber]);
     bool gameEnd = 0;
     int movLin, movCol;
     button::Rect fpsbut;
@@ -768,7 +798,7 @@ int LGclient::GAME() {
                     lackTurn = LGgame::curTurn - needFlushToTurn;
                 }
                 cleardevice();
-                printMap(LGgame::cheatCode, LGgame::playerCoo[playerNumber]);
+                printMap(0, LGgame::playerCoo[playerNumber]);
                 LGgame::ranklist(true);
                 LGview::drawHudBar(
                     {LGgame::curTurn, '.', true, true,

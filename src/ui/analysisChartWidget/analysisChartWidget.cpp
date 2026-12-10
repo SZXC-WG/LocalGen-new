@@ -71,50 +71,6 @@ QString formatLogTick(int decade) {
     return QString("1e%1").arg(decade);
 }
 
-struct PlayerSeries {
-    QColor color;
-    QString name;
-    std::vector<double> linearArmy;
-    std::vector<double> linearLand;
-    std::vector<double> log10Army;
-    std::vector<double> log10Land;
-};
-
-void appendSmoothedSample(PlayerSeries& s, double rawArmy, double rawLand) {
-    auto pushLinear = [](std::vector<double>& hist, double raw) {
-        if (hist.empty() || raw <= 0.0) {
-            hist.push_back(raw);
-        } else {
-            const double prev = hist.back();
-            hist.push_back(prev + kSmoothingAlpha * (raw - prev));
-        }
-    };
-    auto pushLog10 = [](std::vector<double>& hist, double raw) {
-        if (raw < 1.0) {
-            hist.push_back(0.0);
-            return;
-        }
-        const double rawLog = std::log10(raw);
-        if (hist.empty()) {
-            hist.push_back(rawLog);
-        } else {
-            const double prev = hist.back();
-            hist.push_back(prev + kSmoothingAlpha * (rawLog - prev));
-        }
-    };
-
-    pushLinear(s.linearArmy, rawArmy);
-    pushLinear(s.linearLand, rawLand);
-    pushLog10(s.log10Army, rawArmy);
-    pushLog10(s.log10Land, rawLand);
-}
-
-const std::vector<double>& seriesForMode(const PlayerSeries& s, bool showLand,
-                                         bool useLog) noexcept {
-    if (useLog) return showLand ? s.log10Land : s.log10Army;
-    return showLand ? s.linearLand : s.linearArmy;
-}
-
 }  // namespace
 
 class AnalysisChartCanvas : public QWidget {
@@ -312,6 +268,52 @@ class AnalysisChartCanvas : public QWidget {
     }
 
    private:
+    struct PlayerSeries {
+        QColor color;
+        QString name;
+        std::vector<double> linearArmy;
+        std::vector<double> linearLand;
+        std::vector<double> log10Army;
+        std::vector<double> log10Land;
+    };
+
+    static void appendSmoothedSample(PlayerSeries& s, double rawArmy,
+                                     double rawLand) {
+        auto pushLinear = [](std::vector<double>& hist, double raw) {
+            if (hist.empty() || raw <= 0.0) {
+                hist.push_back(raw);
+            } else {
+                const double prev = hist.back();
+                hist.push_back(prev + kSmoothingAlpha * (raw - prev));
+            }
+        };
+        auto pushLog10 = [](std::vector<double>& hist, double raw) {
+            if (raw < 1.0) {
+                hist.push_back(0.0);
+                return;
+            }
+            const double rawLog = std::log10(raw);
+            if (hist.empty()) {
+                hist.push_back(rawLog);
+            } else {
+                const double prev = hist.back();
+                hist.push_back(prev + kSmoothingAlpha * (rawLog - prev));
+            }
+        };
+
+        pushLinear(s.linearArmy, rawArmy);
+        pushLinear(s.linearLand, rawLand);
+        pushLog10(s.log10Army, rawArmy);
+        pushLog10(s.log10Land, rawLand);
+    }
+
+    static const std::vector<double>& seriesForMode(const PlayerSeries& s,
+                                                    bool showLand,
+                                                    bool useLog) noexcept {
+        if (useLog) return showLand ? s.log10Land : s.log10Army;
+        return showLand ? s.linearLand : s.linearArmy;
+    }
+
     void invalidateCache() {
         cacheDirty_ = true;
         update();

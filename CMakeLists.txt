@@ -10,6 +10,11 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OPTIMIZE_DEPENDENCIES ON)
 
+if(POLICY CMP0156)
+    cmake_policy(SET CMP0156 NEW)
+    set(QT_FORCE_CMP0156_TO_NEW ON)
+endif()
+
 option(LOCALGEN_BUILD_GUI "Build the Qt desktop GUI application" ON)
 option(LOCALGEN_BUILD_CLI "Build headless CLI tools (localgen-sim, localgen-map, localgen-replay)" ON)
 option(LOCALGEN_UNITY_BUILD "Enable Unity Build for UI sources" ON)

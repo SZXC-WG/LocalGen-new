@@ -86,7 +86,7 @@ jobs:
 
       - name: Setup MSVC
         if: contains(matrix.qt_arch, 'msvc')
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: TheMrMilchmann/setup-msvc-dev@v4
         with:
           arch: ${{ matrix.msvc_arch }}
 
@@ -123,18 +123,18 @@ jobs:
             mkdir -p AppDir/usr/bin AppDir/usr/share/doc/localgen
             cp -a build/Release/{maps,fonts} AppDir/usr/bin/
             cp LICENSE AppDir/usr/share/doc/localgen/LICENSE.txt
+            cp res/img/favicon.png "$RUNNER_TEMP/localgen.png"
             export APPIMAGE_EXTRACT_AND_RUN=1
             export QMAKE="$QT_ROOT_DIR/bin/qmake"
             export LD_LIBRARY_PATH="$QT_ROOT_DIR/lib:${LD_LIBRARY_PATH:-}"
-            export OUTPUT="$asset_name"
+            export LDAI_OUTPUT="$asset_name"
             linuxdeploy.AppImage \
               --appdir AppDir \
               --plugin qt \
               --output appimage \
               --executable build/Release/LocalGen-new \
               --desktop-file res/localgen.desktop \
-              --icon-file res/img/favicon.png \
-              --icon-filename localgen
+              --icon-file "$RUNNER_TEMP/localgen.png"
           elif [ "$RUNNER_OS" == "Windows" ]; then
             mkdir -p deploy
             mv build/Release/{LocalGen-new.exe,maps,fonts} deploy/
@@ -144,10 +144,10 @@ jobs:
               windeployqt=("$QT_HOST_PATH/bin/windeployqt" --qtpaths "$QT_ROOT_DIR/bin/qtpaths.bat")
             fi
             if [[ "${{ matrix.qt_arch }}" == *"llvm"* ]]; then
-              "${windeployqt[@]}" --no-opengl-sw --no-translations --no-compiler-runtime deploy/*.exe
+              "${windeployqt[@]}" --no-opengl-sw --no-translations --no-system-dxc-compiler --no-compiler-runtime deploy/*.exe
               cp "$QT_ROOT_DIR/bin/"{libc++.dll,libunwind.dll} deploy/
             else
-              "${windeployqt[@]}" --release --no-opengl-sw --no-translations --compiler-runtime deploy/*.exe
+              "${windeployqt[@]}" --release --no-opengl-sw --no-translations --no-system-dxc-compiler --compiler-runtime deploy/*.exe
             fi
             7z a -tzip -mx=9 "$asset_name" ./deploy/*
           elif [ "$RUNNER_OS" == "macOS" ]; then

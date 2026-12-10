@@ -20,11 +20,11 @@ All new features, bots, refactors, and documentation updates should target the *
 
 ```text
 LocalGen-new/
-├── CMakeLists.txt           # CMake build definition (LocalGen-new + LocalGen-bot-simulator)
+├── CMakeLists.txt           # CMake build definition (LocalGen-new + headless CLI tools)
 ├── docs/                    # Gameplay, bot API, file formats, commit & style docs
 ├── res/                     # Icons, SVGs, bundled maps (.lgmp), Quicksand fonts, sounds
 ├── scripts/                 # Packaging helpers (e.g., macOS DMG packaging)
-├── simulator/               # Headless CLI bot-vs-bot simulator (LocalGen-bot-simulator)
+├── tools/                   # Headless CLI tools (localgen-sim, localgen-map, localgen-replay)
 └── src/
     ├── main.cpp             # Application entry point & font initialization
     ├── core/                # Header-only C++20 game engine (board, game, vision, mapgen, modifiers, bot API)
@@ -52,7 +52,7 @@ cmake --build build --config Release
 ```
 
 - Use **`Debug`** to catch assertions, bounds errors, and logic bugs during development.
-- Use **`Release`** to benchmark bots and measure real frame/turn performance (when iterating on bots, you can rebuild only the CLI simulator with `cmake --build build --config Release --target LocalGen-bot-simulator`).
+- Use **`Release`** to benchmark bots and measure real frame/turn performance (when iterating on bots, you can rebuild only the simulator CLI with `cmake --build build --config Release --target localgen-sim`, or all CLI tools with `--target localgen_cli`).
 - Test both configurations before opening a pull request.
 - On Windows, ensure `$QT_ROOT_DIR/bin` is in `PATH` when running `build/Debug/` or `build/Release/` binaries directly (before deploying with `windeployqt`).
 
@@ -75,7 +75,7 @@ Pull requests targeting `master` are automatically built across Linux (`x86_64` 
 4. **Pull Requests:**
    - Describe *what* changed and *why*.
    - Reference related issues (e.g., `Closes #123`).
-   - Confirm that both `LocalGen-new` and `LocalGen-bot-simulator` compile cleanly in `Debug` and `Release`.
+   - Confirm that both `LocalGen-new` and the CLI tools (`localgen_cli`) compile cleanly in `Debug` and `Release`.
 
 ## Contributing a Bot
 
@@ -91,7 +91,7 @@ We welcome:
 
 1. Read the [Bot Development & API Reference](./docs/bot-development.md) and [Built-in Bots Overview](./src/bots/README.md).
 2. Start from [`src/bots/template.cpp`](./src/bots/template.cpp) or [`src/bots/DummyBot.cpp`](./src/bots/DummyBot.cpp), register your class with `BotRegistrar`, and add it to `LOCALGEN_BOT_SOURCES` in [`CMakeLists.txt`](./CMakeLists.txt).
-3. Benchmark your bot using [`LocalGen-bot-simulator`](./simulator/README.md) across multiple maps, player counts, and with `--shuffle --latency`.
+3. Benchmark your bot using [`localgen-sim`](./tools/README.md) across multiple maps, player counts, and with `--shuffle --latency`.
 4. Open a pull request that includes:
    - A brief summary of your bot's algorithm and estimated per-half-turn worst-case time complexity
    - Simulator evaluation tables (OpenSkill rating, win rate, and average `requestMove()` latency) against existing built-in bots
@@ -101,7 +101,7 @@ We welcome:
 
 - **Strategic depth** — Random-walk or trivial placeholder bots will not be enabled by default.
 - **Performance & stability** — Keep average `requestMove()` latency comfortably within real-time frame budgets, and ensure zero memory leaks or crashes over long matches (`1000+` half-turns) and varied board sizes.
-- **Thread safety** — Never use mutable `static` or global state; `LocalGen-bot-simulator` runs matches concurrently across worker threads.
+- **Thread safety** — Never use mutable `static` or global state; `localgen-sim` runs matches concurrently across worker threads.
 - **Code cleanliness** — Format with `.clang-format` and keep code readable and self-contained in a single `.cpp` file.
 
 ## Community & Licensing

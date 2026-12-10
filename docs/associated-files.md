@@ -8,9 +8,9 @@ Map I/O is implemented in [`src/core/map.hpp`](../src/core/map.hpp).
 
 | Extension | Format | Status in v6 | Metadata | Supported By |
 | :---: | --- | --- | :---: | --- |
-| `.lgmp` | LocalGen v6 Map | **Current standard** | Yes (`title`, `author`, `created`, `description`) | Local Game, Map Creator (open & save), Bot Simulator (`--map`) |
-| `.lg` | LocalGen v5 Map | Legacy compatibility | No | Map Creator (open directly without a v5 `.ini` file, or save; convert to `.lgmp` to play in v6) |
-| `.json` | Official `generals.io` Map | Import supported | Yes (`title`, `username`, `created_at`, `description`) | Map Creator (open local file or import by title from `generals.io`, save as `.lgmp`) |
+| `.lgmp` | LocalGen v6 Map | **Current standard** | Yes (`title`, `author`, `created`, `description`) | Local Game, Map Creator (open & save), `localgen-sim` (`--map`), `localgen-map` |
+| `.lg` | LocalGen v5 Map | Legacy compatibility | No | Map Creator (open directly without a v5 `.ini` file, or save; convert to `.lgmp` to play in v6), `localgen-map` |
+| `.json` | Official `generals.io` Map | Import supported | Yes (`title`, `username`, `created_at`, `description`) | Map Creator (open local file or import by title from `generals.io`, save as `.lgmp`), `localgen-map` (`info`/`validate`/`convert`) |
 
 ### `.lgmp` Format Summary
 
@@ -47,7 +47,7 @@ Replay recording and deterministic re-simulation are implemented in [`src/core/r
 
 | Extension | Format | Magic | Optional Sections | Supported By |
 | :---: | --- | :---: | --- | --- |
-| `.lgr` | LocalGen v6 Replay | `0x4C473652` (`"LG6R"`) | Chat messages (`chat`), player move queues (`queu`) | Local Game (Save Replay / `Ctrl+S`), Replay Viewer (open & save) |
+| `.lgr` | LocalGen v6 Replay | `0x4C473652` (`"LG6R"`) | Chat messages (`chat`), player move queues (`queu`) | Local Game (Save Replay / `Ctrl+S`), Replay Viewer (open & save), `localgen-sim` (`--save-replay`), `localgen-replay` |
 
 ### `.lgr` Format Summary
 

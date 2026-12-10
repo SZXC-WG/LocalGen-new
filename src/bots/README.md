@@ -1,6 +1,6 @@
 # Local Generals.io Built-in Bots
 
-This directory contains the C++20 source files for bots compiled directly into both the `LocalGen-new` desktop application and the `LocalGen-bot-simulator` CLI tool.
+This directory contains the C++20 source files for bots compiled directly into both the `LocalGen-new` desktop application and the `localgen-sim` CLI tool.
 
 We welcome contributions of all kinds:
 
@@ -34,7 +34,7 @@ Time complexities are rough **per-half-turn strict worst-case** estimates, where
 | `ZlyBot v3-alpha.1` | [`zlyBot_v3.cpp`](./zlyBot_v3.cpp) | ❌ | AppOfficer | High | $O(n^2)$ | Experimental accessibility & route-DP planner (WIP) |
 
 > [!TIP]
-> Registered names with spaces (such as `"ZlyBot v2"` or `"ZlyBot v2.1"`) must be quoted when passed to `LocalGen-bot-simulator --bots`.
+> Registered names with spaces (such as `ZlyBot v2` or `ZlyBot v2.1`) must be quoted when passed to `localgen-sim match --bots` (e.g., `--bots "XiaruizeBot,ZlyBot v2.1"`).
 
 ## Template & Reference Files
 
@@ -55,13 +55,13 @@ Before opening a pull request, make sure your bot satisfies **all** of the follo
    ```cpp
    static BotRegistrar<MyBot> myBot_reg("MyBot");
    ```
-6. **Thread-safe** — no mutable `static` or global variables (multiple instances run concurrently in `LocalGen-bot-simulator`).
+6. **Thread-safe** — no mutable `static` or global variables (multiple instances run concurrently in `localgen-sim`).
 7. Formatted with the repository's [`.clang-format`](../../.clang-format) and includes an `SPDX-License-Identifier: GPL-3.0-or-later` file header.
 
 ## Submission Checklist
 
 1. Place your source file in `src/bots/` with a clear, unique filename (e.g., `myBot.cpp`).
 2. Add `src/bots/myBot.cpp` to `LOCALGEN_BOT_SOURCES` in [`CMakeLists.txt`](../../CMakeLists.txt).
-3. Build both `Debug` and `Release` targets and benchmark your bot using [`LocalGen-bot-simulator`](../../simulator/README.md) with `--shuffle --latency`.
+3. Build both `Debug` and `Release` targets and benchmark your bot using [`localgen-sim`](../../tools/README.md) with `--shuffle --latency`.
 4. Add your bot's row to the table above.
 5. Open a pull request referencing your algorithm summary and simulator benchmark results. See [CONTRIBUTING.md](../../CONTRIBUTING.md#contributing-a-bot) for full review standards.

@@ -41,7 +41,7 @@ LocalGen v6 (`master` branch) is a cross-platform rewrite powered by **C++20** a
 - **Game Modifiers** — Customize rulesets with 9 active modifiers: *Watchtower*, *Misty Veil*, *Crystal Clear*, *Fading Smog*, *Leapfrog*, *City State*, *Defenseless*, *Slippery*, and *Silent War*.
 - **Match Recording & Replay Viewer** — Record local matches and save them into compact `.lgr` files (with independent toggles to include chat messages and/or per-turn move queues), then review matches with variable speed (`0.5x`–`64x`), timeline event markers, instant scrubbing, per-player fog-of-war POV switching, and click-to-seek analysis charts.
 - **Built-in Map Creator** — Design, open, edit, and save maps (`.lgmp` / legacy `.lg`), open official `.json` maps, or import maps directly by title from `generals.io`.
-- **Headless Bot Simulator** — Evaluate and benchmark C++ bots at scale with multi-threaded execution, Plackett-Luce FFA OpenSkill ratings, Wilson 95% win-rate confidence intervals, and per-half-turn latency profiling.
+- **Headless CLI Tools** — Multi-threaded bot evaluation and replay recording (`localgen-sim`), map inspection/validation/conversion/generation (`localgen-map`), and `.lgr` replay header inspection and deterministic desync verification (`localgen-replay`).
 
 > [!NOTE]
 > LocalGen v6 is under active development (`6.0.0-dev`). **Web Game (LAN/online multiplayer)**, **Audio effects**, and the **Defection** modifier are currently planned and not yet available in v6.
@@ -66,7 +66,7 @@ For full rules, terrain behaviors, modifier details, and keyboard/mouse controls
 | [Gameplay & Modifiers Guide](./docs/gameplay.md) | Players | Rules, terrain & vision mechanics, modifiers, map creator, and controls |
 | [Bot Development & API Reference](./docs/bot-development.md) | Bot Authors | Full C++20 bot lifecycle, `BasicBot` / `BoardView` API, and best practices |
 | [Built-in Bots Overview](./src/bots/README.md) | Players & Devs | Directory of all built-in bots, authors, complexity, and submission checklist |
-| [Bot Simulator CLI](./simulator/README.md) | Bot Authors | Headless CLI options, OpenSkill rating output, and benchmarking workflows |
+| [CLI Tools Reference](./tools/README.md) | Bot Authors & Devs | Headless CLI reference for `localgen-sim`, `localgen-map`, and `localgen-replay` |
 | [Contributing Guide](./CONTRIBUTING.md) | Contributors | Branch policy, development setup, coding style, and PR workflow |
 | [Associated Files & Formats](./docs/associated-files.md) | Users & Devs | `.lgmp`/`.lg`/`.json` maps, `.lgr` replays, and runtime file conventions |
 | [Commit Guidelines](./docs/commit-regulations.md) | Contributors | Commit message format, types, and history conventions |
@@ -92,10 +92,10 @@ cmake -B build -S . -G "Ninja Multi-Config" -DCMAKE_TOOLCHAIN_FILE=/path/to/qt.t
 cmake --build build --config Release
 ```
 
-The build produces two executables under `build/Release/` (with `maps/` and `fonts/` copied next to the `LocalGen-new` executable — directly in `build/Release/` on Windows/Linux, or inside `LocalGen-new.app/Contents/MacOS/` on macOS):
+The build produces the desktop app and headless CLI tools under `build/Release/` (with `maps/` and `fonts/` copied next to the `LocalGen-new` executable — directly in `build/Release/` on Windows/Linux, or inside `LocalGen-new.app/Contents/MacOS/` on macOS):
 
 - `LocalGen-new` (`LocalGen-new.exe` on Windows, `LocalGen-new.app` on macOS) — the main Qt desktop application
-- `LocalGen-bot-simulator` (`LocalGen-bot-simulator.exe` on Windows) — the headless CLI bot benchmark tool
+- `tools/localgen-sim`, `tools/localgen-map`, `tools/localgen-replay` (`.exe` on Windows) — headless CLI tools for bot benchmarking, map management, and replay verification (see [CLI Tools Reference](./tools/README.md))
 
 ### Platform Packaging Notes
 

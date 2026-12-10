@@ -1,6 +1,6 @@
 # Bot Development & API Reference
 
-LocalGen v6 bots are **C++20** classes compiled directly into both the desktop application (`LocalGen-new`) and the headless benchmark CLI (`LocalGen-bot-simulator`). This document provides a complete technical reference for building, registering, testing, and submitting a bot.
+LocalGen v6 bots are **C++20** classes compiled directly into both the desktop application (`LocalGen-new`) and the headless simulator CLI (`localgen-sim`). This document provides a complete technical reference for building, registering, testing, and submitting a bot.
 
 ## Quick Start
 
@@ -8,7 +8,7 @@ LocalGen v6 bots are **C++20** classes compiled directly into both the desktop a
 2. Include `"core/bot.h"` and `"core/game.hpp"`.
 3. Define a class inheriting from `BasicBot`, override `init(...)` and `requestMove(...)`, and register it with `BotRegistrar`.
 4. Add `src/bots/myBot.cpp` to `LOCALGEN_BOT_SOURCES` in [`CMakeLists.txt`](../CMakeLists.txt).
-5. Build the project and evaluate your bot with `LocalGen-bot-simulator`.
+5. Build the project and evaluate your bot with `localgen-sim`.
 
 ### Minimal Working Bot
 
@@ -268,7 +268,7 @@ struct RankItem {
 
 ## Best Practices & Pitfalls
 
-1. **Thread safety is mandatory.** `LocalGen-bot-simulator` executes multiple independent matches concurrently across CPU threads, so multiple instances of your bot class will run simultaneously. **Never** use mutable `static` or global variables (only `constexpr` / `const` lookup tables are safe). Put per-game RNGs and caches as non-static class members.
+1. **Thread safety is mandatory.** `localgen-sim` executes multiple independent matches concurrently across CPU threads, so multiple instances of your bot class will run simultaneously. **Never** use mutable `static` or global variables (only `constexpr` / `const` lookup tables are safe). Put per-game RNGs and caches as non-static class members.
 2. **Manage `moveQueue` explicitly.** If your bot plans fresh each half-turn, call `moveQueue.clear()` before pushing your new move; otherwise leftover moves will accumulate and execute in FIFO order.
 3. **Avoid memory leaks and unbounded allocations.** Matches can run `1000+` half-turns on maps up to `100x100`. Pre-allocate `std::vector` buffers in `init()` and use flat indices `x * boardView.stride() + y` (`tiles()` includes the 1-tile dummy border; `forEachTile(...)` skips it).
 4. **Respect special terrains and modifiers:**
@@ -277,8 +277,8 @@ struct RankItem {
    - Check `constants.modifiers` if your bot wants to adapt to *Leapfrog* (your general moves when capturing), *Defenseless* (1-troop general snipes), *Slippery*, *Misty Veil*, *Watchtower*, *Fading Smog*, or *Crystal Clear*.
    - Standard matches support `2` to `16` players (`constants.playerCount <= 16`).
    - Note that neutral cities under *City State* or custom maps can have `0` or negative army (`-1`).
-5. **Profile with `LocalGen-bot-simulator`.** Before opening a PR, run matches in `Release` mode with `--shuffle --latency` across both random boards and custom `.lgmp` maps (see [`simulator/README.md`](../simulator/README.md)):
+5. **Profile with `localgen-sim`.** Before opening a PR, run matches in `Release` mode with `--shuffle --latency` across both random boards, custom `.lgmp` maps, and relevant `--modifiers` (see [`tools/README.md`](../tools/README.md)):
    ```bash
-   ./build/Release/LocalGen-bot-simulator --games 100 --shuffle --latency --bots MyBot XiaruizeBot KutuBot GcBot
+   ./build/Release/tools/localgen-sim match --games 100 --shuffle --latency --bots MyBot,XiaruizeBot,KutuBot,GcBot
    ```
-   Check both your OpenSkill rating and `Avg Latency` (microseconds per `requestMove()` call). Since the simulator runs with default `Modifiers{}` only, test modifier-aware logic in Local Game spectator mode as well.
+   Check both your OpenSkill rating and `Avg Latency` (microseconds per `requestMove()` call), and use `--save-replay` to inspect tricky matches in Replay Viewer.

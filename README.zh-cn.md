@@ -41,7 +41,7 @@ LocalGen v6（`master` 分支）基于 **C++20** 与 **Qt 6.7+** 全新跨平台
 - **丰富的 Modifiers（游戏变体）** — 已支持 9 项规则变体：*Watchtower*、*Misty Veil*、*Crystal Clear*、*Fading Smog*、*Leapfrog*、*City State*、*Defenseless*、*Slippery* 与 *Silent War*。
 - **对局录制与交互式回放（Replay Viewer）** — 支持将本地对局保存为紧凑的统一 `.lgr` 文件（可独立选择是否包含聊天消息与每回合移动队列）；内置 `0.5x`–`64x` 变速播放、时间轴事件标记与瞬时拖拽跳转、全图/任意玩家战争迷雾视角切换以及可点击跳转的兵力/领地趋势图。
 - **内置地图编辑器（Map Creator）** — 支持可视化绘制与元数据编辑，支持打开与保存 `.lgmp` / 旧版 `.lg`，打开官方 `.json` 地图，并支持按地图名称直接从 `generals.io` 在线导入。
-- **无界面 Bot 评测模拟器（Bot Simulator）** — 多线程命令行对战评估工具，提供 Plackett-Luce FFA OpenSkill 评分、胜率 Wilson 95% 置信区间以及每半回合决策微秒级耗时统计。
+- **无界面命令行工具集（CLI Tools）** — 提供多线程 Bot 对战评测与回放录制（`localgen-sim`）、地图信息查看/校验/转换/生成（`localgen-map`）以及 `.lgr` 回放浏览与确定性重演校验（`localgen-replay`）。
 
 > [!NOTE]
 > LocalGen v6 目前处于活跃开发阶段（`6.0.0-dev`）。**网络/局域网联机（Web Game）**、**音效系统**以及 **Defection** 变体仍在规划中，暂未在 v6 中开放。
@@ -68,7 +68,7 @@ LocalGen v6（`master` 分支）基于 **C++20** 与 **Qt 6.7+** 全新跨平台
 | [Gameplay & Modifiers Guide](./docs/gameplay.md) | 玩家 | 核心规则、地形与视野机制、Modifiers、地图编辑器与操作快捷键 |
 | [Bot Development & API Reference](./docs/bot-development.md) | Bot 开发者 | C++20 Bot 生命周期、`BasicBot` / `BoardView` 完整 API 与开发最佳实践 |
 | [Built-in Bots Overview](./src/bots/README.md) | 玩家 / 开发者 | 内置 Bot 清单、作者、复杂度对比与提交流程检查表 |
-| [Bot Simulator CLI](./simulator/README.md) | Bot 开发者 | 命令行参数、OpenSkill 评分指标与批量对战评测指南 |
+| [CLI Tools Reference](./tools/README.md) | Bot 开发者 / 维护者 | `localgen-sim`、`localgen-map` 与 `localgen-replay` 命令行工具使用指南 |
 | [Contributing Guide](./CONTRIBUTING.md) | 贡献者 | 分支维护策略、开发环境配置、代码规范与 PR 提交流程 |
 | [Associated Files & Formats](./docs/associated-files.md) | 用户 / 开发者 | `.lgmp`/`.lg`/`.json` 地图、`.lgr` 回放格式与运行时文件说明 |
 | [Commit Guidelines](./docs/commit-regulations.md) | 贡献者 | Commit 信息格式、提交类型与历史管理规范 |
@@ -94,10 +94,10 @@ cmake -B build -S . -G "Ninja Multi-Config" -DCMAKE_TOOLCHAIN_FILE=/path/to/qt.t
 cmake --build build --config Release
 ```
 
-构建完成后，会在 `build/Release/` 目录下生成两个可执行文件（并自动将 `maps/` 与 `fonts/` 拷贝至 `LocalGen-new` 可执行文件同级目录：Windows/Linux 下位于 `build/Release/`，macOS 下位于 `LocalGen-new.app/Contents/MacOS/`）：
+构建完成后，会在 `build/Release/` 目录下生成桌面主程序与命令行工具（并自动将 `maps/` 与 `fonts/` 拷贝至 `LocalGen-new` 可执行文件同级目录：Windows/Linux 下位于 `build/Release/`，macOS 下位于 `LocalGen-new.app/Contents/MacOS/`）：
 
 - `LocalGen-new`（Windows 下为 `LocalGen-new.exe`，macOS 下为 `LocalGen-new.app`）——Qt 桌面主程序
-- `LocalGen-bot-simulator`（Windows 下为 `LocalGen-bot-simulator.exe`）——无界面 Bot 对战评测命令行工具
+- `tools/localgen-sim`、`tools/localgen-map`、`tools/localgen-replay`（Windows 下带 `.exe` 后缀）——无界面命令行工具集（详见 [CLI Tools Reference](./tools/README.md)）
 
 ### 平台打包说明
 

@@ -1,0 +1,175 @@
+# LocalGen CLI Tools (`tools/`)
+
+LocalGen v6 ships three lightweight, headless command-line utilities built directly on `src/core/` (requiring only `Qt6::Core`, no GUI dependencies):
+
+| Binary | Responsibility | Subcommands |
+| --- | --- | --- |
+| `localgen-sim` | Multi-threaded bot-vs-bot evaluation, OpenSkill rating, latency profiling, and `.lgr` replay recording | `match`, `list` |
+| `localgen-map` | Map inspection, validation, format conversion, and procedural `.lgmp` generation | `info`, `validate`, `convert`, `gen` |
+| `localgen-replay` | Fast `.lgr` replay header inspection and deterministic re-simulation verification | `info`, `verify` |
+
+## Building
+
+All three CLI tools are built automatically alongside `LocalGen-new` when `LOCALGEN_BUILD_CLI=ON` (the default):
+
+```bash
+cmake -B build -S . -G "Ninja Multi-Config" -DCMAKE_TOOLCHAIN_FILE=/path/to/qt.toolchain.cmake
+cmake --build build --config Release --target localgen_cli
+```
+
+You can also build an individual binary (e.g., `--target localgen-sim`), or disable the desktop GUI when building on a headless server (`-DLOCALGEN_BUILD_GUI=OFF`).
+
+Binaries are placed under `build/Release/tools/` (and `build/Debug/tools/` for Debug builds; with `.exe` on Windows — ensure `$QT_ROOT_DIR/bin` is in `PATH` on Windows so `Qt6Core.dll` can be loaded).
+
+All tools support `-h` / `--help` and `-V` / `--version` (exiting with code `0`).
+
+## 1. `localgen-sim` — Bot Simulator
+
+### `localgen-sim list`
+
+Lists all registered built-in bot names and supported game modifiers (CLI short name and display name):
+
+```bash
+./build/Release/tools/localgen-sim list
+```
+
+### `localgen-sim match [options]`
+
+Runs multi-threaded 2-to-16 player matches using the exact same `BasicGame`, `Vision`, `generateMap`, and `BotFactory` engine as the desktop application, reporting Plackett-Luce FFA OpenSkill ratings (with 95% Gaussian CI), win rates (with Wilson 95% CI), rank/kill/survival/army/land averages, and optional per-call `requestMove()` latency.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--games N` | `8` | Total number of matches to simulate (positive integer). |
+| `--width N` | `20` | Random map width. Ignored when `--map` is set. |
+| `--height N` | `20` | Random map height. Ignored when `--map` is set. |
+| `--seed N` | *(random)* | 64-bit unsigned RNG seed (decimal or `0x` hex). Deterministically drives random map generation, `--shuffle` seat permutations, and `BasicGame` spawn assignment. |
+| `--map PATH` | *(none)* | Load a custom v6 `.lgmp` map for every match instead of generating random maps. |
+| `--modifiers M1,M2,...` | *(none)* | Comma-separated modifier names (case-insensitive; e.g., `misty-veil,slippery`). Repeatable. `city-state` applies only to random maps; `defection` is not yet implemented. |
+| `--threads N` | `auto` | Number of CPU worker threads (defaults to hardware concurrency, clamped to `[1, games]`). |
+| `--steps N` | `1000` | Maximum number of **half-turns** per match. If reached with multiple survivors, the top-ranked player wins. |
+| `--silent` | `false` | Suppress startup banner and per-game logs, printing only the final summary table. |
+| `--shuffle` | `false` | Randomize seat order on every match to eliminate spawn/seat-order bias (deterministic when `--seed` is set). |
+| `--latency` | `false` | Wrap each bot in a timer and report average `requestMove()` latency in microseconds (`us`). |
+| `--save-replay DIR` | *(none)* | Record and save each match as `game_<index>.lgr` in `DIR` (created if needed). |
+| `--replay-queues` | `false` | When `--save-replay` is active, also store pre-step move queues in `.lgr` files. |
+| `--bots A,B,...` | `XiaruizeBot,GcBot` | Comma-separated list of **2 to 16** registered bot names (repeatable; repeats allowed for mirror matches). Quote the argument when names contain spaces (e.g., `--bots "XiaruizeBot,ZlyBot v2.1"`). |
+
+#### Examples
+
+```bash
+# 50 head-to-head matches with deterministic seed, randomized seats, and latency profiling
+./build/Release/tools/localgen-sim match --games 50 --seed 42 --shuffle --latency --bots XiaruizeBot,KutuBot
+
+# 4-bot FFA with modifiers, saving .lgr replays for review in Replay Viewer
+./build/Release/tools/localgen-sim match --games 8 --modifiers misty-veil,slippery --shuffle \
+  --save-replay ./replays_out --bots "XiaruizeBot,KutuBot,GcBot,ZlyBot v2.1"
+
+# Evaluate on a custom .lgmp map silently
+./build/Release/tools/localgen-sim match --games 40 --map res/maps/arena01.lgmp --steps 600 \
+  --shuffle --silent --bots "XiaruizeBot,KutuBot,GcBot,ZlyBot v2.1"
+```
+
+#### Exit Codes
+
+| Code | Meaning |
+| :---: | --- |
+| `0` | Success (or `--help` / `--version`) |
+| `1` | Invalid CLI arguments or invalid modifier combination |
+| `2` | Failed to load or validate `--map` (must be a valid v6 `.lgmp` file) |
+| `3` | Unknown bot name passed to `--bots` |
+| `4` | Runtime simulation error or replay save failure |
+
+> [!NOTE]
+> Because independent games run concurrently across worker threads, every bot tested in `localgen-sim` **must be thread-safe** (no mutable `static` or global state).
+
+## 2. `localgen-map` — Map Utility
+
+Supports `.lgmp` (LocalGen v6), `.lg` (legacy v5), and `.json` (official `generals.io`) inputs.
+
+### `localgen-map info <path...> [-r|--recursive]`
+
+Inspects metadata, dimensions, spawn/team breakdown, passable connectivity, and tile statistics for one or more files or directories. Prints a detailed key-value view for a single file, or a compact ASCII summary table for multiple files.
+
+```bash
+./build/Release/tools/localgen-map info res/maps/arena01.lgmp
+./build/Release/tools/localgen-map info res/maps
+```
+
+### `localgen-map validate <path...> [-r|--recursive] [--players N] [--strict]`
+
+Validates map integrity, `.lgmp` packing range (`[-16384, 16383]`), spawn capacity for `--players N` (default `2`), and mutual reachability of explicit spawn points via BFS over passable tiles. Warnings (missing metadata, dimensions `> 100x100`, fewer explicit spawns than `--players`, or extra disconnected passable pockets) fail validation only when `--strict` is set.
+
+```bash
+./build/Release/tools/localgen-map validate res/maps
+./build/Release/tools/localgen-map validate res/maps/arena01.lgmp --players 8 --strict
+```
+
+### `localgen-map convert <input> -o <output> [options]`
+
+Converts between map formats (inputs: `.lgmp`, `.lg`, `.json`; outputs: `.lgmp`, `.lg`). When saving `.lgmp`, metadata can be overridden with `--title`, `--author`, `--desc`, and `--created <ISO-8601>`.
+
+```bash
+./build/Release/tools/localgen-map convert legacy.lg -o modern.lgmp --title "My Arena" --author "Alice"
+./build/Release/tools/localgen-map convert official.json -o imported.lgmp
+```
+
+### `localgen-map gen -o <path> [options]`
+
+Generates procedural `.lgmp` map(s) using `generateMap()`.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `-o, --output PATH` | *(required)* | Output `.lgmp` file path, or output directory when `--count > 1`. |
+| `--width N` | `20` | Map width. |
+| `--height N` | `20` | Map height. |
+| `--spawns N` | `2` | Number of explicit spawn tiles. |
+| `--seed N` | *(random)* | 64-bit RNG seed (decimal or `0x` hex). |
+| `--mountain-density F` | `0.25` | Mountain ratio in `[0.0, 0.6]`. |
+| `--city-state` | `false` | Place an adjacent `-1` city next to each spawn. |
+| `--swamp` | `false` | Generate swamp tiles. |
+| `--lookout` | `false` | Generate lookout tiles. |
+| `--observatory` | `false` | Generate observatory tiles. |
+| `--title STR` | *(auto)* | Map title metadata. |
+| `--author STR` | `localgen-map` | Map author metadata. |
+| `--desc STR` | *(empty)* | Map description metadata. |
+| `--count N` | `1` | Number of maps to generate (`map_0001.lgmp`, ... when `N > 1`). |
+
+```bash
+./build/Release/tools/localgen-map gen -o custom.lgmp --width 24 --height 24 --spawns 4 --seed 12345 --swamp --lookout
+./build/Release/tools/localgen-map gen -o ./map_pack --count 10 --width 20 --height 20 --spawns 2 --seed 99
+```
+
+#### Exit Codes
+
+| Code | Meaning |
+| :---: | --- |
+| `0` | Success (or `--help` / `--version`) |
+| `1` | Invalid CLI arguments |
+| `2` | Validation failure, parse error, or file I/O error |
+
+## 3. `localgen-replay` — Replay Utility
+
+### `localgen-replay info <path...> [-r|--recursive]`
+
+Reads `.lgr` headers via `readReplayHeader()` without decompressing payloads, making directory scans fast. Prints full header details for a single file, or a summary table for multiple files.
+
+```bash
+./build/Release/tools/localgen-replay info ./replays_out/game_1.lgr
+./build/Release/tools/localgen-replay info ./replays_out
+```
+
+### `localgen-replay verify <path...> [-r|--recursive] [--strict]`
+
+Loads each `.lgr` file and deterministically re-simulates the entire match with `ReplayEngine`, checking chunk integrity, `rulesVersion`, and the SHA-256 `finalStateHash` to detect gameplay rule desyncs. Warnings (rules version mismatch or omitted final state hash) fail verification only when `--strict` is set.
+
+```bash
+./build/Release/tools/localgen-replay verify ./replays_out --strict
+```
+
+#### Exit Codes
+
+| Code | Meaning |
+| :---: | --- |
+| `0` | Success (or `--help` / `--version`) |
+| `1` | Invalid CLI arguments |
+| `2` | Replay load failure, simulation desync, or strict warning failure |

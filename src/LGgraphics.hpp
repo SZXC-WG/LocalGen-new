@@ -61,7 +61,7 @@ void inputMapData(int a, int b, int c, int d) {
 void initWindowSize() {
     initgraph(800, 600, INIT_RENDERMANUAL | INIT_UNICODE);
     ege_enable_aa(true, nullptr);
-    setcaption(L"LocalGen v" VER_STRING " Window Size Selection");
+    setcaption((L"LocalGen v" + version.wstr() + L" Window Size Selection").c_str());
     setbkcolor(bgColor);
     setbkcolor_f(bgColor);
     bool changeMade = true;
@@ -82,7 +82,7 @@ void initWindowSize() {
                        getheight(iconImg));
     setfont(20, 0, "Lucida Fax");
     xyprintf(500 + getwidth(iconImg) / 2, 10 + getheight(iconImg) + 20 / 2 + 10,
-             L"version %d.%d.%d (build %d)", VER_MAJOR, VER_MINOR, VER_RELEASE,
+             L"version %d.%d.%d (build %d)", VER_MAJOR, VER_MINOR, VER_PATCH,
              VER_BUILD);
     delimage(iconImg);
     setfont(50, 0, LGset::mainFontName.c_str());
@@ -149,7 +149,7 @@ finishSelect:
         nScreenHeight = GetSystemMetrics(SM_CYSCREEN);
         initgraph(1600 * windowData.zoomX, 900 * windowData.zoomY, RENDER_AUTO);
     }
-    setcaption(L"LocalGen v" VER_STRING " by SZXC Work Group");
+    setcaption((L"LocalGen v" + version.wstr() + L" by SZXC Work Group").c_str());
 }
 
 void initname() {
@@ -243,7 +243,7 @@ WelcomePageStartLabel:;
     xyprintf(330 * windowData.zoomX, 600 * windowData.zoomY, "generals.io");
     setfont(zoomY(30), 0, "Lucida Fax");
     xyprintf(330 * windowData.zoomX, 750 * windowData.zoomY,
-             "version %d.%d.%d (build %d)", VER_MAJOR, VER_MINOR, VER_RELEASE,
+             "version %d.%d.%d (build %d)", VER_MAJOR, VER_MINOR, VER_PATCH,
              VER_BUILD);
     button::Rect local, web, replay, createmap;
     button::Rect donate;

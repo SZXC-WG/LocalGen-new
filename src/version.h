@@ -19,10 +19,10 @@ enum class BuildType : std::uint8_t { Rel, RC, Beta, Alpha, Dev };
 typedef std::uint16_t count_t;
 
 #define VER_MAJOR 4
-#define VER_MINOR 3
-#define VER_PATCH 4
+#define VER_MINOR 4
+#define VER_PATCH 0
 #define VER_TYPE BuildType::Dev
-#define VER_COUNT
+#define VER_COUNT 0
 
 inline std::string buildStr(BuildType type = BuildType::Dev,
                             count_t count = 0) {
@@ -46,6 +46,11 @@ struct Version {
                       BuildType type = BuildType::Dev, count_t count = 0)
         : major(major), minor(minor), patch(patch), type(type), count(count) {}
 
+    std::wstring wstr() const {
+        const std::string s = str();
+        return std::wstring(s.begin(), s.end());
+    }
+
     std::string str() const {
         return std::to_string(major) + "." + std::to_string(minor) + "." +
                std::to_string(patch) + buildStr(type, count);
@@ -57,5 +62,3 @@ constexpr Version version{VER_MAJOR, VER_MINOR, VER_PATCH, VER_TYPE, VER_COUNT};
 }  // namespace version_namespace
 
 using version_namespace::version;
-
-#define VER_STRING version.str().c_str()

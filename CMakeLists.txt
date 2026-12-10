@@ -1,6 +1,14 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(LocalGen VERSION 4.3.3 LANGUAGES CXX)
+file(READ "${CMAKE_SOURCE_DIR}/src/version.h" _VER_H)
+string(REGEX MATCH "#define VER_MAJOR ([0-9]+)" _ "${_VER_H}")
+set(VER_MAJOR ${CMAKE_MATCH_1})
+string(REGEX MATCH "#define VER_MINOR ([0-9]+)" _ "${_VER_H}")
+set(VER_MINOR ${CMAKE_MATCH_1})
+string(REGEX MATCH "#define VER_PATCH ([0-9]+)" _ "${_VER_H}")
+set(VER_PATCH ${CMAKE_MATCH_1})
+
+project(LocalGen VERSION ${VER_MAJOR}.${VER_MINOR}.${VER_PATCH} LANGUAGES CXX)
 
 # constants
 set(TARGET_NAME LGen)

@@ -104,6 +104,6 @@ hdiutil detach "$mounted_volume"
 mounted_volume=""
 
 rm -f "$output_dmg"
-hdiutil convert "$rw_image" -ov -format UDZO -o "$output_dmg"
+hdiutil convert "$rw_image" -ov -format ULMO -o "$output_dmg"
 
 echo "Created DMG: $output_dmg"

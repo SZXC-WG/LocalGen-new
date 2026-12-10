@@ -143,11 +143,33 @@ jobs:
             if [[ "${{ matrix.qt_arch }}" == *"arm64"* ]]; then
               windeployqt=("$QT_HOST_PATH/bin/windeployqt" --qtpaths "$QT_ROOT_DIR/bin/qtpaths.bat")
             fi
+            common_windeployqt_args=(
+              --no-opengl-sw
+              --no-translations
+              --no-system-d3d-compiler
+              --no-system-dxc-compiler
+            )
             if [[ "${{ matrix.qt_arch }}" == *"llvm"* ]]; then
-              "${windeployqt[@]}" --no-opengl-sw --no-translations --no-system-dxc-compiler --no-compiler-runtime deploy/*.exe
+              "${windeployqt[@]}" "${common_windeployqt_args[@]}" --no-compiler-runtime deploy/*.exe
               cp "$QT_ROOT_DIR/bin/"{libc++.dll,libunwind.dll} deploy/
+            elif [[ "${{ matrix.qt_arch }}" == *"msvc"* ]]; then
+              "${windeployqt[@]}" --release "${common_windeployqt_args[@]}" --no-compiler-runtime deploy/*.exe
+              crt_arch="x64"
+              if [[ "${{ matrix.qt_arch }}" == *"arm64"* ]]; then
+                crt_arch="arm64"
+              fi
+              vc_redist_dir="$(cygpath -u "$VCToolsRedistDir")"
+              vc_redist_dir="${vc_redist_dir%/}"
+              shopt -s nullglob
+              crt_dlls=("$vc_redist_dir/${crt_arch}"/Microsoft.VC*.CRT/*.dll)
+              shopt -u nullglob
+              if [ ${#crt_dlls[@]} -eq 0 ]; then
+                echo "Error: No MSVC CRT DLLs found in $vc_redist_dir/${crt_arch}/Microsoft.VC*.CRT" >&2
+                exit 1
+              fi
+              cp -v "${crt_dlls[@]}" deploy/
             else
-              "${windeployqt[@]}" --release --no-opengl-sw --no-translations --no-system-dxc-compiler --compiler-runtime deploy/*.exe
+              "${windeployqt[@]}" --release "${common_windeployqt_args[@]}" --compiler-runtime deploy/*.exe
             fi
             7z a -tzip -mx=9 "$asset_name" ./deploy/*
           elif [ "$RUNNER_OS" == "macOS" ]; then

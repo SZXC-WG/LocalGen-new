@@ -1542,7 +1542,7 @@ void doMapSelect() {
                 char s[55];
                 heiinput.gettext(sizeof(s), s);
                 int p = sscanf(s, "%d", &height);
-                if (p != 1) {
+                if (p != 1 || height < 1 || height > MAX_EDIT_MAP_SIZE) {
                     heib.poptext().addtext(L"invalid").display();
                     delay_ms(100);
                     heib.poptext().addtext(L"confirm").display();
@@ -1553,7 +1553,7 @@ void doMapSelect() {
                 char s[55];
                 widinput.gettext(sizeof(s), s);
                 int p = sscanf(s, "%d", &width);
-                if (p != 1) {
+                if (p != 1 || width < 1 || width > MAX_EDIT_MAP_SIZE) {
                     widb.poptext().addtext(L"invalid").display();
                     delay_ms(100);
                     widb.poptext().addtext(L"confirm").display();

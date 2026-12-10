@@ -187,6 +187,8 @@ constexpr int LEN_ZIP = 100005, CHAR_AD = 48, LEN_MOVE = 30005,
 constexpr int SSN = 205, SSL = 100005;
 constexpr int SKPORT = 14514;
 constexpr int MAX_PLAYERS = 16, MAX_MAP_SIZE = 500;
+/// Largest map the editor may create; keeps Zip() inside strZip[LEN_ZIP].
+constexpr int MAX_EDIT_MAP_SIZE = 100;
 constexpr int MAX_REPLAY_TURNS = 1000000;
 
 const int CTHour = atoi(__TIME__);

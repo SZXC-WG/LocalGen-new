@@ -770,8 +770,12 @@ void initMaps() {
 }
 void readMap(int mid) {
     FILE* lgFP = fopen(mapInfo[mid].mapFile.c_str(), "r");
-    fscanf(lgFP, "%s", strdeZip);
-    deZip();
+    if (!lgFP) return;
+    if (fgets(strdeZip, sizeof strdeZip, lgFP)) {
+        strdeZip[strcspn(strdeZip, "\r\n")] = '\0';
+        deZip();
+    }
+    fclose(lgFP);
 }
 
 #undef ll  // long long

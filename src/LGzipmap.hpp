@@ -24,6 +24,7 @@ inline long long PMod(long long& x) {
 
 void Zip() {
     int p = 0, i, j;
+    if (4 + 10LL * mapH * mapW >= LEN_ZIP) return;  // would overflow strZip
     long long k1 = mapH, k2 = mapW;
     strZip[p++] = PMod(k1) + CHAR_AD;
     strZip[p++] = PMod(k1) + CHAR_AD;

@@ -84,23 +84,25 @@ inline void read() {
             getHWnd(),
             (L"Open File Failed: CODE " + to_wstring(GetLastError())).c_str(),
             L"ERROR", MB_OK);
-    vector<wchar_t> buf(settingLength * 2);
-    DWORD dwReadedSize;
+    vector<wchar_t> buf(settingLength * 2, 0);
+    DWORD dwReadedSize = 0;
     bool f = ReadFile(hFile, buf.data(), settingLength * sizeof(wchar_t),
                       &dwReadedSize, nullptr);
-    if (!f) {
+    CloseHandle(hFile);
+    if (!f || dwReadedSize < settingLength * sizeof(wchar_t)) {
         MessageBoxW(
             getHWnd(),
             (L"Reading setting file failed: CODE " + to_wstring(GetLastError()))
                 .c_str(),
             L"ERROR", MB_HELP);
+        return;
     }
-    CloseHandle(hFile);
+    const int n = settingLength;
     int i = 0, rdBuild = 0;
     rdBuild = (buf[0] << 16) | buf[1];
     i = 2;
     userName.clear();
-    while (buf[i++] != L'\n') userName.push_back(buf[i - 1]);
+    while (i < n && buf[i++] != L'\n') userName.push_back(buf[i - 1]);
     userName.resize(16);
     enableGodPower = buf[i++];
     defaultPlayerNum = buf[i++];
@@ -109,13 +111,13 @@ inline void read() {
     enableGongSound = buf[i++];
     buf[i++];  // L'\n'
     replayFileName.clear();
-    while (buf[i++] != L'\n') replayFileName.push_back(buf[i - 1]);
+    while (i < n && buf[i++] != L'\n') replayFileName.push_back(buf[i - 1]);
     replayFileName.resize(50);
     enableBetaTag = buf[i++];
     socketPort = buf[i++];
     buf[i++];  // L'\n'
     mainFontName.clear();
-    while (buf[i++] != L'\n') mainFontName.push_back(buf[i - 1]);
+    while (i < n && buf[i++] != L'\n') mainFontName.push_back(buf[i - 1]);
     mainFontName.resize(30);
     if (rdBuild <= 2365) return;  // build 2365+ settings
     blockMinFontSize = buf[i++];

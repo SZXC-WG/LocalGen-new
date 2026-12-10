@@ -27,11 +27,11 @@ class GcBot_v2 : public BasicBot {
 
     // Routing, Defense, Economy, Combat, Fog & Strategy constants
     static constexpr value_t kBaseStep = 12, kOwnEmptyStep = 11;
-    static constexpr value_t kOwnLoadedStep = 4, kSwampExtra = 12;
+    static constexpr value_t kOwnLoadedStep = 4, kSwampExtra = 32;
     static constexpr value_t kCityTransit = 4, kEnemyTransit = 2;
     static constexpr value_t kRallyBlocker = 6;
     static constexpr pos_t kDefAlert = 6;
-    static constexpr double kThreatRatio = 0.65;
+    static constexpr double kDefRatio = 0.68;
     static constexpr army_t kThreatMinArmy = 6, kGarrisonMin = 12;
     static constexpr turn_t kGarrisonTurn = 28;
     static constexpr value_t kPlainBase = 52, kDesertPen = 4;
@@ -40,8 +40,8 @@ class GcBot_v2 : public BasicBot {
     static constexpr double kCityScale = 10.0, kCityRelCost = 85.0;
     static constexpr double kCitySqrtCost = 2.5, kTickBoost = 35.0;
     static constexpr value_t kCityAfford = 38, kCityUnafford = 45;
-    static constexpr value_t kEnemyBonus = 22, kEnemyCityBonus = 55;
-    static constexpr value_t kKillableBonus = 16, kStrongEnemyPen = 35;
+    static constexpr value_t kEnemyBonus = 26, kEnemyCityBonus = 55;
+    static constexpr value_t kKillableBonus = 18, kStrongEnemyPen = 35;
     static constexpr value_t kKillGenBonus = 600, kIntruderBonus = 9;
     static constexpr pos_t kIntruderRad = 7, kHuntRadius = 6;
     static constexpr double kFogPlainCap = 65.0, kFogObsCap = 48.0;
@@ -59,7 +59,7 @@ class GcBot_v2 : public BasicBot {
     struct TileInfo {
         army_t army = -1;
         value_t eval = 0, routeCost = INF;
-        pos_t par = -1, dist = DIST_INF;
+        pos_t par = -1, dist = DIST_INF, swampSteps = 0;
         int lastSeenHalfTurn = -1000;
         index_t occupier = -1;
         tile_type_e type = TILE_PLAIN;
@@ -78,7 +78,7 @@ class GcBot_v2 : public BasicBot {
         army_t selfArmy = 0, srcArmy = 0;
         int toGlobal = 0, myCities = 0;
         bool isDuel = false, isLarge = false, hasKnownEnemy = false;
-        bool hasUnknownFog = true;
+        bool hasKnownEnemyGen = false, hasUnknownFog = true;
         double invSqrtMapScale = 1.0, armyStr = 0.0, sqrtSelf = 0.0;
         double plainVal = 0.0, swampVal = 0.0;
         Coord myGen{-1, -1}, srcPos{-1, -1};
@@ -205,13 +205,7 @@ class GcBot_v2 : public BasicBot {
 
     int countUnknownFog(pos_t idx) const {
         int cnt = 0;
-        if (modifiers.mistyVeil) {
-            if (!tiles[idx].known) ++cnt;
-            const NbrList& nb = boardNbrs[idx];
-            for (int k = 0; k < nb.cnt; ++k)
-                if (!tiles[nb.n[k]].known) ++cnt;
-            return cnt;
-        }
+        if (modifiers.mistyVeil) return tiles[idx].known ? 0 : 1;
         const pos_t x0 = std::max<pos_t>(0, tileX[idx] - 1);
         const pos_t x1 = std::min<pos_t>(height - 1, tileX[idx] + 1);
         const pos_t y0 = std::max<pos_t>(0, tileY[idx] - 1);
@@ -255,6 +249,14 @@ class GcBot_v2 : public BasicBot {
         const bool fullTick = (halfTurn >= 3 && (halfTurn & 1) == 1);
         const bool globalTick = fullTick && ((turn - 1) % 25 == 0);
         bool anyUnk = false;
+        index_t mistyFoe = -1;
+        if (modifiers.mistyVeil) {
+            for (index_t p = 0; p < playerCnt; ++p)
+                if (p != id && alivePlayers[p]) {
+                    mistyFoe = p;
+                    break;
+                }
+        }
         ownTiles.clear();
         enemyTiles.clear();
         for (pos_t i = 0; i < height; ++i) {
@@ -281,8 +283,15 @@ class GcBot_v2 : public BasicBot {
                         anyUnk = true;
                     }
                     if (tile.occupier == id) {
-                        tile.occupier = -1;
-                        tile.army = 0;
+                        if (modifiers.mistyVeil && mistyFoe >= 0 &&
+                            !(tile.type == TILE_SWAMP && tile.army <= 1)) {
+                            tile.occupier = mistyFoe;
+                            tile.lastSeenHalfTurn = static_cast<int>(halfTurn);
+                            tile.army = std::max<army_t>(tile.army, 4);
+                        } else {
+                            tile.occupier = -1;
+                            tile.army = 0;
+                        }
                     } else if (tile.occupier >= 0 &&
                                tile.occupier < playerCnt) {
                         if (!alivePlayers[tile.occupier]) {
@@ -386,17 +395,19 @@ class GcBot_v2 : public BasicBot {
             t.eval = -INF;
             t.routeCost = INF;
             t.par = -1;
+            t.swampSteps = 0;
         }
         heap.clear();
     }
 
     void relaxEdge(TileInfo& nt, pos_t nIdx, pos_t curIdx, value_t nc, pos_t nd,
-                   value_t nextEval) {
+                   value_t nextEval, pos_t nSwamp = 0) {
         if (nc < nt.routeCost || (nc == nt.routeCost && nextEval > nt.eval)) {
             nt.routeCost = nc;
             nt.dist = nd;
             nt.eval = nextEval;
             nt.par = curIdx;
+            nt.swampSteps = nSwamp;
             heapPush(packHeap(nc, nIdx));
         }
     }
@@ -446,11 +457,11 @@ class GcBot_v2 : public BasicBot {
                 }
                 if (nt.type == TILE_SWAMP) --ne;
                 if (nt.type != TILE_GENERAL && ne >= 8 &&
-                    adjEnemyMax[nIdx] >= ne + 2)
+                    adjEnemyMax[nIdx] >= ne * 3 / 2 + 4)
                     step += 10;
                 relaxEdge(nt, nIdx, curIdx,
-                          curCost + std::max<value_t>(1, step), ct.dist + 1,
-                          ne);
+                          curCost + std::max<value_t>(1, step), ct.dist + 1, ne,
+                          ct.swampSteps + (nt.type == TILE_SWAMP ? 1 : 0));
             }
         }
     }
@@ -604,12 +615,13 @@ class GcBot_v2 : public BasicBot {
             return false;
         const army_t ga = tileAt(st).army;
         if (curGenKeep > 1) return (ga - (ga >> 1)) >= curGenKeep;
-        if (turn < kGarrisonTurn) return false;
-        const turn_t alwaysTurn = curIsDuel ? 68 : 34;
-        const pos_t enemyRad = curIsDuel ? 8 : 12;
-        if (ga < kGarrisonMin ||
-            (turn < alwaysTurn && distToEnemy[flatIdx(myGen)] > enemyRad))
-            return false;
+        const pos_t ed = distToEnemy[flatIdx(myGen)];
+        if (curIsDuel) {
+            if (turn < 60 || ga < 16 || ed > 14) return false;
+        } else {
+            if (turn < 34 || ga < kGarrisonMin || (ed > 16 && ga >= 55))
+                return false;
+        }
         if (tileAt(targetPos).type == TILE_GENERAL &&
             tileAt(targetPos).occupier != id &&
             (curIsDuel || approxDist(st, targetPos) <= 9))
@@ -765,26 +777,32 @@ class GcBot_v2 : public BasicBot {
             const army_t myGenArmy = tileAt(myGen).army;
             const pos_t maxAlert = modifiers.defenseless ? kDefAlert : 8;
             const bool wasDefHome = (prevTarget == myGen && !prevIsGather);
-            const double threatRatio = wasDefHome ? 0.50 : kThreatRatio;
-            const pos_t alertRad = wasDefHome ? (kDefAlert + 1) : kDefAlert;
+            auto safeKeep = [](army_t eff) -> army_t {
+                return static_cast<army_t>(eff / kDefRatio) + 3;
+            };
             for (pos_t idx : enemyTiles) {
                 const TileInfo& t = tiles[idx];
                 const int age = static_cast<int>(halfTurn) - t.lastSeenHalfTurn;
                 const pos_t d = distToGen[idx];
-                if (d <= 0 || d > maxAlert || t.army < d + 1) continue;
+                if (d <= 0 || d > maxAlert || t.army < d + 1 || age > 2)
+                    continue;
                 const army_t effA =
                     std::max<army_t>(0, t.army - std::max<pos_t>(0, d - 2));
-                if (!modifiers.defenseless && age <= 2 && d <= kDefAlert &&
-                    effA >= std::max<army_t>(kThreatMinArmy, myGenArmy / 3))
-                    outThreatKeep = std::max(outThreatKeep, effA + 2);
-                if (age > 2) continue;
-                if (modifiers.defenseless && d > 2 && t.army < d + 2) continue;
-                if (!modifiers.defenseless) {
-                    if (d > alertRad && t.army <= myGenArmy) continue;
-                    const auto cap =
-                        static_cast<army_t>(myGenArmy * threatRatio);
-                    if (t.army < kThreatMinArmy || (effA < cap && d > 1))
+                if (modifiers.defenseless) {
+                    if (d > kDefAlert || (d > 2 && t.army < d + 2)) continue;
+                } else {
+                    if (t.army < kThreatMinArmy ||
+                        (d > kDefAlert && t.army <= myGenArmy))
                         continue;
+                    const army_t keep = safeKeep(effA);
+                    if (effA >= kThreatMinArmy)
+                        outThreatKeep = std::max(outThreatKeep, keep);
+                    const bool urgent =
+                        (d == 1 && t.army >= myGenArmy - 1) ||
+                        (wasDefHome ? (myGenArmy < keep)
+                                    : (effA >= static_cast<army_t>(myGenArmy *
+                                                                   kDefRatio)));
+                    if (!urgent) continue;
                 }
                 const double urg =
                     modifiers.defenseless
@@ -815,7 +833,7 @@ class GcBot_v2 : public BasicBot {
         if ((self.land != 1 && !(modifiers.cityState && self.land == 2)) ||
             !inBoard(myGen))
             return false;
-        int startHT = (totalTiles <= 160) ? 10 : 22;
+        int startHT = (totalTiles <= 160 || modifiers.mistyVeil) ? 10 : 22;
         for (index_t p = 0; p < playerCnt; ++p)
             if (p != id && alivePlayers[p] && inBoard(seenGeneral[p]) &&
                 approxDist(myGen, seenGeneral[p]) <= 22)
@@ -832,8 +850,10 @@ class GcBot_v2 : public BasicBot {
         const NbrList& nb = boardNbrs[flatIdx(cur)];
         for (int k = 0; k < nb.cnt; ++k) {
             const TileInfo& t = tiles[nb.n[k]];
-            if (t.passable && isCityType(t.type) && t.occupier != id &&
-                t.army < bestArmy) {
+            if (t.passable && t.occupier != id &&
+                ((isCityType(t.type) && t.army < bestArmy) ||
+                 (t.known && t.occupier == -1 && t.army < 0 &&
+                  t.army < bestArmy))) {
                 bestArmy = t.army;
                 bestCity = coordOf(nb.n[k]);
             }
@@ -855,11 +875,11 @@ class GcBot_v2 : public BasicBot {
         const pos_t gd = distToGen[idx], ed = distToEnemy[idx];
         double val = ctx.plainVal, cost = static_cast<double>(defPos) * 0.5;
         if (tile.type == TILE_GENERAL && isEnemy) {
-            const bool ok =
-                (tile.dist <= 18 && tile.eval >= -ctx.srcArmy / 2 &&
-                 ctx.selfArmy >= static_cast<army_t>(defPos * 1.15));
-            val = ok ? (135.0 + std::min(90.0, playerLand[tile.occupier] * 2.0))
-                     : -static_cast<double>(kStrongEnemyPen);
+            if (ctx.selfArmy >= static_cast<army_t>(defPos * 0.85))
+                val = 125.0 + std::min(80.0, playerLand[tile.occupier] * 2.0) +
+                      std::max(-45.0, tile.eval * 0.45);
+            else
+                val = -static_cast<double>(kStrongEnemyPen);
         } else if (isCityType(tile.type)) {
             const double cheap =
                 (!isEnemy && defPos < 16) ? 65.0 * (16 - defPos) / 16.0 : 0.0;
@@ -872,11 +892,11 @@ class GcBot_v2 : public BasicBot {
                   (isEnemy ? kEnemyCityBonus : 0.0);
             if (tile.eval > 0)
                 val += kCityAfford * std::min<value_t>(4, tile.eval) / 4.0;
-            else if (ctx.selfArmy < static_cast<army_t>(defPos * 1.35))
-                val -= kCityUnafford;
-            if (tile.eval <= 0)
-                val += ffaFirstCity ? std::max(-45.0, tile.eval * 0.75)
-                                    : std::max(-90.0, tile.eval * 1.5);
+            else if (ctx.selfArmy >= static_cast<army_t>(defPos * 1.45) &&
+                     tile.eval >= -30)
+                val += std::max(-40.0, tile.eval * 0.75);
+            else
+                val += -kCityUnafford + std::max(-90.0, tile.eval * 1.5);
             cost = kCityRelCost * defPos /
                        (static_cast<double>(ctx.selfArmy) + 20.0) +
                    kCitySqrtCost * fastSqrt(defPos);
@@ -891,8 +911,13 @@ class GcBot_v2 : public BasicBot {
         }
 
         if (isEnemy && tile.type != TILE_GENERAL) {
-            val += kEnemyBonus + (ctx.isDuel ? 14.0 : 0.0) +
-                   (tile.eval > 0 ? kKillableBonus : -kStrongEnemyPen);
+            const double combatTerm =
+                (tile.eval > 0)
+                    ? static_cast<double>(kKillableBonus)
+                    : (ctx.selfArmy >= static_cast<army_t>(defPos * 1.2)
+                           ? (-12.0 - std::min(30.0, -tile.eval * 0.65))
+                           : -static_cast<double>(kStrongEnemyPen));
+            val += kEnemyBonus + (ctx.isDuel ? 16.0 : 0.0) + combatTerm;
             if (ctx.toGlobal <= 8 && !isCityType(tile.type) && defPos <= 3 &&
                 tile.eval > 0)
                 val += kTickBoost / (ctx.toGlobal + 1.0);
@@ -920,12 +945,15 @@ class GcBot_v2 : public BasicBot {
         }
 
         const double ambushPen =
-            (tile.type != TILE_GENERAL && tile.eval >= 8 && gd > 4 &&
-             adjEnemyMax[idx] >= tile.eval + 2)
-                ? std::min(65.0, static_cast<double>(tile.eval) * 1.2)
+            (tile.type != TILE_GENERAL && !isCityType(tile.type) &&
+             tile.eval >= 8 && gd > 4 &&
+             adjEnemyMax[idx] >= tile.eval * 3 / 2 + 4)
+                ? std::min(38.0, static_cast<double>(tile.eval) * 1.2)
                 : 0.0;
         const value_t pickup =
             std::max<value_t>(0, tile.eval + rawDef + tile.dist - ctx.srcArmy);
+        if (tile.swampSteps > 0)
+            cost += static_cast<double>(tile.swampSteps) * 6.0;
         const double homePen =
             (turn >= 25 && gd < DIST_INF)
                 ? kHomeDistCoeff * fastSqrt(gd) * ctx.invSqrtMapScale
@@ -938,29 +966,84 @@ class GcBot_v2 : public BasicBot {
                       gross * 100.0 /
                       (static_cast<double>(tile.dist) + kDistOffset))
                 : static_cast<value_t>(gross * 10.0 - tile.dist * 10.0);
-        if (ctx.hasUnknownFog && tile.eval > 0) {
-            const bool unk = !tile.known && isPlainLike(tile.type);
-            const bool obs = isPlainLike(tile.type) && hasUnknownAdjObs(idx);
-            if (unk || obs) {
-                const double fogPlainCap = ctx.hasKnownEnemy
-                                               ? (ctx.isDuel ? 45.0 : 30.0)
-                                               : kFogPlainCap;
-                const double fogObsCap =
-                    ctx.hasKnownEnemy ? (ctx.isDuel ? 38.0 : 34.0) : kFogObsCap;
-                double fg = std::min(unk ? fogPlainCap : fogObsCap,
-                                     kFogSqrt * ctx.sqrtSelf) +
-                            countUnknownFog(idx) * kFogGainWeight -
-                            0.5 * homePen - ambushPen;
-                if (ed <= kHuntRadius && (!inBoard(ctx.myGen) || gd >= 4))
+        if (ctx.hasUnknownFog && tile.eval > 0 && isPlainLike(tile.type)) {
+            const bool unk = !tile.known;
+            const bool adjObs = !modifiers.mistyVeil && hasUnknownAdjObs(idx);
+            if (unk || adjObs) {
+                const int fogGain = countUnknownFog(idx);
+                const double cap =
+                    !ctx.hasKnownEnemy
+                        ? (unk ? kFogPlainCap : kFogObsCap)
+                        : ((ctx.hasKnownEnemyGen ? 22.0
+                                                 : (ctx.isDuel ? 34.0 : 28.0)) *
+                           (unk ? 1.0 : 0.85) *
+                           (ctx.srcArmy >= 30 ? 0.72 : 1.0));
+                const bool duelScout = ctx.isDuel && !ctx.hasKnownEnemy;
+                const double fogGainBonus = duelScout
+                                                ? (fogGain * kFogGainWeight)
+                                                : (std::min(5, fogGain) * 1.5);
+                const double fogDistOff = duelScout ? 3.5 : kDistOffset;
+                double fg = std::min(cap, kFogSqrt * ctx.sqrtSelf) +
+                            fogGainBonus - 0.5 * homePen - ambushPen;
+                if (!ctx.hasKnownEnemyGen && ed <= kHuntRadius &&
+                    (!inBoard(ctx.myGen) || gd >= 4))
                     fg += kHuntBonus * (kHuntRadius + 1 - ed) /
                           (kHuntRadius + 1.0);
-                best =
-                    std::max(best, static_cast<value_t>(
-                                       std::max(1.0, fg) * 100.0 /
-                                       (static_cast<double>(tile.dist) + 3.5)));
+                best = std::max(
+                    best, static_cast<value_t>(
+                              std::max(1.0, fg) * 100.0 /
+                              (static_cast<double>(tile.dist) + fogDistOff)));
             }
         }
         return best;
+    }
+
+    bool tryIslandFallback(Coord prefSrc, bool anyLandFrontier, int myCities,
+                           army_t bestRawArmy, Coord frontAnchor,
+                           Coord bestNonGen, Coord myGen, army_t selfArmy) {
+        if (inBoard(prefSrc) && tileAt(prefSrc).occupier == id &&
+            tileAt(prefSrc).type == TILE_SWAMP && tileAt(prefSrc).army >= 2) {
+            Coord bestNb(-1, -1);
+            army_t bestA = -1;
+            const NbrList& nb = boardNbrs[flatIdx(prefSrc)];
+            for (int k = 0; k < nb.cnt; ++k) {
+                const TileInfo& nt = tiles[nb.n[k]];
+                if (nt.passable && nt.occupier == id && nt.type != TILE_SWAMP &&
+                    nt.army > bestA) {
+                    bestA = nt.army;
+                    bestNb = coordOf(nb.n[k]);
+                }
+            }
+            if (inBoard(bestNb)) {
+                pushMove(prefSrc, bestNb, false);
+                lastPos = bestNb;
+                prevTarget = Coord(-1, -1);
+                prevIsGather = false;
+                return true;
+            }
+        }
+        if (anyLandFrontier || myCities > 4 || bestRawArmy >= 220 ||
+            selfArmy < 240 || (turn < 45 && selfArmy < 300))
+            return false;
+        auto isGoodHub = [&](Coord c) {
+            return inBoard(c) && tileAt(c).occupier == id &&
+                   tileAt(c).type != TILE_SWAMP;
+        };
+        Coord hub = isGoodHub(frontAnchor)
+                        ? frontAnchor
+                        : (isGoodHub(bestNonGen)
+                               ? bestNonGen
+                               : (inBoard(myGen) && tileAt(myGen).occupier == id
+                                      ? myGen
+                                      : Coord(-1, -1)));
+        const value_t minNet = std::max<value_t>(12, selfArmy / 12);
+        if (inBoard(hub) && tryReverseDispatch(hub, 4, selfArmy, hub, hub, -1,
+                                               false, false, minNet)) {
+            prevTarget = hub;
+            prevIsGather = true;
+            return true;
+        }
+        return false;
     }
 
     void calcMove(const std::vector<RankItem>& rank) {
@@ -1014,6 +1097,12 @@ class GcBot_v2 : public BasicBot {
         ctx.isDuel = curIsDuel;
         ctx.isLarge = (totalTiles >= 600);
         ctx.hasKnownEnemy = hasKnownEnemy;
+        for (index_t p = 0; p < playerCnt; ++p)
+            if (p != id && alivePlayers[p] && inBoard(seenGeneral[p]) &&
+                tileAt(seenGeneral[p]).occupier == p) {
+                ctx.hasKnownEnemyGen = true;
+                break;
+            }
         ctx.hasUnknownFog = hasUnknownFog;
         const double mapScale =
             std::max(1.0, std::sqrt(static_cast<double>(totalTiles)) / 20.0);
@@ -1141,6 +1230,7 @@ class GcBot_v2 : public BasicBot {
             for (pos_t k = 0; k < totalTiles; ++k) bestPar[k] = tiles[k].par;
         };
         SourcePlan chosen;
+        bool anyLandFrontier = false;
         for (int sIdx = 0; sIdx < srcCount; ++sIdx) {
             const Coord src = sources[sIdx];
             const bool srcHalf = (src == myGen && curGenKeep > 1);
@@ -1151,11 +1241,48 @@ class GcBot_v2 : public BasicBot {
             SourcePlan plan;
             plan.src = src;
             value_t safeScore = -INF;
+            bool hasLandFrontier = false;
+            pos_t bestSwampIdx = -1;
+            value_t bestSwampSc = -INF;
+            const bool allowSwampExp =
+                (ctx.myCities <= 4 && (turn >= 45 || ctx.srcArmy >= 260)) ||
+                ctx.srcArmy >= 950;
             for (pos_t idx = 0; idx < totalTiles; ++idx) {
                 const TileInfo& t = tiles[idx];
-                if (t.dist >= 500 || t.occupier == id || !t.passable ||
-                    (t.known && t.type == TILE_SWAMP && t.occupier == -1))
+                if (t.dist >= 500 || t.occupier == id || !t.passable) continue;
+                if (t.type == TILE_SWAMP && t.occupier == -1) {
+                    if (allowSwampExp) {
+                        const bool adjObs =
+                            !modifiers.mistyVeil && hasUnknownAdjObs(idx);
+                        const value_t baseMin = (ctx.myCities <= 4) ? 200 : 800;
+                        const value_t minEval = std::max<value_t>(
+                            baseMin,
+                            static_cast<value_t>(t.swampSteps) * 6 + 120);
+                        if ((!t.known || adjObs) && t.eval >= minEval) {
+                            const value_t keep =
+                                (sIdx == 0 && coordOf(idx) == prevTarget) ? 250
+                                                                          : 0;
+                            const value_t swSc =
+                                (adjObs ? 2000 : 1000) -
+                                static_cast<value_t>(t.dist) * 20 +
+                                static_cast<value_t>(countUnknownFog(idx)) *
+                                    15 +
+                                keep;
+                            if (swSc > bestSwampSc) {
+                                bestSwampSc = swSc;
+                                bestSwampIdx = idx;
+                            }
+                        }
+                    }
                     continue;
+                }
+                if (t.type != TILE_SWAMP &&
+                    (t.occupier >= 0 || isPlainLike(t.type) ||
+                     (isCityType(t.type) &&
+                      (!t.known || t.army < ctx.selfArmy)))) {
+                    hasLandFrontier = true;
+                    anyLandFrontier = true;
+                }
                 const value_t sc = scoreTile(idx, ctx);
                 const bool kg = isKillableEnemyGen(t) &&
                                 (curIsDuel || src != myGen || t.dist <= 10 ||
@@ -1172,6 +1299,12 @@ class GcBot_v2 : public BasicBot {
                     plan.safeTarget = coordOf(idx);
                     plan.safeEval = t.eval;
                 }
+            }
+            if (!hasLandFrontier && !plan.isKillableGen && bestSwampIdx >= 0) {
+                plan.score = bestSwampSc;
+                plan.targetPos = coordOf(bestSwampIdx);
+                plan.safeTarget = plan.targetPos;
+                plan.safeEval = tiles[bestSwampIdx].eval;
             }
             if ((turn >= 40 || (sIdx == 0 && prevIsGather)) &&
                 !plan.isKillableGen) {
@@ -1254,8 +1387,12 @@ class GcBot_v2 : public BasicBot {
         }
 
         if (!inBoard(chosen.targetPos)) {
-            lastPos = prevTarget = Coord(-1, -1);
-            prevIsGather = false;
+            if (!tryIslandFallback(primary, anyLandFrontier, ctx.myCities,
+                                   bestRawArmy, frontAnchor, bestNonGen, myGen,
+                                   self.army)) {
+                lastPos = prevTarget = Coord(-1, -1);
+                prevIsGather = false;
+            }
             return;
         }
         if (chosen.isGather) {
@@ -1275,13 +1412,13 @@ class GcBot_v2 : public BasicBot {
                distToGen[flatIdx(chosen.targetPos)] < kIntruderRad)));
         if (!curIsDuel && !modifiers.defenseless && totalTiles >= 225 &&
             turn >= 28 && ctx.toGlobal > 4 && bestRawArmy < stackGoal &&
-            !urgentChosen) {
+            tileAt(chosen.src).type != TILE_SWAMP && !urgentChosen) {
             const army_t bngA =
                 inBoard(bestNonGen) ? tileAt(bestNonGen).army : 0;
             const Coord sweepHub =
                 (inBoard(frontAnchor) && tileAt(frontAnchor).army * 2 >= bngA)
                     ? frontAnchor
-                    : (bngA >= 6 ? bestNonGen : myGen);
+                    : (bngA >= 4 ? bestNonGen : myGen);
             const value_t minNet = std::max<value_t>(7, self.army / 15);
             if (inBoard(sweepHub) && tileAt(sweepHub).occupier == id &&
                 tryReverseDispatch(sweepHub, 2, self.army, sweepHub, sweepHub,
@@ -1350,6 +1487,10 @@ class GcBot_v2 : public BasicBot {
                 enqueuePathFrom(chosen.src, chosen.safeTarget, bestPar, th);
             return;
         }
+        if (tryIslandFallback(chosen.src, anyLandFrontier, ctx.myCities,
+                              bestRawArmy, frontAnchor, bestNonGen, myGen,
+                              self.army))
+            return;
         if (!curGenAllowed && inBoard(myGen) && tileAt(myGen).occupier == id &&
             tryReverseDispatch(myGen, 2, self.army, myGen, myGen, -1, false,
                                false, -1)) {

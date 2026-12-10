@@ -7,6 +7,8 @@ string(REGEX MATCH "#define VER_MINOR ([0-9]+)" _ "${_VER_H}")
 set(VER_MINOR ${CMAKE_MATCH_1})
 string(REGEX MATCH "#define VER_PATCH ([0-9]+)" _ "${_VER_H}")
 set(VER_PATCH ${CMAKE_MATCH_1})
+string(REGEX MATCH "#define VER_BUILD ([0-9]+)" _ "${_VER_H}")
+set(BUILD_NUMBER ${CMAKE_MATCH_1})
 
 project(LocalGen VERSION ${VER_MAJOR}.${VER_MINOR}.${VER_PATCH} LANGUAGES CXX)
 
@@ -14,6 +16,7 @@ project(LocalGen VERSION ${VER_MAJOR}.${VER_MINOR}.${VER_PATCH} LANGUAGES CXX)
 set(TARGET_NAME LGen)
 set(VERSIONINFO_OUTPUT_RC "${PROJECT_BINARY_DIR}/LocalGen.rc")
 
+string(TIMESTAMP CURRENT_YEAR "%Y")
 configure_file(LocalGen.rc.in ${VERSIONINFO_OUTPUT_RC})
 
 # add resource file to project
@@ -75,10 +78,3 @@ target_link_libraries(${TARGET_NAME} -static -static-libgcc -mwindows graphics g
 
 # set cxx standard
 target_compile_features(${TARGET_NAME} PRIVATE cxx_std_17)
-
-# build number increment
-add_custom_target(UpdateBuildNumber ALL
-    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/increment_build_number.cmake
-)
-
-add_dependencies(${TARGET_NAME} UpdateBuildNumber)

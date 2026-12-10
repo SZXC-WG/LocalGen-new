@@ -71,8 +71,7 @@
 #include <graphics.h>      // main file of EGE
 
 /** project header **/
-#include "verinfo.h"   // build number (generated)
-#include "version.h"   // version constants
+#include "version.h"  // version constants and build number
 
 /** using **/
 using std::deque;

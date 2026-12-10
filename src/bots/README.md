@@ -25,6 +25,7 @@ Time complexities are rough **per-half-turn strict worst-case** estimates, where
 | `ZlyBot v2.1` | [`zlyBot_v2.1.cpp`](./zlyBot_v2.1.cpp) | ✅ | AppOfficer | Medium | $O(n \log n)$ | Dual-focus defensive search |
 | `SzlyBot` | [`szlyBot.cpp`](./szlyBot.cpp) | ✅ | GoodCoder666 | Medium | $O(n)$ | Terrain-weighted BFS heuristic |
 | `GcBot` | [`gcBot.cpp`](./gcBot.cpp) | ✅ | GoodCoder666 | Medium | $O(n)$ | Adaptive heuristic BFS |
+| `GcBot v2` | [`gcBot_v2.cpp`](./gcBot_v2.cpp) | ✅ | GoodCoder666 | Medium | $O(n \log n)$ | Unified cost-aware Dijkstra & ROI planner |
 | `XiaruizeBot` | [`xiaruizeBot.cpp`](./xiaruizeBot.cpp) | ✅ | xiaruize0911 | High | $O(kn^2)$ | Multi-source strategic search |
 | `KutuBot` | [`KutuBot.cpp`](./KutuBot.cpp) | ✅ | pinkHC | High | $O(n \log n)$ | Unified strategic objective planner |
 | `oimbot` | [`oimBot.cpp`](./oimBot.cpp) | ✅ | oimasterkafuu and contributors | High | $O(n^2)$ | Memory-aware threat/objective planner |

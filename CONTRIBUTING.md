@@ -94,7 +94,7 @@ We welcome:
 3. Benchmark your bot using [`localgen-sim`](./tools/README.md) across multiple maps, player counts, and with `--shuffle --latency`.
 4. Open a pull request that includes:
    - A brief summary of your bot's algorithm and estimated per-half-turn worst-case time complexity
-   - Simulator evaluation tables (OpenSkill rating, win rate, and average `requestMove()` latency) against existing built-in bots
+   - Simulator evaluation tables (Elo rating, win rate, and average `requestMove()` latency) against existing built-in bots
    - An updated row in [`src/bots/README.md`](./src/bots/README.md)
 
 ### Bot Quality Standards

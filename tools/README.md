@@ -4,7 +4,7 @@ LocalGen v6 ships three lightweight, headless command-line utilities built direc
 
 | Binary | Responsibility | Subcommands |
 | --- | --- | --- |
-| `localgen-sim` | Multi-threaded bot-vs-bot evaluation, OpenSkill rating, latency profiling, and `.lgr` replay recording | `match`, `list` |
+| `localgen-sim` | Multi-threaded bot-vs-bot evaluation, Elo rating, latency profiling, and `.lgr` replay recording | `match`, `list` |
 | `localgen-map` | Map inspection, validation, format conversion, and procedural `.lgmp` generation | `info`, `validate`, `convert`, `gen` |
 | `localgen-replay` | Fast `.lgr` replay header inspection and deterministic re-simulation verification | `info`, `verify` |
 
@@ -35,20 +35,21 @@ Lists all registered built-in bot names and supported game modifiers (CLI short 
 
 ### `localgen-sim match [options]`
 
-Runs multi-threaded 2-to-16 player matches using the exact same `BasicGame`, `Vision`, `generateMap`, and `BotFactory` engine as the desktop application, reporting Plackett-Luce FFA OpenSkill ratings (with 95% Gaussian CI), win rates (with Wilson 95% CI), rank/kill/survival/army/land averages, and optional per-call `requestMove()` latency.
+Runs multi-threaded 2-to-16 player matches using the exact same `BasicGame`, `Vision`, `generateMap`, and `BotFactory` engine as the desktop application, reporting zero-centered relative Elo ratings (with 95% CI), win rates (with Wilson 95% CI), rank/kill/survival/army/land averages, and optional per-call `requestMove()` latency.
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `--games N` | `8` | Total number of matches to simulate (positive integer). |
 | `--width N` | `20` | Random map width. Ignored when `--map` is set. |
 | `--height N` | `20` | Random map height. Ignored when `--map` is set. |
-| `--seed N` | *(random)* | 64-bit unsigned RNG seed (decimal or `0x` hex). Deterministically drives random map generation, `--shuffle` seat permutations, and `BasicGame` spawn assignment. |
+| `--seed N` | *(random)* | 64-bit unsigned RNG seed (decimal or `0x` hex). Deterministically drives random map generation, seat permutations, and `BasicGame` spawn assignment. |
 | `--map PATH` | *(none)* | Load a custom v6 `.lgmp` map for every match instead of generating random maps. |
 | `--modifiers M1,M2,...` | *(none)* | Comma-separated modifier names (case-insensitive; e.g., `misty-veil,slippery`). Repeatable. `city-state` applies only to random maps; `defection` is not yet implemented. |
 | `--threads N` | `auto` | Number of CPU worker threads (defaults to hardware concurrency, clamped to `[1, games]`). |
 | `--steps N` | `1000` | Maximum number of **half-turns** per match. If reached with multiple survivors, the top-ranked player wins. |
 | `--silent` | `false` | Suppress startup banner and per-game logs, printing only the final summary table. |
 | `--shuffle` | `false` | Randomize seat order on every match to eliminate spawn/seat-order bias (deterministic when `--seed` is set). |
+| `--paired` | `false` | Reuse each map and spawn set across `k` seat-rotated games (`k` = bot count) so every bot plays every spawn once per block, reducing map/spawn variance (requires `--games` to be a multiple of `k`). |
 | `--latency` | `false` | Wrap each bot in a timer and report average `requestMove()` latency in microseconds (`us`). |
 | `--save-replay DIR` | *(none)* | Record and save each match as `game_<index>.lgr` in `DIR` (created if needed). |
 | `--replay-queues` | `false` | When `--save-replay` is active, also store pre-step move queues in `.lgr` files. |
@@ -57,8 +58,8 @@ Runs multi-threaded 2-to-16 player matches using the exact same `BasicGame`, `Vi
 #### Examples
 
 ```bash
-# 50 head-to-head matches with deterministic seed, randomized seats, and latency profiling
-./build/Release/tools/localgen-sim match --games 50 --seed 42 --shuffle --latency --bots XiaruizeBot,KutuBot
+# 50 head-to-head matches with deterministic seed, paired map/spawn swapping, and latency profiling
+./build/Release/tools/localgen-sim match --games 50 --seed 42 --paired --latency --bots XiaruizeBot,KutuBot
 
 # 4-bot FFA with modifiers, saving .lgr replays for review in Replay Viewer
 ./build/Release/tools/localgen-sim match --games 8 --modifiers misty-veil,slippery --shuffle \

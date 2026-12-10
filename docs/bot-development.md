@@ -281,4 +281,4 @@ struct RankItem {
    ```bash
    ./build/Release/tools/localgen-sim match --games 100 --shuffle --latency --bots MyBot,XiaruizeBot,KutuBot,GcBot
    ```
-   Check both your OpenSkill rating and `Avg Latency` (microseconds per `requestMove()` call), and use `--save-replay` to inspect tricky matches in Replay Viewer.
+   Check both your Elo rating and `Avg Latency` (microseconds per `requestMove()` call), and use `--save-replay` to inspect tricky matches in Replay Viewer.

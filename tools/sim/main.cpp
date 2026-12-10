@@ -42,12 +42,14 @@
 #include "core/modifiers.hpp"
 #include "core/replay.hpp"
 #include "core/replayIO.hpp"
+#include "rating.hpp"
 
 namespace {
 
 using namespace localgen_cli;
+using namespace localgen_sim;
 
-// ---- Modifier & Bot Helpers -------------------------------------------------
+// ---- CLI Parsing Helpers ----------------------------------------------------
 
 constexpr bool isCliModifierSupported(const ModifierDescriptor& desc) noexcept {
     return desc.field != &Modifiers::defection;
@@ -64,9 +66,8 @@ QString normalizeModifierToken(const QString& token) {
     return out;
 }
 
-template <typename Fn>
-bool forEachCsvToken(const QString& list, std::string_view itemLabel, Fn&& fn,
-                     std::string& errorMessage) {
+bool splitCsvTokens(const QString& list, std::string_view itemLabel,
+                    QStringList& out, std::string& errorMessage) {
     if (list.trimmed().isEmpty()) {
         errorMessage = std::string(itemLabel) + " list cannot be empty.";
         return false;
@@ -77,39 +78,40 @@ bool forEachCsvToken(const QString& list, std::string_view itemLabel, Fn&& fn,
             errorMessage = "Empty " + std::string(itemLabel) + ".";
             return false;
         }
-        if (!fn(part, errorMessage)) return false;
+        out.push_back(part);
     }
     return true;
 }
 
 bool parseModifierList(const QString& list, Modifiers& modifiers,
                        std::string& errorMessage) {
-    return forEachCsvToken(
-        list, "modifier",
-        [&](const QString& token, std::string& err) {
-            const QString normalized = normalizeModifierToken(token);
-            for (const ModifierDescriptor& desc : MODIFIER_DESCRIPTORS) {
-                if (normalized !=
-                    normalizeModifierToken(QString::fromLatin1(desc.name))) {
-                    continue;
-                }
-                if (!isCliModifierSupported(desc)) {
-                    err = "Modifier '" +
-                          modifierCliName(desc.name).toStdString() +
-                          "' is not yet implemented in LocalGen v6.";
-                    return false;
-                }
-                modifiers.*(desc.field) = true;
-                return true;
-            }
-            err = "Unknown modifier: '" + token.toStdString() + "'";
-            return false;
-        },
-        errorMessage);
-}
+    QStringList tokens;
+    if (!splitCsvTokens(list, "modifier", tokens, errorMessage)) return false;
 
-std::string formatPercent(double value) {
-    return formatFixed(std::clamp(value, 0.0, 1.0) * 100.0) + '%';
+    for (const QString& token : tokens) {
+        const QString normalized = normalizeModifierToken(token);
+        bool matched = false;
+        for (const ModifierDescriptor& desc : MODIFIER_DESCRIPTORS) {
+            if (normalized !=
+                normalizeModifierToken(QString::fromLatin1(desc.name))) {
+                continue;
+            }
+            if (!isCliModifierSupported(desc)) {
+                errorMessage = "Modifier '" +
+                               modifierCliName(desc.name).toStdString() +
+                               "' is not yet implemented in LocalGen v6.";
+                return false;
+            }
+            modifiers.*(desc.field) = true;
+            matched = true;
+            break;
+        }
+        if (!matched) {
+            errorMessage = "Unknown modifier: '" + token.toStdString() + "'";
+            return false;
+        }
+    }
+    return true;
 }
 
 std::vector<std::string> sortedBotNames() {
@@ -154,8 +156,8 @@ class TimedBot : public BasicBot {
 
 struct MatchOptions {
     int games = 8, width = 20, height = 20, maxSteps = 1000, threads = 0;
-    bool shuffle = false, silent = false, measureLatency = false,
-         replayQueues = false;
+    bool shuffle = false, paired = false, silent = false,
+         measureLatency = false, replayQueues = false;
     std::optional<std::uint64_t> seed;
     QString mapPath, saveReplayDir;
     Modifiers modifiers{};
@@ -164,8 +166,10 @@ struct MatchOptions {
     std::vector<std::string> bots = {"XiaruizeBot", "GcBot"};
 };
 
-struct GameSeeds {
-    std::uint64_t mapSeed = 0, shuffleSeed = 0, spawnSeed = 0;
+struct GameJob {
+    std::uint64_t mapSeed = 0, spawnSeed = 0;
+    int blockId = 0;
+    std::vector<std::size_t> botIndices;
 };
 
 struct BotStats {
@@ -189,87 +193,62 @@ struct BotStats {
 
 struct GameResult {
     int steps = 0;
+    int blockId = 0;
     bool stepLimitReached = false;
     std::vector<std::size_t> order;
     std::vector<BotStats> statsDelta;
 };
 
-// ---- Rating & Summary Table -------------------------------------------------
+// ---- Summary Table ----------------------------------------------------------
 
-struct ConfidenceInterval {
-    double lowerBound = 0.0, upperBound = 0.0;
-};
-
-struct OpenSkillRating {
-    double mu = 25.0, sigma = 25.0 / 3.0;
-};
-
-constexpr double kConfidenceZ95 = 1.959963984540054;
-constexpr double kOpenSkillBeta = 25.0 / 6.0;
-constexpr double kOpenSkillTau = 25.0 / 300.0;
-constexpr double kOpenSkillKappa = 0.0001;
-
-ConfidenceInterval calculateWilsonCI(int wins, int totalGames) noexcept {
-    if (totalGames <= 0) return {};
-    constexpr double z2 = kConfidenceZ95 * kConfidenceZ95;
-    const double n = static_cast<double>(totalGames);
-    const double p = static_cast<double>(wins) / n;
-    const double denom = 1.0 + z2 / n;
-    const double center = (p + z2 / (2.0 * n)) / denom;
-    const double margin = kConfidenceZ95 *
-                          std::sqrt((p * (1.0 - p) + z2 / (4.0 * n)) / n) /
-                          denom;
-    return {std::clamp(center - margin, 0.0, 1.0),
-            std::clamp(center + margin, 0.0, 1.0)};
+std::string formatPercent(double value) {
+    return formatFixed(std::clamp(value, 0.0, 1.0) * 100.0) + '%';
 }
 
-constexpr ConfidenceInterval calculateGaussianCI(double mean,
-                                                 double sigma) noexcept {
-    return {mean - kConfidenceZ95 * sigma, mean + kConfidenceZ95 * sigma};
+std::string formatSignedElo(double value) {
+    if (std::abs(value) < 0.05) return "0.0";
+    return (value > 0.0 ? "+" : "") + formatFixed(value, 1);
 }
 
-void updateOpenSkillRatings(std::vector<OpenSkillRating>& ratings,
-                            const std::vector<std::size_t>& order) {
-    const std::size_t n = order.size();
-    std::vector<double> sigmas(n), strengths(n), sumQ(n);
-    double cSquared = 0.0;
-    for (std::size_t i = 0; i < n; ++i) {
-        const double s = ratings[order[i]].sigma;
-        sigmas[i] = std::sqrt(s * s + kOpenSkillTau * kOpenSkillTau);
-        cSquared += sigmas[i] * sigmas[i] + kOpenSkillBeta * kOpenSkillBeta;
-    }
-
-    const double c = std::sqrt(cSquared);
-    double suffixSum = 0.0;
-    for (std::size_t i = n; i-- > 0;) {
-        strengths[i] = std::exp(ratings[order[i]].mu / c);
-        sumQ[i] = (suffixSum += strengths[i]);
-    }
-
-    for (std::size_t i = 0; i < n; ++i) {
-        double omegaSum = 0.0, deltaSum = 0.0;
-        for (std::size_t q = 0; q <= i; ++q) {
-            const double quotient = strengths[i] / sumQ[q];
-            omegaSum += (i == q ? 1.0 : 0.0) - quotient;
-            deltaSum += quotient * (1.0 - quotient);
-        }
-        const double variance = sigmas[i] * sigmas[i];
-        const double omega = omegaSum * variance / c;
-        const double delta = deltaSum * variance * sigmas[i] / (c * c * c);
-        ratings[order[i]] = {
-            ratings[order[i]].mu + omega,
-            sigmas[i] * std::sqrt(std::max(1.0 - delta, kOpenSkillKappa)),
-        };
-    }
+std::string formatInterval(std::string lo, std::string hi,
+                           std::size_t boundWidth) {
+    if (lo.size() < boundWidth) lo.insert(0, boundWidth - lo.size(), ' ');
+    if (hi.size() < boundWidth) hi.insert(0, boundWidth - hi.size(), ' ');
+    return "[" + lo + ", " + hi + "]";
 }
 
-void printSummaryTable(const MatchOptions& options,
-                       const std::vector<BotStats>& stats,
-                       const std::vector<OpenSkillRating>& ratings) {
+std::vector<std::optional<ConfidenceInterval>> computeWinRateCIs(
+    const std::vector<GameResult>& results, const std::vector<BotStats>& stats,
+    const MatchOptions& options) {
+    const std::size_t k = options.bots.size();
+    std::vector<std::optional<ConfidenceInterval>> cis(k);
+    if (!options.paired) {
+        for (std::size_t i = 0; i < k; ++i)
+            cis[i] = calculateWilsonCI(stats[i].wins, options.games);
+        return cis;
+    }
+
+    const std::size_t blocks = static_cast<std::size_t>(options.games) / k;
+    std::vector<std::vector<double>> blockRates(
+        k, std::vector<double>(blocks, 0.0));
+    const double invK = 1.0 / static_cast<double>(k);
+    for (const GameResult& r : results) {
+        const std::size_t winner = r.order.front();
+        blockRates[winner][static_cast<std::size_t>(r.blockId)] += invK;
+    }
+    for (std::size_t i = 0; i < k; ++i)
+        cis[i] = calculatePairedWinRateCI(blockRates[i], static_cast<int>(k));
+    return cis;
+}
+
+void printSummaryTable(
+    const MatchOptions& options, const std::vector<BotStats>& stats,
+    const std::vector<SkillRating>& ratings,
+    const std::vector<std::optional<ConfidenceInterval>>& winCis) {
     std::vector<TableColumn> columns = {
         {"Bot"},
-        {"OpenSkill", TableAlign::Right},
-        {"OS 95% CI"},
+        {"Elo", TableAlign::Right},
+        {"Elo 95% CI"},
         {"Wins", TableAlign::Right},
         {"Win Rate", TableAlign::Right},
         {"Win 95% CI"},
@@ -282,36 +261,46 @@ void printSummaryTable(const MatchOptions& options,
     if (options.measureLatency)
         columns.push_back({"Avg Latency", TableAlign::Right});
 
-    std::vector<std::size_t> order(options.bots.size());
+    const std::size_t botCount = options.bots.size();
+    std::vector<std::size_t> order(botCount);
     std::iota(order.begin(), order.end(), 0);
     std::ranges::stable_sort(order, std::ranges::greater{}, [&](std::size_t i) {
-        return std::tie(ratings[i].mu, stats[i].wins);
+        return std::tie(ratings[i].elo, stats[i].wins);
     });
 
-    auto fmtPctPad7 = [](double v) {
-        std::string s = formatPercent(v);
-        if (s.size() < 7) s.insert(0, 7 - s.size(), ' ');
-        return s;
-    };
+    std::size_t eloBoundWidth = 0;
+    std::vector<std::pair<std::string, std::string>> eloBounds(botCount);
+    for (std::size_t i : order) {
+        if (!ratings[i].ciHalf) continue;
+        const double half = *ratings[i].ciHalf;
+        std::string lo = formatSignedElo(ratings[i].elo - half);
+        std::string hi = formatSignedElo(ratings[i].elo + half);
+        eloBoundWidth = std::max({eloBoundWidth, lo.size(), hi.size()});
+        eloBounds[i] = {std::move(lo), std::move(hi)};
+    }
+
     const double games = static_cast<double>(options.games);
     std::vector<TableRow> tableRows;
-    tableRows.reserve(order.size());
+    tableRows.reserve(botCount);
 
     for (std::size_t i : order) {
         const BotStats& st = stats[i];
-        const ConfidenceInterval winCi =
-            calculateWilsonCI(st.wins, options.games);
-        const ConfidenceInterval skillCi =
-            calculateGaussianCI(ratings[i].mu, ratings[i].sigma);
+        const std::string eloCiCell =
+            ratings[i].ciHalf
+                ? formatInterval(std::move(eloBounds[i].first),
+                                 std::move(eloBounds[i].second), eloBoundWidth)
+                : "n/a";
+        const std::string winCiCell =
+            winCis[i] ? formatInterval(formatPercent(winCis[i]->lowerBound),
+                                       formatPercent(winCis[i]->upperBound), 7)
+                      : "n/a";
         TableRow cells = {
             options.bots[i],
-            formatFixed(ratings[i].mu),
-            "[" + formatFixed(skillCi.lowerBound) + ", " +
-                formatFixed(skillCi.upperBound) + "]",
+            formatSignedElo(ratings[i].elo),
+            eloCiCell,
             std::to_string(st.wins),
             formatPercent(static_cast<double>(st.wins) / games),
-            "[" + fmtPctPad7(winCi.lowerBound) + ", " +
-                fmtPctPad7(winCi.upperBound) + "]",
+            winCiCell,
             formatFixed(static_cast<double>(st.totalRank) / games),
             formatFixed(static_cast<double>(st.totalKills) / games),
             std::to_string(st.survivalCount),
@@ -331,7 +320,7 @@ void printSummaryTable(const MatchOptions& options,
     printAsciiTable(columns, tableRows);
 }
 
-// ---- Match Execution --------------------------------------------------------
+// ---- Match Scheduling & Execution -------------------------------------------
 
 bool loadCustomMap(MatchOptions& options, std::string& errorMessage) {
     const QString mapPath = cleanCliPath(options.mapPath);
@@ -356,31 +345,72 @@ bool loadCustomMap(MatchOptions& options, std::string& errorMessage) {
     return true;
 }
 
+/// Precompute deterministic seeds and seat assignments for every game.
+/// In `--paired` mode, each block of `k` games shares one `(mapSeed,
+/// spawnSeed)` and cyclically rotates seats across a shuffled base order.
+std::vector<GameJob> buildMatchSchedule(const MatchOptions& options,
+                                        std::uint64_t baseSeed) {
+    const std::size_t k = options.bots.size();
+    std::vector<GameJob> jobs;
+    jobs.reserve(static_cast<std::size_t>(options.games));
+
+    std::mt19937_64 seedGen{baseSeed};
+    auto makeSeats = [&](std::uint64_t shuffleSeed, bool doShuffle) {
+        std::vector<std::size_t> seats(k);
+        std::iota(seats.begin(), seats.end(), 0);
+        if (doShuffle) {
+            std::mt19937_64 shuffleRng{shuffleSeed};
+            std::ranges::shuffle(seats, shuffleRng);
+        }
+        return seats;
+    };
+
+    if (!options.paired) {
+        for (int g = 0; g < options.games; ++g) {
+            const std::uint64_t mapSeed = seedGen();
+            const std::uint64_t shuffleSeed = seedGen();
+            const std::uint64_t spawnSeed = seedGen();
+            jobs.push_back({mapSeed, spawnSeed, g,
+                            makeSeats(shuffleSeed, options.shuffle)});
+        }
+        return jobs;
+    }
+
+    const int blockCount = options.games / static_cast<int>(k);
+    for (int block = 0; block < blockCount; ++block) {
+        const std::uint64_t mapSeed = seedGen();
+        const std::uint64_t shuffleSeed = seedGen();
+        const std::uint64_t spawnSeed = seedGen();
+        const std::vector<std::size_t> baseSeats = makeSeats(shuffleSeed, true);
+        for (std::size_t r = 0; r < k; ++r) {
+            std::vector<std::size_t> seats = baseSeats;
+            std::ranges::rotate(seats,
+                                seats.begin() + static_cast<std::ptrdiff_t>(r));
+            jobs.push_back({mapSeed, spawnSeed, block, std::move(seats)});
+        }
+    }
+    return jobs;
+}
+
 GameResult runSingleGame(const MatchOptions& options, int gameNumber,
-                         const GameSeeds& seeds) {
+                         const GameJob& job) {
     const std::size_t botCount = options.bots.size();
     GameResult result;
+    result.blockId = job.blockId;
     result.statsDelta.resize(botCount);
     result.order.resize(botCount);
 
     Board board = options.mapPath.isEmpty()
                       ? generateMap(options.width, options.height,
-                                    static_cast<int>(botCount), seeds.mapSeed,
+                                    static_cast<int>(botCount), job.mapSeed,
                                     options.modifiers.cityState)
                       : options.customBoard;
-
-    std::vector<std::size_t> botIndices(botCount);
-    std::iota(botIndices.begin(), botIndices.end(), 0);
-    if (options.shuffle) {
-        std::mt19937_64 shuffleRng{seeds.shuffleSeed};
-        std::ranges::shuffle(botIndices, shuffleRng);
-    }
 
     std::vector<Player*> players;
     std::vector<std::string> names;
     players.reserve(botCount);
     names.reserve(botCount);
-    for (std::size_t idx : botIndices) {
+    for (std::size_t idx : job.botIndices) {
         const std::string& botName = options.bots[idx];
         BasicBot* bot = BotFactory::instance().create(botName);
         if (options.measureLatency) bot = new TimedBot(bot);
@@ -390,7 +420,7 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
 
     BasicGame game(players, std::move(names), std::move(board),
                    options.modifiers);
-    game.setSpawnSeed(seeds.spawnSeed);
+    game.setSpawnSeed(job.spawnSeed);
     if (const int rc = game.init(); rc != 0) {
         throw std::runtime_error("Failed to initialize game " +
                                  std::to_string(gameNumber) + " (error code " +
@@ -440,7 +470,7 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
     result.stepLimitReached = game.getAlivePlayerCount() > 1;
     for (std::size_t i = 0; i < botCount; ++i) {
         const RankItem& item = finalRank[i];
-        const std::size_t botIndex = botIndices[item.player];
+        const std::size_t botIndex = job.botIndices[item.player];
         BotStats& st = result.statsDelta[botIndex];
         result.order[i] = botIndex;
         if (i == 0) st.wins = 1;
@@ -454,7 +484,7 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
     if (options.measureLatency) {
         for (std::size_t p = 0; p < players.size(); ++p) {
             const auto* timed = static_cast<TimedBot*>(players[p]);
-            BotStats& st = result.statsDelta[botIndices[p]];
+            BotStats& st = result.statsDelta[job.botIndices[p]];
             st.totalLatencyMicroseconds += timed->totalMicroseconds();
             st.totalLatencyCalls += timed->callCount();
         }
@@ -465,13 +495,9 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
 
 bool runMatchBatch(const MatchOptions& options, std::uint64_t baseSeed,
                    int workerCount, std::vector<GameResult>& results) {
-    std::vector<GameSeeds> gameSeeds(options.games);
-    {
-        std::mt19937_64 seedGen{baseSeed};
-        for (GameSeeds& s : gameSeeds) s = {seedGen(), seedGen(), seedGen()};
-    }
+    const std::vector<GameJob> schedule = buildMatchSchedule(options, baseSeed);
+    results.resize(schedule.size());
 
-    results.resize(options.games);
     std::atomic<int> nextGame{1};
     std::atomic<bool> stopRequested{false};
     std::mutex outputMutex, errorMutex;
@@ -483,7 +509,7 @@ bool runMatchBatch(const MatchOptions& options, std::uint64_t baseSeed,
             if (gameNumber > options.games) return;
             try {
                 GameResult r = runSingleGame(options, gameNumber,
-                                             gameSeeds[gameNumber - 1]);
+                                             schedule[gameNumber - 1]);
                 if (!options.silent) {
                     std::lock_guard lock(outputMutex);
                     std::cout << "Game " << gameNumber << ": "
@@ -533,7 +559,7 @@ int parseMatchOptions(const QStringList& args, MatchOptions& options) {
     p.addInt({"height"}, "N", "Random map height (default: 20)", options.height,
              1);
     p.addUint64({"seed"}, "N",
-                "64-bit RNG seed (decimal or 0x hex) for maps, --shuffle, and "
+                "64-bit RNG seed (decimal or 0x hex) for maps, seats, and "
                 "spawns",
                 options.seed);
     p.addString({"map"}, "PATH", "Use a custom v6 .lgmp map", options.mapPath);
@@ -549,6 +575,10 @@ int parseMatchOptions(const QStringList& args, MatchOptions& options) {
     p.addFlag({"silent"}, "Only print the final summary table", options.silent);
     p.addFlag({"shuffle"}, "Randomize seat order on each match",
               options.shuffle);
+    p.addFlag({"paired"},
+              "Reuse each map & spawn set across k seat-rotated games "
+              "(requires --games divisible by k)",
+              options.paired);
     p.addFlag({"latency"}, "Measure average requestMove() latency",
               options.measureLatency);
     p.addString({"save-replay"}, "DIR",
@@ -564,18 +594,24 @@ int parseMatchOptions(const QStringList& args, MatchOptions& options) {
                         options.bots.clear();
                         customBots = true;
                     }
-                    return forEachCsvToken(
-                        v, "bot name",
-                        [&](const QString& token, std::string&) {
-                            options.bots.push_back(token.toStdString());
-                            return true;
-                        },
-                        err);
+                    QStringList tokens;
+                    if (!splitCsvTokens(v, "bot name", tokens, err))
+                        return false;
+                    for (const QString& token : tokens)
+                        options.bots.push_back(token.toStdString());
+                    return true;
                 });
     if (const int rc = p.parse(args); rc >= 0) return rc;
 
     if (options.bots.size() < 2 || options.bots.size() > 16) {
         std::cerr << "Error: Between 2 and 16 bots are required.\n";
+        return 1;
+    }
+    if (options.paired &&
+        options.games % static_cast<int>(options.bots.size()) != 0) {
+        std::cerr << "Error: --paired requires --games (" << options.games
+                  << ") to be a multiple of bot count (" << options.bots.size()
+                  << ").\n";
         return 1;
     }
     if (!isValidModifiers(options.modifiers)) {
@@ -643,7 +679,9 @@ void printMatchBanner(const MatchOptions& options, std::uint64_t baseSeed,
         std::cout << options.width << 'x' << options.height << " random maps";
     else
         std::cout << "custom map " << options.mapPath.toStdString();
-    std::cout << " (seed: " << baseSeed << ')';
+    std::cout << " (seed: " << baseSeed;
+    if (options.paired) std::cout << ", paired";
+    std::cout << ')';
     if (const QStringList modNames = activeModifierNames(options.modifiers);
         !modNames.isEmpty()) {
         std::cout << " [modifiers: " << modNames.join(", ").toStdString()
@@ -698,17 +736,20 @@ int runMatchCommand(const QStringList& args) {
     if (!runMatchBatch(options, baseSeed, workerCount, results)) return 4;
 
     std::vector<BotStats> stats(options.bots.size());
-    std::vector<OpenSkillRating> ratings(options.bots.size());
-    // Replay results in submission order so online rating updates stay
-    // deterministic even when games finish on different threads.
+    std::vector<RankedOutcomeView> outcomes;
+    outcomes.reserve(results.size());
     for (const GameResult& result : results) {
         for (std::size_t i = 0; i < stats.size(); ++i)
             stats[i] += result.statsDelta[i];
-        updateOpenSkillRatings(ratings, result.order);
+        outcomes.push_back({result.order, result.blockId});
     }
+    const std::vector<SkillRating> ratings = computePlackettLuceRatings(
+        outcomes, options.bots.size(), options.paired);
+    const std::vector<std::optional<ConfidenceInterval>> winCis =
+        computeWinRateCIs(results, stats, options);
 
     if (!options.silent) std::cout << "\nSummary\n";
-    printSummaryTable(options, stats, ratings);
+    printSummaryTable(options, stats, ratings, winCis);
     return 0;
 }
 

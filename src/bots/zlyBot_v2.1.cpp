@@ -652,8 +652,8 @@ class ZlyBot_v2_1 : public BasicBot {
         // tiles lose their remembered army much faster than the baseline one
         // per half-turn, and cool down again once the enemy is gone.
         constexpr int HEAT_RANGE = 4;
-        constexpr int HEAT_GAIN = 60;
-        constexpr int HEAT_CAP = 400;
+        constexpr int HEAT_GAIN = 40;
+        constexpr int HEAT_CAP = 260;
         if (!visibleEnemies.empty()) {
             ++heatToken;
             if (heatToken <= 0) {

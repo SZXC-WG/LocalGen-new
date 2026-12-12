@@ -63,6 +63,7 @@ set(LOCALGEN_BOT_SOURCES
     src/bots/ktqBot.cpp
     src/bots/oimBot.cpp
     src/bots/KutuBot.cpp
+    src/bots/LyBot.cpp
 )
 
 set_source_files_properties(${LOCALGEN_CORE_SOURCES} ${LOCALGEN_BOT_SOURCES}

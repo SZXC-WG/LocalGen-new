@@ -31,7 +31,7 @@ Time complexities are rough **per-half-turn strict worst-case** estimates, where
 | `oimbot` | [`oimBot.cpp`](./oimBot.cpp) | ✅ | oimasterkafuu and contributors | High | $O(n^2)$ | Memory-aware threat/objective planner |
 | `DummyBot` | [`DummyBot.cpp`](./DummyBot.cpp) | ❌ | AppOfficer | Low | $O(n)$ | Minimal reference implementation |
 | `XrzBot` | [`xrzBot.cpp`](./xrzBot.cpp) | ❌ | xiaruize0911 | Low | $O(n)$ | Focused random greedy |
-| `LyBot` | [`LyBot.cpp`](./LyBot.cpp) | ❌ | pinkHC | High | $O(n^2)$ | Multiplayer objective planner |
+| `LyBot` | [`LyBot.cpp`](./LyBot.cpp) | ✅ | pinkHC | High | $O(n^2)$ | Multiplayer objective planner |
 | `ZlyBot v3-alpha.1` | [`zlyBot_v3.cpp`](./zlyBot_v3.cpp) | ❌ | AppOfficer | High | $O(n^2)$ | Experimental accessibility & route-DP planner (WIP) |
 
 > [!TIP]

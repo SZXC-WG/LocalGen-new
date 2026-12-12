@@ -86,6 +86,7 @@ class ZlyBot_v2_1 : public BasicBot {
         value_t dist0 = DIST_INF;
         value_t dist1 = DIST_INF;
         value_t distToSpawn = DIST_INF;
+        turn_t seenHalfTurn = 0;  // half-turn of the last observation
         // 4-byte aligned fields
         tile_type_e type = tile_type_e(-1);
         index_t occupier = -1;
@@ -107,6 +108,11 @@ class ZlyBot_v2_1 : public BasicBot {
     std::vector<Coord> generals;
     std::deque<Coord> route;
     pos_t leastUsage;
+    // enemy-attack episode used by the memory reset
+    bool underAttack = false;
+    turn_t attackStart = 0;
+    turn_t lastContact = 0;
+    std::vector<Coord> visibleEnemies;
     value_t tileTypeWeight[16];
     pos_t homeZoneMaxRange;
     std::vector<Coord> homeZone;
@@ -574,6 +580,7 @@ class ZlyBot_v2_1 : public BasicBot {
         totalLand = rank[id].land;
 
         moveQueue.clear();
+        visibleEnemies.clear();
 
         for (pos_t i = 1; i <= height; ++i) {
             for (pos_t j = 1; j <= width; ++j) {
@@ -590,6 +597,9 @@ class ZlyBot_v2_1 : public BasicBot {
                     t.army = view.army;
                     t.occupier = view.occupier;
                     t.visible = true;
+                    t.seenHalfTurn = halfTurn;
+                    if (view.occupier != -1 && view.occupier != id)
+                        visibleEnemies.emplace_back(i, j);
                 } else {
                     t.visible = false;
                     t.occupier = -1;
@@ -612,6 +622,57 @@ class ZlyBot_v2_1 : public BasicBot {
                     generals[view.occupier] = Coord(i, j);
             }
         }
+
+        // A sighting is the only first-hand evidence that the local memory is
+        // stale. While an enemy is attacking us, forget the remembered army of
+        // the fogged tiles he could have affected: everything last observed
+        // before the attack began, within a radius that grows with the elapsed
+        // attack time. The value is reset to the unseen prior, not to zero.
+        bool contact = false;
+        for (const Coord& e : visibleEnemies) {
+            for (int k = 0; k < 4 && !contact; ++k) {
+                Coord nb = e + delta[k];
+                if (nb.x < 1 || nb.x > height || nb.y < 1 || nb.y > width)
+                    continue;
+                const TileInfo& n = tileAt(nb);
+                if (n.visible && n.occupier == id) contact = true;
+            }
+            if (contact) break;
+        }
+        if (contact) {
+            lastContact = halfTurn;
+            if (!underAttack) {
+                underAttack = true;
+                attackStart = halfTurn;
+            }
+        } else if (underAttack && halfTurn - lastContact > 40) {
+            underAttack = false;
+        }
+        if (underAttack && !visibleEnemies.empty()) {
+            int radius = 1 + static_cast<int>((halfTurn - attackStart) / 10);
+            if (radius > 8) radius = 8;
+            for (const Coord& e : visibleEnemies) {
+                for (int dx = -radius; dx <= radius; ++dx)
+                    for (int dy = -radius; dy <= radius; ++dy) {
+                        pos_t nx = e.x + dx, ny = e.y + dy;
+                        if (nx < 1 || nx > height || ny < 1 || ny > width)
+                            continue;
+                        TileInfo& n = tileAt(nx, ny);
+                        if (n.visible) continue;
+                        if (n.seenHalfTurn >= attackStart) continue;
+                        switch (typeAt(nx, ny)) {
+                            case TILE_BLANK:    n.army = 0; break;
+                            case TILE_SWAMP:    n.army = 0; break;
+                            case TILE_CITY:
+                            case TILE_DESERT:
+                            case TILE_OBSTACLE: n.army = 40; break;
+                            default:            continue;
+                        }
+                        n.occupier = -1;
+                    }
+            }
+        }
+
         if (generals[id] != Coord(-1, -1)) spawnCoord = generals[id];
         if (tileAt(focus[0]).occupier != id || tileAt(focus[0]).army == 0) {
             focus[0] = findMaxArmyPos();

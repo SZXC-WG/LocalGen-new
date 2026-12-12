@@ -16,6 +16,7 @@
 #include <functional>
 #include <ranges>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -32,17 +33,19 @@ constexpr pos_t kDistInf = 32767;
 constexpr int kMaxDist = 500;
 constexpr double kDefRatio = 0.68;
 
-constexpr bool isPlain(tile_type_e type) noexcept {
+[[nodiscard]] constexpr bool isPlain(tile_type_e type) noexcept {
     return type == TILE_PLAIN || type == TILE_DESERT;
 }
 
-constexpr bool isCity(tile_type_e type) noexcept {
+[[nodiscard]] constexpr bool isCity(tile_type_e type) noexcept {
     return type == TILE_CITY || type == TILE_CAPTURED_GENERAL;
 }
 
-double sqd(val_t v) { return v > 0 ? std::sqrt(double(v)) : 0.0; }
+[[nodiscard]] double sqd(val_t v) noexcept {
+    return v > 0 ? std::sqrt(double(v)) : 0.0;
+}
 
-constexpr val_t ownStep(army_t army, army_t thresh) noexcept {
+[[nodiscard]] constexpr val_t ownStep(army_t army, army_t thresh) noexcept {
     if (army >= thresh) return 4;
     return army > 1 ? 9 - 5 * army / thresh : 11;
 }
@@ -51,6 +54,8 @@ constexpr val_t ownStep(army_t army, army_t thresh) noexcept {
 
 class GcBot_v2 : public BasicBot {
    private:
+    // --- Internal Types ---
+
     struct Nbrs {
         std::array<pos_t, 4> items{};
         int count = 0;
@@ -63,9 +68,10 @@ class GcBot_v2 : public BasicBot {
         }
     };
 
+    // Persistent tile memory plus per-search Dijkstra labels.
     struct Tile {
         army_t army = -1;
-        val_t eval = 0;
+        val_t eval = -kInf;
         val_t cost = kInf;
         pos_t parent = -1;
         pos_t dist = kDistInf;
@@ -75,48 +81,81 @@ class GcBot_v2 : public BasicBot {
         tile_type_e type = TILE_PLAIN;
         bool known = false;
         bool passable = true;
+
+        army_t halfPenalty() const noexcept { return army - 1 - army / 2; }
+        army_t defense() const noexcept { return known ? army : 0; }
+        army_t resistance() const noexcept {
+            return defense() + (type == TILE_SWAMP);
+        }
     };
+
+    // Tracks the highest-scoring tile with deterministic board-order ties.
+    struct Choice {
+        pos_t pos = -1;
+        val_t score = -kInf;
+
+        void consider(pos_t idx, val_t value) noexcept {
+            if (value > score || (value == score && idx < pos))
+                *this = {idx, value};
+        }
+    };
+
+    enum class Goal { Advance, Gather, Capture };
 
     struct Plan {
         pos_t src = -1;
-        pos_t tgt = -1;
-        pos_t step = -1;
+        Choice target;
         pos_t safe = -1;
         pos_t dist = kDistInf;
-        val_t score = -kInf;
         val_t eval = -kInf;
-        val_t safeEval = -kInf;
-        bool killGen = false;
-        bool gather = false;
+        Goal goal = Goal::Advance;
         bool half = false;
+
+        [[nodiscard]] bool beats(const Plan& other) const noexcept {
+            if (target.pos < 0) return false;
+            if (other.target.pos < 0) return true;
+            const bool capture = goal == Goal::Capture;
+            if (capture != (other.goal == Goal::Capture)) return capture;
+            const val_t margin = goal == Goal::Gather ? 120 : kSwitchPen;
+            return target.score > other.target.score + margin;
+        }
     };
 
+    // Per-turn derived state; anyLand accumulates across evaluated sources.
     struct TurnCtx {
+        // Match and visibility state.
         army_t selfArmy = 0;
-        army_t srcArmy = 0;
         army_t maxFoeArmy = 0;
+        int totalLand = 0;
+        int aliveFoes = 0;
         int toGlob = 0;
-        int cities = 0;
         bool duel = false;
         bool smallFfa = false;
         bool largeMap = false;
         bool hasFoe = false;
         bool hasFoeGen = false;
-        bool hasFog = true;
-        bool genRevealed = false;
-        double invSqMap = 1.0;
+        bool hasFog = false;
+        bool guardHome = false;
+        bool anyLand = false;
+
+        // Continuous scoring parameters.
+        double growthBonus = 0.0;
         double strength = 0.0;
-        double sqSelf = 0.0;
         double plainVal = 0.0;
         double swampVal = 0.0;
         double aggro = 0.0;
         double hunt = 0.0;
-        index_t focusFoe = -1;
-        pos_t myGen = -1;
-        pos_t src = -1;
-    };
+        double armyFloor = 300.0;
 
-    struct OwnSummary {
+        // Per-source scoring parameters set in evaluateSource.
+        pos_t src = -1;
+        army_t srcArmy = 0;
+        double pickWeight = 0.0;
+        double scoutCap = 0.0;
+        double borderCap = 0.0;
+
+        // Own-tile scan summary.
+        pos_t myGen = -1;
         pos_t front = -1;
         pos_t bestWeighted = -1;
         pos_t bestNonGen = -1;
@@ -124,66 +163,64 @@ class GcBot_v2 : public BasicBot {
         int cities = 0;
     };
 
-    struct SourceSet {
-        std::array<pos_t, 2> items{-1, -1};
-        int count = 0;
-    };
+    enum class PathCheck { None, Through, Capture, Reinforce };
 
+    // Reverse-dispatch filters; minNet == 0 allows small, distant transfers.
     struct DispatchOpts {
-        army_t minArmy = 2;
-        pos_t exclude = -1;
-        pos_t ref = -1;
-        int minDist = -1;
-        bool reqMid = false;
-        bool reqEnd = false;
-        val_t minNet = 0;
+        pos_t siege = -1;
+        val_t minNet = 1;
         int maxDist = kMaxDist - 1;
     };
+
+    // --- Match & Tactical State ---
 
     pos_t H = 0;
     pos_t W = 0;
     pos_t N = 0;
     index_t P = 0;
     index_t id = 0;
-    index_t focusFoe = -1;
     Modifiers mod{};
+    double invSqMap = 1.0;
     turn_t halfTurn = 0;
     turn_t turn = 0;
 
-    bool duelNow = false;
-    bool prevGather = false;
+    // Home defense, target memory, and oscillation tracking.
+    index_t focusFoe = -1;
+    army_t genKeep = 0;
     bool genOk = true;
     bool genHalf = false;
-    bool hasFog = true;
-    bool hadFoe = true;
-    bool hadAdj = true;
-    bool bfsDirty = true;
     bool genRevealed = false;
-
-    army_t genKeep = 0;
+    bool prevGather = false;
+    bool bfsDirty = true;
+    bool foeDirty = true;
     pos_t prevTgt = -1;
     pos_t lastPos = -1;
     pos_t lastFrom = -1;
     pos_t lastTo = -1;
+    pos_t stallPos = -1;
+    pos_t lastBfsGen = -1;
     std::array<std::pair<pos_t, pos_t>, 32> recentEdges{};
     int recentEdgeIdx = 0;
+    int oscCnt = 0;
+    int stallCD = 0;
     int lastOscHalfHT = -100;
     int lastGenHalfHT = -100;
     int genReenterHT = -100;
-    pos_t stallPos = -1;
-    pos_t lastBfsGen = -1;
-    int oscCnt = 0;
-    int stallCD = 0;
     double noGenHT = 0.0;
 
+    // Reusable board, distance, search, and per-player buffers.
     std::vector<Tile> tiles;
     std::vector<Nbrs> nbrs;
-    std::vector<pos_t> tx, ty, dGen, dFoe, bfsQueue, own, foes, path;
-    std::vector<pos_t> bestParent, pLand, seenGen;
+    std::vector<pos_t> tx, ty, dGen, dFoe, bfsQueue;
+    std::vector<pos_t> own, foes, foeSeeds, reached;
+    std::vector<pos_t> path, mainPath, safePath;
+    std::vector<pos_t> seenGen, pLand;
     std::vector<army_t> adjMax, pArmy, prevPArmy;
     std::vector<int> foeLoss;
     std::vector<uint64_t> heap;
     std::vector<uint8_t> alive;
+
+    // --- Inline Helpers ---
 
     [[nodiscard]] bool validPlayer(index_t p) const noexcept {
         return p >= 0 && p < P;
@@ -210,15 +247,21 @@ class GcBot_v2 : public BasicBot {
         return (c.x - 1) * W + (c.y - 1);
     }
     [[nodiscard]] bool protectGen(pos_t g) const noexcept {
-        return genKeep > 1 && mine(g) && tiles[g].army >= 4 &&
-               (!duelNow || genKeep >= 10);
+        return genKeep > 1 && mine(g);
     }
     [[nodiscard]] static bool isBlockingCity(const Tile& t) noexcept {
         return t.known && isCity(t.type) && t.owner == -1 && t.army >= 40;
     }
     [[nodiscard]] bool killableGen(const Tile& t) const noexcept {
-        return t.type == TILE_GENERAL && t.owner >= 0 && t.owner != id &&
-               (mod.defenseless || t.eval > val_t(t.dist / 2));
+        if (t.type != TILE_GENERAL || !liveEnemy(t.owner)) return false;
+        // Count only enemy growth strictly before the capturing step arrives.
+        const int wait = t.dist - 1;
+        const int growth =
+            (int(halfTurn & 1) + wait) / 2 + (int(halfTurn % 50) + wait) / 50;
+        return mod.defenseless || t.eval > growth;
+    }
+    [[nodiscard]] static val_t captureScore(const Tile& t) noexcept {
+        return val_t(72000.0 / (t.dist + 1.5));
     }
     [[nodiscard]] static army_t wArmy(const Tile& t) noexcept {
         if (t.type == TILE_GENERAL) return t.army - t.army / 4;
@@ -262,56 +305,50 @@ class GcBot_v2 : public BasicBot {
         return {val_t(packed >> 20), pos_t(packed & 0xFFFFFU)};
     }
 
+    // --- Method Declarations ---
+
     bool hasAdjObs(pos_t i) const;
     int fogCount(pos_t i) const;
     bool adjCheap(pos_t i) const;
     void decayHiddenTile(Tile& t, bool fullTurn, bool globTurn,
                          index_t mistyFoe) const;
-    void updateMemory(const BoardView& board);
-    void computeAdjMax();
+    void updateMemory(const BoardView& board, TurnCtx& ctx);
     void runBfs(std::span<const pos_t> seeds, std::vector<pos_t>& out,
                 bool blockCity);
     void syncGenBfs(pos_t myGen);
 
-    void resetSearch();
-    bool relax(pos_t v, pos_t u, val_t nc, pos_t nd, val_t ne, pos_t nsw = 0);
-    void forwardDijkstra(pos_t st, bool halfSt = false, bool avoidBack = false);
-    void reverseDijkstra(pos_t dest, army_t maxPass, bool sweepOwn = false,
-                         int maxDist = kMaxDist - 1);
-    pos_t flushPath(pos_t st, bool rev, bool half);
-    pos_t enqueuePath(pos_t st, pos_t dest, std::span<const pos_t> parents,
-                      bool half);
-    pos_t enqueueRevPath(pos_t st, pos_t dest, bool reqMid, bool reqEnd,
-                         bool half);
-    bool shouldHalfGen(pos_t st, pos_t tgt, val_t tgtEval) const;
-    bool shouldHalfOsc(const Plan& plan) const;
-    bool tryRevDispatch(pos_t tgt, army_t maxPass, const DispatchOpts& opts);
+    void beginSearch(pos_t root, val_t army);
+    template <bool Forward>
+    bool relax(pos_t v, pos_t u, val_t cost, val_t army);
+    void forwardDijkstra(pos_t st, bool halfSt, bool avoidBack = false);
+    void reverseDijkstra(pos_t dest, int maxDist = kMaxDist - 1,
+                         bool sweepOwn = false);
+    void tracePath(pos_t src, pos_t dest, std::vector<pos_t>& out) const;
+    void commitPath(pos_t src, std::span<const pos_t> route, bool half);
+    bool dispatch(pos_t src, pos_t dest, PathCheck check, bool half = false);
+    bool shouldHalfOsc(const Plan& plan, bool duel) const;
+    bool tryRevDispatch(pos_t tgt, const DispatchOpts& opts);
 
-    bool dispatchDefense(pos_t dest, bool intercept, pos_t tDist, pos_t g,
-                         army_t selfArmy);
-    bool tryDefenselessSnipe(bool hasThreat, pos_t tDist, army_t selfArmy);
-    bool tryDefendOrSnipe(army_t selfArmy, army_t& outKeep);
-    bool tryOpening(const RankItem& self, pos_t g);
+    bool dispatchDefense(pos_t dest, bool intercept, pos_t tDist);
+    bool tryDefenselessSnipe(pos_t limit);
+    bool tryDefendOrSnipe();
+    bool tryOpening(pos_t g);
 
     val_t scoreFogScout(pos_t idx, const TurnCtx& ctx, double homePen,
                         double ambPen, val_t minBeat) const;
     val_t scoreTile(pos_t idx, const TurnCtx& ctx, val_t floorSc = -kInf) const;
-    index_t selectFocusFoe(army_t selfArmy, int aliveFoes) const;
+    index_t selectFocusFoe(const TurnCtx& ctx) const;
 
-    TurnCtx buildTurnCtx(const RankItem& self, pos_t myGen, int aliveFoes,
-                         bool hasFoe, army_t maxFoeArmy, int totalLand) const;
-    OwnSummary scanOwnTiles(pos_t myGen, army_t selfArmy, bool hasFoe);
-    SourceSet selectSources(pos_t myGen, pos_t bestWeighted, bool hasFoe);
-    Plan evaluateSource(pos_t src, bool isPrimary, const OwnSummary& ownInfo,
-                        pos_t myGen, army_t gatherThresh, TurnCtx& ctx,
-                        bool& anyLand);
-    bool tryIslandFallback(pos_t pref, bool anyLand, const OwnSummary& ownInfo,
-                           pos_t myGen, army_t selfArmy);
-    void executePlan(const Plan& chosen, const RankItem& self,
-                     const TurnCtx& ctx, const OwnSummary& ownInfo, pos_t myGen,
-                     pos_t primary, bool anyLand);
-    void calcMove(const std::vector<RankItem>& rank);
-    void updateRankTelemetry(const std::vector<RankItem>& rank);
+    void prepareScores(TurnCtx& ctx) const;
+    void scanOwnTiles(TurnCtx& ctx);
+    pos_t primarySource(const TurnCtx& ctx);
+    pos_t secondarySource(pos_t primary, const TurnCtx& ctx) const;
+    bool considerGather(Plan& plan, bool continuing, const TurnCtx& ctx) const;
+    Plan evaluateSource(pos_t src, bool isPrimary, TurnCtx& ctx);
+    bool tryIslandFallback(pos_t pref, const TurnCtx& ctx);
+    void executePlan(const Plan& chosen, const TurnCtx& ctx, pos_t primary);
+    void calcMove(TurnCtx& ctx);
+    void updateRanks(const std::vector<RankItem>& rank, TurnCtx& ctx);
     void recordExecutedMove();
 
    public:
@@ -361,6 +398,7 @@ bool GcBot_v2::adjCheap(pos_t i) const {
 
 void GcBot_v2::decayHiddenTile(Tile& t, bool fullTurn, bool globTurn,
                                index_t mistyFoe) const {
+    // Lost own tiles vanish from view; treat them as hostile in Misty Veil.
     if (t.owner == id) {
         if (mod.mistyVeil && mistyFoe >= 0 &&
             !(t.type == TILE_SWAMP && t.army <= 1)) {
@@ -380,15 +418,14 @@ void GcBot_v2::decayHiddenTile(Tile& t, bool fullTurn, bool globTurn,
         return;
     }
 
+    // Mirror engine full-turn and global-turn growth until memory goes stale.
     const int age = int(halfTurn) - t.seen;
     if (fullTurn && age <= 50) {
         if (isCity(t.type) || t.type == TILE_GENERAL)
             ++t.army;
         else if (t.type == TILE_SWAMP && t.army > 0 && --t.army == 0)
             t.owner = -1;
-        if (globTurn && t.type != TILE_DESERT && t.type != TILE_SWAMP &&
-            t.owner >= 0)
-            ++t.army;
+        if (globTurn && t.type != TILE_DESERT && t.owner >= 0) ++t.army;
     }
     if (t.type == TILE_GENERAL) {
         if (mod.leapfrog && age > 80) t.owner = -1;
@@ -400,20 +437,19 @@ void GcBot_v2::decayHiddenTile(Tile& t, bool fullTurn, bool globTurn,
     }
 }
 
-void GcBot_v2::updateMemory(const BoardView& board) {
-    const bool fullTurn = (halfTurn >= 3 && (halfTurn & 1));
-    const bool globTurn = fullTurn && ((turn - 1) % 25 == 0);
-    bool anyUnknown = false;
+void GcBot_v2::updateMemory(const BoardView& board, TurnCtx& ctx) {
+    // The view already includes growth from the just-completed half-turn.
+    const bool fullTurn = (halfTurn & 1) == 0;
+    const bool globTurn = halfTurn % 50 == 0;
     index_t mistyFoe = -1;
     if (mod.mistyVeil) {
-        for (index_t p = 0; p < P; ++p)
-            if (liveEnemy(p)) {
-                mistyFoe = p;
-                break;
-            }
+        for (index_t p = 0; p < P && mistyFoe < 0; ++p)
+            if (liveEnemy(p)) mistyFoe = p;
     }
+
     own.clear();
     foes.clear();
+    std::ranges::fill(adjMax, 0);
 
     for (pos_t idx = 0; idx < N; ++idx) {
         const TileView& view = board.tileAt(tx[idx] + 1, ty[idx] + 1);
@@ -432,58 +468,50 @@ void GcBot_v2::updateMemory(const BoardView& board) {
         } else {
             if (!t.known) {
                 t.type = view.type;
-                anyUnknown = true;
+                ctx.hasFog = true;
             }
             decayHiddenTile(t, fullTurn, globTurn, mistyFoe);
         }
 
         t.passable = !isImpassableTile(t.type) && t.type != TILE_OBSTACLE;
-        if (t.passable != oldPass || isBlockingCity(t) != oldBlocked)
-            bfsDirty = true;
-        if (t.owner == id)
+        if (t.passable != oldPass) bfsDirty = foeDirty = true;
+        if (isBlockingCity(t) != oldBlocked) bfsDirty = true;
+
+        if (t.owner == id) {
             own.push_back(idx);
-        else if (liveEnemy(t.owner))
+        } else if (liveEnemy(t.owner)) {
             foes.push_back(idx);
+            if (int(halfTurn) - t.seen <= 2)
+                for (pos_t v : nbrs[idx])
+                    adjMax[v] = std::max(adjMax[v], t.army);
+        }
     }
 
-    hasFog = anyUnknown;
-    bool anyFoeGen = false;
-    army_t maxFoe = 0;
+    // Refresh known generals and accumulate the unseen-general stall timer.
+    ctx.hasFoe = !foes.empty();
     for (index_t p = 0; p < P; ++p) {
         const pos_t g = seenGen[p];
         if (g >= 0 && tiles[g].seen == int(halfTurn) &&
             (tiles[g].type != TILE_GENERAL || tiles[g].owner != p))
             seenGen[p] = -1;
-        if (hasLiveGen(p)) anyFoeGen = true;
-        if (liveEnemy(p)) maxFoe = std::max(maxFoe, pArmy[p]);
+        if (hasLiveGen(p)) ctx.hasFoeGen = true;
     }
-    if (!anyFoeGen && hasFog && maxFoe > 0) {
-        const double step = (pArmy[id] >= army_t(maxFoe * 0.75)) ? 1.0 : 0.45;
+    if (!ctx.hasFoeGen && ctx.hasFog && ctx.maxFoeArmy > 0) {
+        const double step =
+            ctx.selfArmy >= army_t(ctx.maxFoeArmy * 0.75) ? 1.0 : 0.45;
         noGenHT = std::min(1200.0, noGenHT + step);
     } else {
-        noGenHT = std::max(0.0, noGenHT - (hasFog ? 10.0 : 40.0));
+        noGenHT = std::max(0.0, noGenHT - (ctx.hasFog ? 10.0 : 40.0));
     }
-    const pos_t myGen = seenGen[id];
-    if (!genRevealed && myGen >= 0) {
+
+    ctx.myGen = seenGen[id];
+    if (!genRevealed && ctx.myGen >= 0) {
         genRevealed = std::ranges::any_of(foes, [&](pos_t idx) {
             const int dVis =
-                mod.mistyVeil ? mdist(idx, myGen) : cheb(idx, myGen);
+                mod.mistyVeil ? mdist(idx, ctx.myGen) : cheb(idx, ctx.myGen);
             return dVis <= 1;
         });
     }
-}
-
-void GcBot_v2::computeAdjMax() {
-    if (foes.empty() && !hadAdj) return;
-    std::ranges::fill(adjMax, 0);
-    bool any = false;
-    for (pos_t idx : foes) {
-        const Tile& t = tiles[idx];
-        if (int(halfTurn) - t.seen > 2) continue;
-        any = true;
-        for (pos_t v : nbrs[idx]) adjMax[v] = std::max(adjMax[v], t.army);
-    }
-    hadAdj = any;
 }
 
 void GcBot_v2::runBfs(std::span<const pos_t> seeds, std::vector<pos_t>& out,
@@ -508,49 +536,57 @@ void GcBot_v2::runBfs(std::span<const pos_t> seeds, std::vector<pos_t>& out,
 }
 
 void GcBot_v2::syncGenBfs(pos_t myGen) {
-    if (myGen >= 0) {
-        if (bfsDirty || myGen != lastBfsGen) {
-            runBfs(std::span{&myGen, 1}, dGen, true);
-            lastBfsGen = myGen;
-            bfsDirty = false;
-        }
-    } else if (lastBfsGen >= 0 || bfsDirty) {
+    if (!bfsDirty && myGen == lastBfsGen) return;
+    if (myGen >= 0)
+        runBfs(std::span{&myGen, 1}, dGen, true);
+    else
         std::ranges::fill(dGen, kDistInf);
-        lastBfsGen = -1;
-        bfsDirty = false;
-    }
+    lastBfsGen = myGen;
+    bfsDirty = false;
 }
 
 // --- Pathfinding & Dispatch ---
 
-void GcBot_v2::resetSearch() {
-    for (Tile& t : tiles) {
+void GcBot_v2::beginSearch(pos_t root, val_t army) {
+    // Reset only cells touched by the previous search.
+    for (pos_t idx : reached) {
+        Tile& t = tiles[idx];
         t.dist = kDistInf;
         t.eval = -kInf;
         t.cost = kInf;
         t.parent = -1;
-        t.swamps = 0;
     }
+    reached.clear();
+    reached.push_back(root);
+    Tile& t = tiles[root];
+    t.dist = t.swamps = 0;
+    t.cost = 0;
+    t.eval = army;
     heap.clear();
+    heapPush(0, root);
 }
 
-bool GcBot_v2::relax(pos_t v, pos_t u, val_t nc, pos_t nd, val_t ne,
-                     pos_t nsw) {
-    Tile& nt = tiles[v];
-    if (nc > nt.cost || (nc == nt.cost && ne <= nt.eval)) return false;
-    nt.cost = nc;
-    nt.dist = nd;
-    nt.eval = ne;
-    nt.parent = u;
-    nt.swamps = nsw;
+template <bool Forward>
+bool GcBot_v2::relax(pos_t v, pos_t u, val_t cost, val_t army) {
+    Tile& t = tiles[v];
+    // In forward search, prefer paths that can continue (army >= 2) over dead
+    // ends (army <= 1) so a cheap stalling route cannot mask a live route.
+    const auto key = [](val_t c, val_t a) {
+        const int reach = Forward ? int(std::clamp<val_t>(a, 0, 2)) : 0;
+        return std::tuple{reach, -c, a};
+    };
+    if (key(cost, army) <= key(t.cost, t.eval)) return false;
+    if (t.cost == kInf) reached.push_back(v);
+    t.cost = cost;
+    t.dist = tiles[u].dist + 1;
+    t.eval = army;
+    t.parent = u;
+    if constexpr (Forward) t.swamps = tiles[u].swamps + (t.type == TILE_SWAMP);
     return true;
 }
 
 void GcBot_v2::forwardDijkstra(pos_t st, bool halfSt, bool avoidBack) {
-    resetSearch();
-    if (st < 0) return;
-    const army_t rawA = (tiles[st].owner == id) ? tiles[st].army : 0;
-    const army_t stA = halfSt ? ((rawA >> 1) + 1) : rawA;
+    const army_t stA = halfSt ? tiles[st].army / 2 + 1 : tiles[st].army;
     const army_t thresh = std::max<army_t>(6, stA / 4);
     const pos_t g = seenGen[id];
     const bool blockG = protectGen(g);
@@ -558,11 +594,7 @@ void GcBot_v2::forwardDijkstra(pos_t st, bool halfSt, bool avoidBack) {
         !blockG && mine(g) && int(halfTurn) - lastGenHalfHT <= 6 &&
         (int(halfTurn) - genReenterHT <= 10 || oscCnt >= 2);
 
-    tiles[st].dist = 0;
-    tiles[st].cost = 0;
-    tiles[st].eval = stA;
-    heapPush(0, st);
-
+    beginSearch(st, stA);
     const bool canAvoid =
         avoidBack && std::ranges::any_of(nbrs[st], [&](pos_t v) {
             return tiles[v].passable && !isRecentEdge(st, v);
@@ -575,19 +607,25 @@ void GcBot_v2::forwardDijkstra(pos_t st, bool halfSt, bool avoidBack) {
 
         for (pos_t v : nbrs[u]) {
             const Tile& nt = tiles[v];
-            if (!nt.passable) continue;
+            if (!nt.passable || (nt.eval > 1 && nt.cost <= curCost)) continue;
+            // Avoid burning over half the stack on a garrisoned neutral plain.
+            if (nt.owner < 0 && isPlain(nt.type) && nt.army > 0 &&
+                nt.army * 2 > ct.eval)
+                continue;
+
             val_t ne = ct.eval - 1;
             val_t step = 12;
             const bool loopEdge =
                 canAvoid && u == st && isRecentEdge(st, v) &&
                 !(nt.type == TILE_GENERAL && nt.owner >= 0 && nt.owner != id);
             if (loopEdge && oscCnt >= 6) continue;
+
             if (nt.owner == id) {
                 ne += nt.army;
                 step = (v == g && avoidGenReenter) ? 120
                                                    : ownStep(nt.army, thresh);
             } else {
-                const army_t raw = nt.known ? nt.army : 0;
+                const army_t raw = nt.defense();
                 ne -= raw;
                 step += (nt.type == TILE_SWAMP ? 32 : 0) +
                         (nt.type == TILE_DESERT ? 1 : 0) +
@@ -597,155 +635,108 @@ void GcBot_v2::forwardDijkstra(pos_t st, bool halfSt, bool avoidBack) {
             if (nt.type != TILE_GENERAL && ne >= 8 &&
                 adjMax[v] >= ne * 3 / 2 + 4)
                 step += 10;
-            const val_t nc = curCost + std::max<val_t>(1, step);
-            const pos_t nsw = ct.swamps + (nt.type == TILE_SWAMP ? 1 : 0);
-            if (relax(v, u, nc, ct.dist + 1, ne, nsw) && ne > 1 &&
-                !(v == g && blockG))
+
+            const val_t nc = curCost + step;
+            if (relax<true>(v, u, nc, ne) && ne > 1 && !(v == g && blockG))
                 heapPush(nc, v);
         }
     }
 }
 
-void GcBot_v2::reverseDijkstra(pos_t dest, army_t maxPass, bool sweepOwn,
-                               int maxDist) {
-    resetSearch();
-    if (dest < 0) return;
+void GcBot_v2::reverseDijkstra(pos_t dest, int maxDist, bool sweepOwn) {
     const pos_t g = seenGen[id];
     const bool blockG = protectGen(g);
-    Tile& dt = tiles[dest];
-    dt.dist = 0;
-    dt.cost = 0;
-    dt.eval = (dt.owner == id) ? dt.army : -(dt.known ? dt.army : 0);
-    if (dt.type == TILE_SWAMP && dt.owner != id) --dt.eval;
-    heapPush(0, dest);
+    const Tile& dt = tiles[dest];
+    beginSearch(dest, dt.owner == id ? dt.army : -dt.resistance());
 
     while (!heap.empty()) {
         const auto [curCost, u] = heapPop();
         const Tile& ct = tiles[u];
         if (curCost > ct.cost) continue;
 
-        const val_t pen = (u != dest && ct.owner != id && ct.known)
-                              ? std::max<army_t>(0, ct.army) * val_t(6)
+        const val_t pen = u != dest && ct.owner != id
+                              ? 6 * std::max<army_t>(0, ct.defense())
                               : 0;
         for (pos_t v : nbrs[u]) {
             const Tile& nt = tiles[v];
-            if (!nt.passable) continue;
-            val_t ne = ct.eval - 1;
-            val_t baseStep = 12;
-            if (nt.owner == id) {
-                ne += nt.army;
-                if (sweepOwn) baseStep = ownStep(nt.army, 6);
-            } else {
-                ne -= (nt.known ? nt.army : 0);
-                if (nt.type == TILE_SWAMP) --ne;
-            }
-            const val_t swCost =
-                (nt.type == TILE_SWAMP && nt.owner != id) ? 32 : 0;
-            const val_t nc =
-                curCost + std::max<val_t>(1, baseStep + pen + swCost);
-            const pos_t nd = ct.dist + 1;
-            if (relax(v, u, nc, nd, ne) && int(nd) < maxDist &&
+            if (!nt.passable || nt.cost <= curCost) continue;
+            const bool friendly = nt.owner == id;
+            const val_t ne =
+                ct.eval - 1 + (friendly ? nt.army : -nt.resistance());
+            const val_t step = friendly && sweepOwn ? ownStep(nt.army, 6) : 12;
+            const val_t nc = curCost + step + pen +
+                             (!friendly && nt.type == TILE_SWAMP ? 32 : 0);
+            if (relax<false>(v, u, nc, ne) && nt.dist < maxDist &&
                 !(v == g && blockG) &&
-                !(nt.owner != id && nt.known && nt.army > maxPass))
+                (friendly || !nt.known || nt.army <= pArmy[id]))
                 heapPush(nc, v);
         }
     }
 }
 
-pos_t GcBot_v2::flushPath(pos_t st, bool rev, bool half) {
-    if (rev) std::ranges::reverse(path);
-    pos_t cur = st;
-    bool first = true;
-    for (pos_t nxt : path) {
-        pushMove(cur, nxt, first && half);
-        first = false;
-        cur = nxt;
-    }
-    return path.front();
-}
-
-pos_t GcBot_v2::enqueuePath(pos_t st, pos_t dest,
-                            std::span<const pos_t> parents, bool half) {
-    path.clear();
-    int guard = N;
-    for (pos_t c = dest; c != st && guard-- > 0; c = parents[c]) {
-        if (c < 0 || c >= N) return st;
-        path.push_back(c);
-    }
-    return (path.empty() || guard < 0) ? st : flushPath(st, true, half);
-}
-
-pos_t GcBot_v2::enqueueRevPath(pos_t st, pos_t dest, bool reqMid, bool reqEnd,
-                               bool half) {
-    path.clear();
-    val_t army = half ? (tiles[st].army >> 1) : (tiles[st].army - 1);
-    if (army <= 0) return -1;
-    bool needFallback = false;
-    pos_t cur = st;
-    int guard = N;
-    while (cur != dest && guard-- > 0) {
-        const pos_t nxt = tiles[cur].parent;
-        if (nxt < 0 || nxt >= N) {
-            needFallback = true;
-            break;
+void GcBot_v2::tracePath(pos_t src, pos_t dest, std::vector<pos_t>& out) const {
+    // Bound parent walks by N in case saturated heap costs introduce a cycle.
+    out.clear();
+    for (pos_t v = dest; v != src; v = tiles[v].parent) {
+        if (v < 0 || out.size() >= tiles.size()) {
+            out.clear();
+            return;
         }
-        path.push_back(nxt);
-        const Tile& nt = tiles[nxt];
-        const val_t cost =
-            (nt.known ? nt.army : 0) + (nt.type == TILE_SWAMP ? 1 : 0);
-        if (nxt != dest) {
-            if (nt.owner == id)
-                army += nt.army - 1;
-            else if ((army -= cost + 1) <= 0 && reqMid) {
-                needFallback = true;
+        out.push_back(v);
+    }
+    std::ranges::reverse(out);
+}
+
+void GcBot_v2::commitPath(pos_t src, std::span<const pos_t> route, bool half) {
+    lastPos = route.empty() ? src : route.front();
+    for (pos_t next : route) {
+        pushMove(src, next, half);
+        src = next;
+        half = false;
+    }
+}
+
+bool GcBot_v2::dispatch(pos_t src, pos_t dest, PathCheck check, bool half) {
+    if (src < 0 || src == dest) return false;
+    path.clear();
+    val_t army = half ? tiles[src].army / 2 : tiles[src].army - 1;
+    pos_t v = src;
+    while (v != dest && path.size() < tiles.size()) {
+        const pos_t next = tiles[v].parent;
+        if (next < 0) break;
+        if (check == PathCheck::Capture ||
+            (check == PathCheck::Through && next != dest)) {
+            const Tile& t = tiles[next];
+            if (t.owner == id)
+                army += t.army - 1;
+            else if ((army -= t.resistance() + (next != dest)) <= 0)
                 break;
-            }
-        } else if (reqEnd && nt.owner != id && army - cost <= 0) {
-            needFallback = true;
-            break;
         }
-        cur = nxt;
+        path.push_back(next);
+        v = next;
     }
-    if (!needFallback && cur == dest && !path.empty())
-        return flushPath(st, false, half);
-
-    forwardDijkstra(st);
-    if (tiles[dest].dist >= kMaxDist || (reqEnd && tiles[dest].eval <= 0))
-        return -1;
-    path.clear();
-    guard = N;
-    for (pos_t p = dest; p != st && guard-- > 0; p = tiles[p].parent) {
-        if (p < 0 || p >= N) return -1;
-        path.push_back(p);
+    if (v != dest) {
+        // Reverse sums can cross a bottleneck; verify via forward search.
+        forwardDijkstra(src, half);
+        const bool needEnd =
+            check == PathCheck::Capture || check == PathCheck::Reinforce;
+        if (tiles[dest].dist >= kMaxDist || (needEnd && tiles[dest].eval <= 0))
+            return false;
+        tracePath(src, dest, path);
+        if (path.empty()) return false;
     }
-    return (path.empty() || guard < 0) ? -1 : flushPath(st, true, half);
+    commitPath(src, path, half);
+    return true;
 }
 
-bool GcBot_v2::shouldHalfGen(pos_t st, pos_t tgt, val_t tgtEval) const {
-    const pos_t g = seenGen[id];
-    if (g < 0 || st != g || mod.defenseless) return false;
-    const army_t genArmy = tiles[st].army;
-    if (genKeep > 1) return (genArmy - (genArmy >> 1)) >= genKeep;
-    const pos_t distFoe = dFoe[g];
-    if (duelNow
-            ? (turn < 60 || genArmy < 16 || distFoe > 14)
-            : (turn < 34 || genArmy < 12 || (distFoe > 16 && genArmy >= 55)))
-        return false;
-    if (tiles[tgt].type == TILE_SWAMP) return false;
-    if (tiles[tgt].type == TILE_GENERAL && tiles[tgt].owner != id &&
-        (duelNow || mdist(st, tgt) <= 9))
-        return false;
-    return tgtEval - ((genArmy - (genArmy >> 1)) - 1) >= 2;
-}
-
-bool GcBot_v2::shouldHalfOsc(const Plan& plan) const {
-    if (int(halfTurn) - lastOscHalfHT < 6 || plan.killGen || plan.gather ||
-        plan.src != lastTo || plan.step < 0 || tiles[plan.step].owner == id)
+bool GcBot_v2::shouldHalfOsc(const Plan& plan, bool duel) const {
+    if (int(halfTurn) - lastOscHalfHT < 6 || plan.src != lastTo ||
+        mainPath.empty() || mine(mainPath.front()))
         return false;
     const Tile& st = tiles[plan.src];
     if (st.type == TILE_SWAMP || st.army < 8) return false;
     const army_t nearFoe = nearFoeArmy(plan.src);
-    if (duelNow) {
+    if (duel) {
         if (oscCnt < 4 || st.army < 80 ||
             (nearFoe >= 2 && st.army < nearFoe * 2) ||
             (nearFoe < 2 && oscCnt < 6))
@@ -753,100 +744,76 @@ bool GcBot_v2::shouldHalfOsc(const Plan& plan) const {
     } else if (oscCnt < 2 || nearFoe < 2) {
         return false;
     }
-    return plan.eval - ((st.army - (st.army >> 1)) - 1) >= 2;
+    return plan.eval - st.halfPenalty() >= 2;
 }
 
-bool GcBot_v2::tryRevDispatch(pos_t tgt, army_t maxPass,
-                              const DispatchOpts& opts) {
-    reverseDijkstra(tgt, maxPass, true, opts.maxDist);
+bool GcBot_v2::tryRevDispatch(pos_t tgt, const DispatchOpts& opts) {
+    reverseDijkstra(tgt, opts.maxDist, true);
     const pos_t g = seenGen[id];
-    const val_t base = mine(tgt) ? tiles[tgt].army : 0;
-    const val_t need =
-        std::max<val_t>(opts.minNet, (base > 0 && opts.minNet >= 0) ? 2 : 1);
-    pos_t best = -1;
-    val_t bestSc = -kInf;
+    const bool gather = mine(tgt);
+    const val_t base = gather ? tiles[tgt].army : 0;
+    const val_t need = std::max<val_t>(1, opts.minNet);
+    const army_t minArmy = opts.siege >= 0 ? 3 : 2;
+    const int minDist = opts.siege >= 0 ? mdist(tgt, opts.siege) - 1 : 0;
+    Choice best;
 
     for (pos_t idx : own) {
         const Tile& t = tiles[idx];
         const val_t deliv = t.eval - base;
-        if (t.army < opts.minArmy || int(t.dist) > opts.maxDist ||
-            deliv < need || (opts.exclude >= 0 && t.dist == 0) ||
-            (opts.minNet >= 0 && t.dist >= 4 && deliv < t.dist) ||
-            idx == opts.exclude || (idx == lastPos && lastFrom == tgt) ||
-            (opts.minDist >= 0 && mdist(idx, opts.ref) < opts.minDist))
+        if (t.army < minArmy || t.dist > opts.maxDist || deliv < need ||
+            (opts.minNet > 0 && t.dist >= 4 && deliv < t.dist) ||
+            (idx == lastPos && lastFrom == tgt) ||
+            (minDist > 0 && mdist(idx, opts.siege) < minDist))
             continue;
-        if (idx == g &&
-            (!genOk ||
-             (genHalf && deliv - ((t.army - (t.army >> 1)) - 1) < need)))
+        if (idx == g && (!genOk || (genHalf && deliv - t.halfPenalty() < need)))
             continue;
-        const val_t sc = deliv * 100 / (t.dist + 3);
-        if (sc > bestSc) {
-            bestSc = sc;
-            best = idx;
-        }
+        best.consider(idx, deliv * 100 / (t.dist + 3));
     }
-    if (best < 0) return false;
-    const bool takeHalf =
-        (best == g && genHalf) || shouldHalfGen(best, tgt, tiles[best].eval);
-    const pos_t step =
-        enqueueRevPath(best, tgt, opts.reqMid, opts.reqEnd, takeHalf);
-    if (step < 0) return false;
-    lastPos = step;
+
+    PathCheck check = gather ? PathCheck::None : PathCheck::Capture;
+    if (opts.siege >= 0) check = PathCheck::Reinforce;
+    if (!dispatch(best.pos, tgt, check, best.pos == g && genHalf)) return false;
+    setTarget(tgt, gather);
     return true;
 }
 
 // --- Defense & Opening ---
 
-bool GcBot_v2::dispatchDefense(pos_t dest, bool intercept, pos_t tDist, pos_t g,
-                               army_t selfArmy) {
-    if (!intercept && mod.defenseless) return false;
-    const pos_t maxD =
-        intercept ? (mod.defenseless ? tDist : (tDist + 1)) : (tDist + 2);
-    reverseDijkstra(dest, selfArmy, false, maxD);
-    pos_t best = -1;
-    val_t bestSc = -kInf;
+bool GcBot_v2::dispatchDefense(pos_t dest, bool intercept, pos_t tDist) {
+    const pos_t g = seenGen[id];
+    const pos_t maxD = (intercept || tDist == 1) ? tDist : tDist + 1;
+    reverseDijkstra(dest, maxD);
+    Choice best;
     const army_t genArmy = tiles[g].army;
 
     for (pos_t idx : own) {
         const Tile& t = tiles[idx];
-        if (t.dist == 0 || t.dist >= kMaxDist || t.eval <= 0) continue;
+        if (t.dist == 0 || t.dist > maxD || t.eval <= 0) continue;
         val_t sc = -kInf;
         if (intercept) {
-            const bool halfKill = !mod.defenseless && tDist == 2 &&
-                                  genArmy >= 12 &&
-                                  (genArmy >> 1) > tiles[dest].army + 3;
-            if (t.army <= 1 || t.dist > maxD || (t.dist >= 4 && t.army < 4) ||
-                (idx == g && tDist > 1 && !halfKill))
+            // Reserve the general for adjacent threats only.
+            if (t.army <= 1 || (t.dist >= 4 && t.army < 4) ||
+                (idx == g && tDist > 1))
                 continue;
             sc = t.eval * 100 / (t.dist + 2) - (idx == g ? 200 : 0);
         } else {
+            const army_t minSend = tDist == 1 ? 1 : (t.dist <= 2 ? 2 : 4);
             const army_t need =
-                std::max<army_t>(t.dist <= 2 ? 2 : 4, genArmy / 8);
-            if (idx == g || t.army < (t.dist <= 2 ? 3 : 5) || t.dist > maxD ||
-                t.eval - genArmy < need ||
+                tDist == 1 ? 1 : std::max<army_t>(minSend, genArmy / 8);
+            if (t.army <= minSend || t.eval - genArmy < need ||
                 (tDist > 2 && t.dist == 1 && idx == lastPos && lastFrom == g))
                 continue;
             sc = (t.dist <= tDist ? 1000 : 0) + t.eval - 3 * t.dist;
         }
-        if (sc > bestSc) {
-            bestSc = sc;
-            best = idx;
-        }
+        best.consider(idx, sc);
     }
-    if (best < 0) return false;
-    const bool takeHalf = intercept && best == g && !mod.defenseless &&
-                          genArmy >= 12 &&
-                          (genArmy >> 1) >= tiles[dest].army + 2;
-    const pos_t step = enqueueRevPath(best, dest, false, false, takeHalf);
-    if (step < 0) return false;
-    lastPos = step;
-    setTarget(intercept ? dest : g);
+
+    if (!dispatch(best.pos, dest, PathCheck::None)) return false;
+    setTarget(dest);
     return true;
 }
 
-bool GcBot_v2::tryDefenselessSnipe(bool hasThreat, pos_t tDist,
-                                   army_t selfArmy) {
-    if (!mod.defenseless) return false;
+bool GcBot_v2::tryDefenselessSnipe(pos_t limit) {
     pos_t bestSrc = -1;
     pos_t bestGen = -1;
     pos_t bestDist = kDistInf;
@@ -854,13 +821,11 @@ bool GcBot_v2::tryDefenselessSnipe(bool hasThreat, pos_t tDist,
     for (index_t p = 0; p < P; ++p) {
         if (!hasLiveGen(p)) continue;
         const pos_t gp = seenGen[p];
-        reverseDijkstra(gp, selfArmy, false, hasThreat ? tDist : kMaxDist - 1);
+        reverseDijkstra(gp, limit);
         const army_t shield = std::max<army_t>(0, tiles[gp].army);
         for (pos_t idx : own) {
             const Tile& t = tiles[idx];
-            if (t.army < 2 || t.dist == 0 || t.dist >= kMaxDist ||
-                t.eval + shield <= 0 || (hasThreat && t.dist > tDist))
-                continue;
+            if (t.army < 2 || t.dist > limit || t.eval + shield <= 0) continue;
             if (t.dist < bestDist ||
                 (t.dist == bestDist && t.eval + shield > bestEval)) {
                 bestDist = t.dist;
@@ -871,21 +836,20 @@ bool GcBot_v2::tryDefenselessSnipe(bool hasThreat, pos_t tDist,
         }
     }
     if (bestSrc < 0) return false;
-    reverseDijkstra(bestGen, selfArmy);
-    const pos_t step = enqueueRevPath(bestSrc, bestGen, true, false, false);
-    if (step < 0) return false;
-    lastPos = step;
+    reverseDijkstra(bestGen);
+    if (!dispatch(bestSrc, bestGen, PathCheck::Through)) return false;
     setTarget(bestGen);
     return true;
 }
 
-bool GcBot_v2::tryDefendOrSnipe(army_t selfArmy, army_t& outKeep) {
+bool GcBot_v2::tryDefendOrSnipe() {
     const pos_t g = seenGen[id];
-    outKeep = 0;
+    genKeep = 0;
     pos_t threatPos = -1;
-    pos_t threatDist = kDistInf;
+    pos_t threatDist = kMaxDist - 1;
     double bestUrg = -1e18;
 
+    // Identify the most urgent nearby enemy and update the home reserve floor.
     if (g >= 0) {
         const army_t genArmy = tiles[g].army;
         const pos_t maxAlert = mod.defenseless ? 6 : 8;
@@ -896,19 +860,18 @@ bool GcBot_v2::tryDefendOrSnipe(army_t selfArmy, army_t& outKeep) {
             if (d <= 0 || d > maxAlert || t.army < d + 1 ||
                 int(halfTurn) - t.seen > 2)
                 continue;
-            const army_t effA =
-                std::max<army_t>(0, t.army - std::max<pos_t>(0, d - 2));
             if (mod.defenseless) {
-                if (d > 6 || (d > 2 && t.army < d + 2)) continue;
+                if (d > 2 && t.army < d + 2) continue;
             } else {
-                if (t.army < 6 || (d > 6 && t.army <= genArmy)) continue;
-                const army_t keep = army_t(effA / kDefRatio) + 3;
-                if (effA >= 6) outKeep = std::max(outKeep, keep);
-                const bool urg =
-                    (d == 1 && t.army >= genArmy - 1) ||
-                    (defHome ? (genArmy < keep)
-                             : (effA >= army_t(genArmy * kDefRatio)));
-                if (!urg) continue;
+                const bool lethal = t.army > genArmy + d;
+                if ((t.army < 6 && !lethal) || (d > 6 && t.army <= genArmy))
+                    continue;
+                const army_t power = t.army - std::max(0, d - 2);
+                const army_t keep = army_t(power / kDefRatio) + 3;
+                if (power >= 6 || lethal) genKeep = std::max(genKeep, keep);
+                if (defHome ? genArmy >= keep
+                            : power < army_t(genArmy * kDefRatio))
+                    continue;
             }
             const double urg =
                 mod.defenseless ? (1000.0 - d * 100.0 + t.army)
@@ -921,45 +884,51 @@ bool GcBot_v2::tryDefendOrSnipe(army_t selfArmy, army_t& outKeep) {
             }
         }
     }
-    const bool hasThreat = (threatPos >= 0);
-    if (tryDefenselessSnipe(hasThreat, threatDist, selfArmy)) return true;
-    if (!hasThreat) return false;
-    if (mod.slippery && threatDist > 1 && !mod.defenseless)
-        return dispatchDefense(g, false, threatDist, g, selfArmy) ||
-               dispatchDefense(threatPos, true, threatDist, g, selfArmy);
-    return dispatchDefense(threatPos, true, threatDist, g, selfArmy) ||
-           dispatchDefense(g, false, threatDist, g, selfArmy);
+
+    if (mod.defenseless) {
+        if (tryDefenselessSnipe(threatDist)) return true;
+        return threatPos >= 0 && dispatchDefense(threatPos, true, threatDist);
+    }
+    if (threatPos < 0) return false;
+
+    // Prefer reinforcing home when a chase would miss or expose home.
+    const bool reinforce = (mod.slippery && threatDist > 1) ||
+                           (threatDist <= 3 && tiles[threatPos].army >=
+                                                   tiles[g].army + threatDist);
+    const auto defend = [&](bool atHome) {
+        return dispatchDefense(atHome ? g : threatPos, !atHome, threatDist);
+    };
+    return defend(reinforce) || defend(!reinforce);
 }
 
-bool GcBot_v2::tryOpening(const RankItem& self, pos_t g) {
-    if ((self.land != 1 && !(mod.cityState && self.land == 2)) || g < 0)
+bool GcBot_v2::tryOpening(pos_t g) {
+    // Bank initial growth before expanding, grabbing adjacent free/bonus tiles.
+    const pos_t land = pLand[id];
+    if (halfTurn >= 22 || g < 0 || (land != 1 && !(mod.cityState && land == 2)))
         return false;
-    int startHT = (N <= 160 || mod.mistyVeil) ? 10 : 22;
-    for (index_t p = 0; p < P; ++p)
-        if (liveEnemy(p) && seenGen[p] >= 0 && mdist(g, seenGen[p]) <= 22)
-            startHT = 10;
-    if (int(halfTurn) >= startHT) return false;
+    if (mod.defenseless && !foes.empty()) return false;
+    if (halfTurn >= 10) {
+        if (N <= 160 || mod.mistyVeil || land > 1) return false;
+        for (index_t p = 0; p < P; ++p)
+            if (liveEnemy(p) && seenGen[p] >= 0 && mdist(g, seenGen[p]) <= 22)
+                return false;
+    }
 
     const pos_t cur =
-        (self.land == 2 && mine(lastPos) && tiles[lastPos].army > 1) ? lastPos
-                                                                     : g;
-    pos_t bestCell = -1;
-    army_t bestArmy = tiles[cur].army - 1;
+        land == 2 && mine(lastPos) && tiles[lastPos].army > 1 ? lastPos : g;
+    if (tiles[cur].army <= 1) return true;
+    pos_t best = -1;
+    army_t limit = tiles[cur].army - 1;
     for (pos_t v : nbrs[cur]) {
         const Tile& t = tiles[v];
-        if (t.passable && t.owner != id &&
-            ((isCity(t.type) && t.army < bestArmy) ||
-             (t.known && t.owner == -1 && t.army < 0 && t.army < bestArmy))) {
-            bestArmy = t.army;
-            bestCell = v;
+        if (!t.passable || t.owner == id || t.army >= limit) continue;
+        if (isCity(t.type) || (t.known && t.owner == -1 && t.army < 0)) {
+            best = v;
+            limit = t.army;
         }
     }
-    if (bestCell >= 0) {
-        pushMove(cur, bestCell);
-        lastPos = bestCell;
-    } else {
-        lastPos = cur;
-    }
+    lastPos = best >= 0 ? best : cur;
+    if (best >= 0) pushMove(cur, best);
     return true;
 }
 
@@ -969,51 +938,45 @@ val_t GcBot_v2::scoreFogScout(pos_t idx, const TurnCtx& ctx, double homePen,
                               double ambPen, val_t minBeat) const {
     const Tile& t = tiles[idx];
     const bool unk = !t.known;
+    if (!unk && (mod.mistyVeil || !hasAdjObs(idx))) return -kInf;
+
     const bool duelScout = ctx.duel && !ctx.hasFoe;
     const double fogOff = duelScout ? 3.5 : 4.0;
     const double dom = ctx.hunt;
-    const double srcPen = (ctx.srcArmy >= 30) ? (0.72 + 0.28 * dom) : 1.0;
-    const double baseCap =
-        !ctx.hasFoe ? (unk ? 65.0 : 48.0)
-                    : ((ctx.hasFoeGen ? 22.0 : (ctx.duel ? 34.0 : 28.0)) *
-                       (unk ? 1.0 : 0.85) * srcPen);
-    const double cap = baseCap + dom * (unk ? 130.0 : 85.0);
+    const double capTerm = unk ? ctx.scoutCap : ctx.borderCap;
     const pos_t distFoe = dFoe[idx];
-    const pos_t distGen = dGen[idx];
     const int huntRange = 6 + int(6.0 * dom);
-    const double hunt = (!ctx.hasFoeGen && distFoe <= huntRange &&
-                         (ctx.myGen < 0 || distGen >= 4))
-                            ? (38.0 + 58.0 * dom) * (huntRange + 1 - distFoe) /
-                                  double(huntRange + 1)
-                            : 0.0;
-    const double capTerm = std::min(cap, (3.5 + 2.5 * dom) * ctx.sqSelf);
+    const double hunt =
+        (!ctx.hasFoeGen && distFoe <= huntRange && dGen[idx] >= 4)
+            ? (38.0 + 58.0 * dom) * (huntRange + 1 - distFoe) /
+                  double(huntRange + 1)
+            : 0.0;
     const double homeW = 0.5 * (1.0 - 0.85 * dom);
     const double effDist = t.dist * (1.0 - 0.35 * dom) + fogOff;
-    const double maxFgBonus =
-        std::max(duelScout ? 18.0 : 7.5, 9.0 * (1.5 + 2.5 * dom));
-    const double fgUb = capTerm + maxFgBonus - homeW * homePen - ambPen + hunt;
-    const val_t ub = val_t(std::max(1.0, fgUb) * 100.0 / effDist);
-    if (ub <= minBeat || !(unk || (!mod.mistyVeil && hasAdjObs(idx))))
-        return minBeat;
 
-    const int fgCnt = fogCount(idx);
-    const double baseBonus =
-        duelScout ? (fgCnt * 2.0) : (std::min(5, fgCnt) * 1.5);
-    const double fgBonus = (dom > 0.0)
-                               ? std::max(baseBonus, fgCnt * (1.5 + 2.5 * dom))
-                               : baseBonus;
-    const double fg = capTerm + fgBonus - homeW * homePen - ambPen + hunt;
-    return val_t(std::max(1.0, fg) * 100.0 / effDist);
+    const auto score = [&](int count) {
+        const double base = duelScout ? count * 2.0 : std::min(5, count) * 1.5;
+        const double bonus =
+            dom > 0.0 ? std::max(base, count * (1.5 + 2.5 * dom)) : base;
+        const double value = capTerm + bonus - homeW * homePen - ambPen + hunt;
+        return val_t(std::max(1.0, value) * 100.0 / effDist);
+    };
+
+    // Prune using the max fog reveal (9 cells, or 1 in Misty Veil).
+    if (score(mod.mistyVeil ? 1 : 9) < minBeat) return -kInf;
+    return score(fogCount(idx));
 }
 
 val_t GcBot_v2::scoreTile(pos_t idx, const TurnCtx& ctx, val_t floorSc) const {
     const Tile& t = tiles[idx];
-    const bool isFoe = (t.owner >= 0 && t.owner != id);
-    const army_t rawDef = (t.owner == id) ? 0 : (t.known ? t.army : 0);
-    const army_t defPos = std::max<army_t>(0, rawDef);
-    if (killableGen(t)) return val_t(72000.0 / (t.dist + 1.5));
+    if (killableGen(t)) return captureScore(t);
 
+    const bool isFoe = t.owner >= 0;
+    const army_t rawDef = t.defense();
+    const army_t defPos = std::max<army_t>(0, rawDef);
     const pos_t distGen = dGen[idx];
+
+    // Base value and capture cost by terrain type.
     double val = ctx.plainVal;
     double cost = defPos * 0.5;
     if (t.type == TILE_GENERAL && isFoe) {
@@ -1021,9 +984,7 @@ val_t GcBot_v2::scoreTile(pos_t idx, const TurnCtx& ctx, val_t floorSc) const {
                   ? (125.0 + std::min(80.0, pLand[t.owner] * 2.0) +
                      std::max(-45.0, t.eval * 0.45))
                   : -35.0;
-        if (!ctx.duel && ctx.focusFoe >= 0 && t.owner == ctx.focusFoe &&
-            val > 0.0)
-            val += 18.0;
+        if (t.owner == focusFoe && val > 0.0) val += 18.0;
         cost = std::min(defPos * 0.5, 5.0 * sqd(defPos));
     } else if (isCity(t.type)) {
         const double cheap =
@@ -1035,102 +996,97 @@ val_t GcBot_v2::scoreTile(pos_t idx, const TurnCtx& ctx, val_t floorSc) const {
               (ctx.largeMap ? 18.0 : 0.0) + (ctx.toGlob > 14 ? 12.0 : 0.0) +
               (isFoe ? 55.0 : 0.0);
         if (t.eval > 0)
-            val += 38.0 * std::min<val_t>(4, t.eval) / 4.0;
+            val += 9.5 * std::min<val_t>(4, t.eval);
         else if (ctx.selfArmy >= army_t(defPos * 1.45) && t.eval >= -30)
-            val += std::max(-40.0, t.eval * 0.75);
+            val += t.eval * 0.75;
         else
             val += -45.0 + std::max(-90.0, t.eval * 1.5);
         const double cityDamp = std::max(ctx.aggro, ctx.hunt);
-        if (!isFoe && defPos >= 16 && cityDamp > 0.0 && val > 0.0)
-            val *= (1.0 - 0.55 * cityDamp);
+        if (!isFoe && defPos >= 16 && val > 0.0) val *= (1.0 - 0.55 * cityDamp);
         cost = 85.0 * defPos / (ctx.selfArmy + 20.0) + 2.5 * sqd(defPos);
     } else if (t.type == TILE_SWAMP) {
         val = ctx.swampVal;
         cost = 3.0 * sqd(defPos);
     } else {
         if (t.type == TILE_DESERT) val -= 4.0;
-        if (!isFoe && t.type == TILE_PLAIN && ctx.toGlob <= 8 && defPos <= 2)
-            val += 35.0 / (ctx.toGlob + 1.0);
+        if (!isFoe && t.type == TILE_PLAIN && defPos <= 2)
+            val += ctx.growthBonus;
     }
 
+    // Enemy territory raid, fog-trail pursuit, and home-perimeter defense.
     if (isFoe && t.type != TILE_GENERAL) {
+        const bool raid = t.eval > 0 && ctx.srcArmy >= 7 && !mod.mistyVeil;
+        if (raid) val += 75.0;
         const double combatTerm =
             (t.eval > 0) ? 18.0
                          : (ctx.selfArmy >= army_t(defPos * 1.2)
                                 ? (-12.0 - std::min(30.0, -t.eval * 0.65))
                                 : -35.0);
         val += 26.0 + (ctx.duel ? 16.0 : 0.0) + combatTerm;
-        if (ctx.toGlob <= 8 && !isCity(t.type) && defPos <= 3 && t.eval > 0)
-            val += 35.0 / (ctx.toGlob + 1.0);
-        if (!ctx.duel && t.owner < P) {
+        if (!isCity(t.type) && defPos <= 3 && t.eval > 0)
+            val += ctx.growthBonus;
+        if (!ctx.duel && validPlayer(t.owner)) {
             const army_t opp = pArmy[t.owner];
             if (opp > 0 && opp <= army_t(ctx.selfArmy * 1.15))
                 val += 18.0;
             else if (opp > army_t(ctx.selfArmy * 1.7) && distGen > 7)
                 val -= 16.0;
-            if (ctx.focusFoe >= 0 && t.owner == ctx.focusFoe) val += 14.0;
+            if (t.owner == focusFoe) val += 14.0;
         }
-        if (distGen < 7) val += (7 - distGen) * 9.0;
-        if (!ctx.hasFoeGen && ctx.hasFog && t.eval > 0 && !mod.mistyVeil) {
-            const bool probeOk = (ctx.duel || ctx.smallFfa) && t.eval >= 16 &&
-                                 ctx.selfArmy >= 90;
-            const double foeFogW = (probeOk ? 2.0 : 0.0) + 6.0 * ctx.hunt;
-            if (foeFogW > 0.0) {
-                const int fg = fogCount(idx);
-                if (fg > 0) {
-                    val += fg * foeFogW;
-                } else if (isCity(t.type) && t.known && ctx.hunt > 0.0 &&
-                           val > 0.0) {
-                    const double citySat =
-                        std::clamp(double(ctx.cities - 8) / 6.0, 0.0, 1.0);
-                    val *= (1.0 - 0.40 * ctx.hunt * citySat);
-                }
+        if (distGen < 4) val += (4 - distGen) * 10.0;
+        if (raid && ctx.hasFog && !hasLiveGen(t.owner)) {
+            const int fg = fogCount(idx);
+            if (fg > 0) {
+                val += (18.0 + 6.0 * ctx.hunt) * fg;
+            } else if (isCity(t.type) && t.known && ctx.hunt > 0.0 &&
+                       val > 0.0) {
+                const double citySat =
+                    std::clamp(double(ctx.cities - 8) / 6.0, 0.0, 1.0);
+                val *= (1.0 - 0.40 * ctx.hunt * citySat);
             }
         }
-        if (ctx.smallFfa && !ctx.genRevealed && !mod.crystalClear &&
-            !mod.mistyVeil && !mod.slippery && !mod.fadingSmog &&
-            ctx.myGen >= 0 && t.army >= 2) {
+        if (ctx.guardHome && t.army >= 2) {
             const int cd = cheb(idx, ctx.myGen);
             if (cd <= 3) val += (4 - cd) * 18.0;
         }
         if (!isCity(t.type)) cost = 3.0 * sqd(defPos);
     }
 
+    // Opening expansion: prefer open frontiers and avoid boxing in home.
     if (turn < 25) {
-        if (t.dist == 1 &&
+        if (t.eval > 0 && t.dist == 1 &&
             (isPlain(t.type) || (isCity(t.type) && t.army <= 15))) {
             int openNb = 0;
             for (pos_t v : nbrs[idx])
                 if (tiles[v].passable && tiles[v].owner != id) ++openNb;
             val += 18.0 + 4.0 * openNb;
+            if (t.eval > 1 && openNb <= 1) val -= 24.0;
+            if (isPlain(t.type)) val += 3.0 * fogCount(idx);
         }
         if (ctx.myGen >= 0 && ctx.src != ctx.myGen &&
             mdist(idx, ctx.myGen) == 1 && !isCity(t.type))
             val -= 28.0;
     }
 
+    // Route modifiers: ambush risk, pickup synergy, swamps, and home distance.
     const double ambPen =
         (t.type != TILE_GENERAL && !isCity(t.type) && t.eval >= 8 &&
          distGen > 4 && adjMax[idx] >= t.eval * 3 / 2 + 4)
             ? std::min(38.0, t.eval * 1.2)
             : 0.0;
-    const val_t pickup = std::min<val_t>(
-        2000, std::max<val_t>(0, t.eval + rawDef + t.dist - ctx.srcArmy));
-    const double stackReady =
-        (ctx.maxFoeArmy > 0 && ctx.srcArmy >= ctx.maxFoeArmy)
-            ? 1.0
-            : std::clamp(double(ctx.srcArmy - 200) / 200.0, 0.0, 1.0);
-    const double pickW = 3.5 - (ctx.hasFoe ? 1.8 : 2.5) * ctx.hunt * stackReady;
-    if (t.swamps > 0) cost += t.swamps * 6.0;
+    const val_t pickup =
+        std::clamp<val_t>(t.eval + rawDef + t.dist - ctx.srcArmy, 0, 2000);
+    cost += t.swamps * 6.0;
+    if (rawDef < 0) val += 12.0 * sqd(-rawDef);
     const double homePen = (turn >= 25 && distGen < kDistInf)
-                               ? 5.5 * sqd(distGen) * ctx.invSqMap
+                               ? 5.5 * sqd(distGen) * invSqMap
                                : 0.0;
     const double homeScale =
         isFoe ? (t.type == TILE_GENERAL ? (1.0 - 0.75 * ctx.aggro)
                                         : (1.0 - 0.60 * ctx.hunt))
               : 1.0;
-    const double gross =
-        val + pickW * sqd(pickup) - cost - homeScale * homePen - ambPen;
+    const double gross = val + ctx.pickWeight * sqd(pickup) - cost -
+                         homeScale * homePen - ambPen;
     val_t best = (gross > 0.0) ? val_t(gross * 100.0 / (t.dist + 4.0))
                                : val_t(gross * 10.0 - t.dist * 10.0);
 
@@ -1140,21 +1096,19 @@ val_t GcBot_v2::scoreTile(pos_t idx, const TurnCtx& ctx, val_t floorSc) const {
     return best;
 }
 
-index_t GcBot_v2::selectFocusFoe(army_t selfArmy, int aliveFoes) const {
-    if (duelNow || aliveFoes > 3 || mod.mistyVeil || mod.fadingSmog) return -1;
-    std::vector<int> contactCnt(P, 0);
+index_t GcBot_v2::selectFocusFoe(const TurnCtx& ctx) const {
+    if (!ctx.smallFfa || !ctx.hasFoe || mod.mistyVeil || mod.fadingSmog)
+        return -1;
+    const army_t selfArmy = ctx.selfArmy;
     std::vector<pos_t> minDGen(P, kDistInf);
     for (pos_t idx : foes) {
         const index_t p = tiles[idx].owner;
-        if (validPlayer(p) && alive[p]) {
-            ++contactCnt[p];
-            minDGen[p] = std::min(minDGen[p], dGen[idx]);
-        }
+        minDGen[p] = std::min(minDGen[p], dGen[idx]);
     }
     index_t bestP = -1;
     double bestSc = 5.0;
     for (index_t p = 0; p < P; ++p) {
-        if (!liveEnemy(p) || contactCnt[p] == 0 || minDGen[p] > 18) continue;
+        if (minDGen[p] > 18) continue;
         const bool knownGen = hasLiveGen(p);
         const bool weakGen =
             knownGen && tiles[seenGen[p]].army <= army_t(selfArmy * 0.65);
@@ -1179,153 +1133,110 @@ index_t GcBot_v2::selectFocusFoe(army_t selfArmy, int aliveFoes) const {
 
 // --- Turn Planner & Execution ---
 
-GcBot_v2::TurnCtx GcBot_v2::buildTurnCtx(const RankItem& self, pos_t myGen,
-                                         int aliveFoes, bool hasFoe,
-                                         army_t maxFoeArmy,
-                                         int totalLand) const {
-    TurnCtx ctx;
-    ctx.selfArmy = self.army;
-    ctx.maxFoeArmy = maxFoeArmy;
-    ctx.duel = duelNow;
-    ctx.smallFfa = !duelNow && aliveFoes <= 3;
-    ctx.largeMap = (N >= 600);
-    ctx.hasFoe = hasFoe;
-    for (index_t p = 0; p < P; ++p)
-        if (hasLiveGen(p)) {
-            ctx.hasFoeGen = true;
-            break;
-        }
-    ctx.hasFog = hasFog;
-    ctx.genRevealed = genRevealed;
-    ctx.invSqMap = 1.0 / std::sqrt(std::max(1.0, std::sqrt(double(N)) / 20.0));
-    ctx.toGlob =
-        (turn % 25 == 0) ? ((halfTurn & 1) ? 0 : 25) : (25 - int(turn % 25));
-    ctx.strength = std::log(std::min<army_t>(3000, self.army) + 1.0);
-    ctx.sqSelf = std::sqrt(double(self.army));
+void GcBot_v2::prepareScores(TurnCtx& ctx) const {
+    ctx.largeMap = N >= 600;
+    ctx.guardHome = ctx.smallFfa && ctx.myGen >= 0 && !genRevealed &&
+                    !mod.mistyVeil && !mod.slippery && !mod.fadingSmog;
+    ctx.toGlob = int(50 - halfTurn % 50) / 2;
+    if (ctx.toGlob <= 8) ctx.growthBonus = 35.0 / (ctx.toGlob + 1.0);
+    ctx.strength = std::log(std::min<army_t>(3000, ctx.selfArmy) + 1.0);
     ctx.plainVal = 52.0 - 4.5 * ctx.strength;
     ctx.swampVal = -320.0 + 32.0 * ctx.strength;
-    if (self.army >= 300 && maxFoeArmy > 0) {
-        const double sizeF =
-            std::clamp(double(self.army - 300) / 500.0, 0.0, 1.0);
-        const double lead = double(self.army) / double(maxFoeArmy);
-        const double leadMin = ctx.largeMap ? 1.25 : 1.55;
-        const double leadF = std::clamp((lead - leadMin) / 0.85, 0.0, 1.0);
-        ctx.aggro = leadF * sizeF;
-        if (!ctx.hasFoeGen && ctx.hasFog) {
-            const double stallReady =
-                std::clamp(double(self.army - 300) / 100.0, 0.0, 1.0);
-            const double occ =
-                double(totalLand) / double(std::max<pos_t>(1, N));
-            const double boardSat =
-                (self.army >= army_t(maxFoeArmy * 0.75))
-                    ? std::clamp((occ - 0.36) / 0.26, 0.0, 1.0)
-                    : 0.0;
-            const double stallF =
-                std::clamp((noGenHT - 500.0) / 600.0, 0.0, 1.0);
-            ctx.hunt =
-                std::max(ctx.aggro, std::max(boardSat, stallF) * stallReady);
-        }
+
+    // Scale aggression and fog-hunting thresholds by per-player board area.
+    const army_t maxFoeArmy = ctx.maxFoeArmy;
+    const double perPlayer = double(N) / double(ctx.aliveFoes + 1);
+    const double armyFloor = std::clamp(perPlayer * 2.0, 70.0, 300.0);
+    ctx.armyFloor = armyFloor;
+    if (double(ctx.selfArmy) < armyFloor || maxFoeArmy <= 0) return;
+
+    const double sizeF = std::clamp(
+        (double(ctx.selfArmy) - armyFloor) / (armyFloor * 5.0 / 3.0), 0.0, 1.0);
+    const double lead = double(ctx.selfArmy) / double(maxFoeArmy);
+    const double leadMin = ctx.largeMap ? 1.25 : 1.55;
+    const double leadF = std::clamp((lead - leadMin) / 0.85, 0.0, 1.0);
+    ctx.aggro = leadF * sizeF;
+
+    if (!ctx.hasFoeGen && ctx.hasFog) {
+        const double stallReady = std::clamp(
+            (double(ctx.selfArmy) - armyFloor) / (armyFloor / 3.0), 0.0, 1.0);
+        const double occ = double(ctx.totalLand) / N;
+        const double boardSat = (ctx.selfArmy >= army_t(maxFoeArmy * 0.75))
+                                    ? std::clamp((occ - 0.36) / 0.26, 0.0, 1.0)
+                                    : 0.0;
+        const double noGenFloor = std::clamp(perPlayer * 3.5, 220.0, 500.0);
+        const double stallF =
+            std::clamp((noGenHT - noGenFloor) / 600.0, 0.0, 1.0);
+        ctx.hunt = std::max(ctx.aggro, std::max(boardSat, stallF) * stallReady);
     }
-    ctx.myGen = myGen;
-    ctx.focusFoe = focusFoe;
-    return ctx;
 }
 
-GcBot_v2::OwnSummary GcBot_v2::scanOwnTiles(pos_t myGen, army_t selfArmy,
-                                            bool hasFoe) {
-    OwnSummary summary;
-    pos_t bestFrontDist = hasFoe ? kDistInf : -1;
-    army_t bestFrontArmy = 0;
-    army_t bestWeightedVal = 0;
-    army_t bestNonGenVal = 0;
-    const army_t minFrontArmy = std::max<army_t>(8, selfArmy / 12);
+void GcBot_v2::scanOwnTiles(TurnCtx& ctx) {
+    const pos_t g = ctx.myGen;
+    const army_t minFront = std::max<army_t>(8, ctx.selfArmy / 12);
+    Choice weighted, field;
+    std::pair<int, army_t> front{-kDistInf, 0};
 
     for (pos_t idx : own) {
         const Tile& t = tiles[idx];
-        if (isCity(t.type)) ++summary.cities;
-        if (t.army > summary.bestRaw) summary.bestRaw = t.army;
+        if (isCity(t.type)) ++ctx.cities;
+        ctx.bestRaw = std::max(ctx.bestRaw, t.army);
         if (t.army < 2) continue;
 
-        const army_t w = wArmy(t);
-        if (w > bestWeightedVal) {
-            bestWeightedVal = w;
-            summary.bestWeighted = idx;
-        }
-        if (idx != myGen && w > bestNonGenVal) {
-            bestNonGenVal = w;
-            summary.bestNonGen = idx;
-        }
-        if (t.army >= minFrontArmy && !(hasFoe && idx == myGen)) {
-            const pos_t d = hasFoe ? dFoe[idx] : dGen[idx];
-            const bool better =
-                hasFoe ? (d < bestFrontDist ||
-                          (d == bestFrontDist && t.army > bestFrontArmy))
-                       : (d < kDistInf &&
-                          (d > bestFrontDist ||
-                           (d == bestFrontDist && t.army > bestFrontArmy)));
-            if (better) {
-                bestFrontDist = d;
-                bestFrontArmy = t.army;
-                summary.front = idx;
-            }
+        const army_t weight = wArmy(t);
+        weighted.consider(idx, weight);
+        if (idx != g) field.consider(idx, weight);
+        if (t.army < minFront ||
+            (ctx.hasFoe ? idx == g : dGen[idx] == kDistInf))
+            continue;
+        // Prefer the stack nearest an enemy, or farthest from home in fog.
+        const auto key = std::pair{ctx.hasFoe ? -dFoe[idx] : dGen[idx], t.army};
+        if (key > front) {
+            front = key;
+            ctx.front = idx;
         }
     }
+    ctx.bestNonGen = field.pos;
+    ctx.bestWeighted = weighted.pos;
 
-    genOk = false;
-    genHalf = false;
-    if (mine(myGen)) {
-        const army_t ga = tiles[myGen].army;
-        genHalf = !mod.defenseless && genKeep > 1;
-        genOk = mod.defenseless || (genKeep <= 1 && ga >= 2) ||
-                (ga >= 4 && (ga - (ga >> 1)) >= genKeep);
-    }
-    if (hasFoe && summary.front < 0 && genOk && mine(myGen) &&
-        tiles[myGen].army >= minFrontArmy)
-        summary.front = myGen;
-    if (!genOk &&
-        (!mine(summary.bestNonGen) || tiles[summary.bestNonGen].army < 2) &&
-        mine(myGen) && tiles[myGen].army >= 8) {
-        genOk = true;
-        genHalf = true;
-        summary.bestWeighted = myGen;
-    }
+    // Decide whether the general may move and whether it must keep a reserve.
+    const army_t home = mine(g) ? tiles[g].army : 0;
+    genHalf = protectGen(g);
+    genOk = mine(g) && (mod.defenseless || (!genHalf && home >= 2) ||
+                        (home >= 4 && home - home / 2 >= genKeep));
+    if (ctx.hasFoe && ctx.front < 0 && genOk && home >= minFront) ctx.front = g;
+    if (home >= 8 && genKeep < home && field.pos < 0) genOk = true;
     if (!genOk) {
-        summary.bestWeighted = summary.bestNonGen;
-        if (summary.front == myGen) summary.front = -1;
+        ctx.bestWeighted = field.pos;
+        if (ctx.front == g) ctx.front = -1;
     }
-    return summary;
 }
 
-GcBot_v2::SourceSet GcBot_v2::selectSources(pos_t myGen, pos_t bestWeighted,
-                                            bool hasFoe) {
+pos_t GcBot_v2::primarySource(const TurnCtx& ctx) {
+    const pos_t myGen = ctx.myGen;
     const int pivotLim = 6 + ((int(id) + int(turn >> 3)) & 3);
     if (oscCnt >= pivotLim && lastPos >= 0) {
+        // Break prolonged loops by pivoting to a distant secondary stack.
         stallPos = lastPos;
         stallCD = 8;
         oscCnt = 0;
         recentEdges.fill({-1, -1});
         clearTarget();
-        pos_t altFront = -1;
-        army_t altW = 0;
+        Choice alt;
         for (pos_t idx : own) {
             const Tile& t = tiles[idx];
-            if (t.army < 6 || mdist(idx, stallPos) < 4 ||
-                (idx == myGen && !genOk))
-                continue;
-            const army_t w = wArmy(t);
-            if (w > altW) {
-                altW = w;
-                altFront = idx;
-            }
+            if (t.army >= 6 && mdist(idx, stallPos) >= 4 &&
+                (idx != myGen || genOk))
+                alt.consider(idx, wArmy(t));
         }
-        if (altFront >= 0) lastPos = altFront;
+        if (alt.pos >= 0) lastPos = alt.pos;
     }
 
     pos_t primary = lastPos;
     if (!mine(primary) || tiles[primary].army < 2 ||
         (primary == myGen && !genOk) ||
         (!prevGather && tiles[primary].army <= 4 && !adjCheap(primary))) {
-        primary = bestWeighted;
+        primary = ctx.bestWeighted;
         clearTarget();
     }
     if (turn < 25 && genOk && myGen >= 0 && primary != myGen &&
@@ -1333,200 +1244,171 @@ GcBot_v2::SourceSet GcBot_v2::selectSources(pos_t myGen, pos_t bestWeighted,
         primary = myGen;
         clearTarget();
     }
+    return primary;
+}
 
-    SourceSet srcs;
-    if (!mine(primary) || tiles[primary].army < 2 ||
-        (primary == myGen && !genOk))
-        return srcs;
-
-    srcs.items[srcs.count++] = primary;
-    if (turn >= 25) {
-        const army_t pa = tiles[primary].army;
-        const army_t minAlt =
-            (pa <= 3) ? 5 : (pa < 45 ? 10 : std::max<army_t>(14, pa / 3));
-        pos_t alt = -1;
-        val_t bestAlt = -1;
-        for (pos_t idx : own) {
-            const Tile& t = tiles[idx];
-            if (idx == primary || t.army < minAlt ||
-                (stallCD > 0 && stallPos >= 0 && mdist(idx, stallPos) <= 2) ||
-                (idx == myGen && (!genOk || lastFrom == myGen)))
-                continue;
-            const val_t w =
-                (idx == myGen && genHalf) ? (t.army >> 1) : wArmy(t);
-            const val_t sc =
-                (hasFoe && dFoe[idx] < kDistInf)
-                    ? (w * (mdist(idx, primary) >= 4 ? 120 : 100) /
-                       (dFoe[idx] + 6))
-                    : (w * (10 + std::min(12, mdist(idx, primary))));
-            if (sc > bestAlt) {
-                bestAlt = sc;
-                alt = idx;
-            }
-        }
-        if (alt >= 0) srcs.items[srcs.count++] = alt;
+pos_t GcBot_v2::secondarySource(pos_t primary, const TurnCtx& ctx) const {
+    if (turn < 25) return -1;
+    const army_t pa = tiles[primary].army;
+    const army_t minAlt = pa <= 3 ? 5 : (pa < 45 ? 10 : pa / 3);
+    Choice alt;
+    for (pos_t idx : own) {
+        const Tile& t = tiles[idx];
+        if (idx == primary || t.army < minAlt ||
+            (stallPos >= 0 && mdist(idx, stallPos) <= 2) ||
+            (idx == ctx.myGen && (!genOk || lastFrom == idx)))
+            continue;
+        const val_t w = idx == ctx.myGen && genHalf ? t.army / 2 : wArmy(t);
+        const int d = mdist(idx, primary);
+        alt.consider(idx, ctx.hasFoe && dFoe[idx] < kDistInf
+                              ? w * (d >= 4 ? 120 : 100) / (dFoe[idx] + 6)
+                              : w * (10 + std::min(12, d)));
     }
-    return srcs;
+    return alt.pos;
+}
+
+bool GcBot_v2::considerGather(Plan& plan, bool continuing,
+                              const TurnCtx& ctx) const {
+    const pos_t src = plan.src;
+    const pos_t dest = continuing ? prevTgt : ctx.front;
+    if (dest < 0 || (dest == ctx.myGen && genHalf && genOk)) return false;
+    const Tile& t = tiles[dest];
+    if (t.dist >= kMaxDist || t.dist < (continuing ? 1 : 2)) return false;
+
+    const val_t delivered = t.eval - t.army;
+    if (!continuing) {
+        if (turn < 40) return false;
+        const army_t army = tiles[src].army;
+        const army_t solo = ctx.hasFoe
+                                ? std::max<army_t>(army_t(ctx.armyFloor * 0.40),
+                                                   ctx.maxFoeArmy * 3 / 4)
+                                : army_t(ctx.armyFloor * 0.27);
+        if (army >= solo && (ctx.hasFoe ? ctx.aggro : ctx.hunt) >= 0.45)
+            return false;
+        // Enforce forward DAG progress: toward enemies, or outward from home.
+        if (ctx.hasFoe) {
+            if (dFoe[dest] + 2 > dFoe[src]) return false;
+        } else if (turn < 42 || dGen[src] + 2 > dGen[dest]) {
+            return false;
+        }
+        if (t.army * 2 < army && !(ctx.hasFoe && dFoe[dest] <= 2)) return false;
+        const army_t need = ctx.duel ? std::max<army_t>(14, ctx.selfArmy / 8)
+                                     : std::max<army_t>(8, ctx.selfArmy / 12);
+        if (delivered < need) return false;
+    } else if (delivered < 2) {
+        return false;
+    }
+
+    const double value = 32.0 + 4.2 * sqd(std::min<val_t>(delivered, 2000));
+    const val_t score = val_t(value * 100.0 / (t.dist + 4.0));
+    if (score + (continuing ? kSwitchPen + 150 : 0) <= plan.target.score)
+        return false;
+    plan.target = {dest, score};
+    return true;
 }
 
 GcBot_v2::Plan GcBot_v2::evaluateSource(pos_t src, bool isPrimary,
-                                        const OwnSummary& ownInfo, pos_t myGen,
-                                        army_t gatherThresh, TurnCtx& ctx,
-                                        bool& anyLand) {
-    const bool srcHalf = (src == myGen && genKeep > 1);
-    ctx.src = src;
-    ctx.srcArmy = srcHalf ? ((tiles[src].army >> 1) + 1) : tiles[src].army;
-    forwardDijkstra(src, srcHalf, oscCnt >= 4 && src == lastTo);
-
+                                        TurnCtx& ctx) {
     Plan plan;
     plan.src = src;
-    val_t safeSc = -kInf;
-    val_t bestSwSc = -kInf;
-    pos_t bestSwamp = -1;
-    bool hasLand = false;
-    const bool onSwamp = (tiles[src].type == TILE_SWAMP);
-    const bool allowSwamp =
-        (ownInfo.cities <= 4 && (turn >= 45 || ctx.srcArmy >= 260)) ||
-        ctx.srcArmy >= (onSwamp ? 700 : 950);
+    plan.half = src == ctx.myGen && genHalf;
+    forwardDijkstra(src, plan.half, oscCnt >= 4 && src == lastTo);
 
-    for (pos_t idx = 0; idx < N; ++idx) {
+    // Derive source-dependent pickup and fog-scouting weights.
+    ctx.src = src;
+    ctx.srcArmy = tiles[src].eval;
+    const double stackFloor = ctx.armyFloor * (2.0 / 3.0);
+    const double stackReady =
+        (ctx.maxFoeArmy > 0 && ctx.srcArmy >= ctx.maxFoeArmy)
+            ? 1.0
+            : std::clamp((double(ctx.srcArmy) - stackFloor) / stackFloor, 0.0,
+                         1.0);
+    ctx.pickWeight = 3.5 - (ctx.hasFoe ? 1.8 : 2.5) * ctx.hunt * stackReady;
+    const double limit =
+        (3.5 + 2.5 * ctx.hunt) * std::sqrt(double(ctx.selfArmy));
+    const double penalty = ctx.srcArmy >= 30 ? 0.72 + 0.28 * ctx.hunt : 1.0;
+    const double base = ctx.hasFoeGen ? 22.0 : (ctx.duel ? 34.0 : 28.0);
+    const double scout = ctx.hasFoe ? base * penalty : 65.0;
+    const double border = ctx.hasFoe ? base * 0.85 * penalty : 48.0;
+    ctx.scoutCap = std::min(scout + 130.0 * ctx.hunt, limit);
+    ctx.borderCap = std::min(border + 85.0 * ctx.hunt, limit);
+
+    Choice safe, swamp, capture;
+    bool hasLand = false;
+    const bool onSwamp = tiles[src].type == TILE_SWAMP;
+    const bool allowSwamp =
+        (ctx.cities <= 4 && (turn >= 45 || ctx.srcArmy >= 260)) ||
+        ctx.srcArmy >= (onSwamp ? 700 : 950);
+    const int swampMin = ctx.cities <= 4 ? 200 : (onSwamp ? 600 : 800);
+    const bool probe = ctx.hunt >= 0.45 &&
+                       (ctx.srcArmy >= 2000 || ctx.selfArmy >= ctx.maxFoeArmy);
+
+    for (pos_t idx : reached) {
         const Tile& t = tiles[idx];
-        if (t.dist >= kMaxDist || t.owner == id || !t.passable) continue;
-        if (t.type == TILE_SWAMP && t.owner == -1) {
-            if (allowSwamp) {
-                const bool adjObs = !mod.mistyVeil && hasAdjObs(idx);
-                const val_t minEval = std::max<val_t>(
-                    ownInfo.cities <= 4 ? 200 : (onSwamp ? 600 : 800),
-                    val_t(t.swamps) * 6 + 120);
-                if ((!t.known || adjObs) && t.eval >= minEval) {
-                    const val_t swSc = (adjObs ? 2000 : 1000) -
-                                       val_t(t.dist) * 20 +
-                                       val_t(fogCount(idx)) * 15 +
-                                       (isPrimary && idx == prevTgt ? 250 : 0);
-                    if (swSc > bestSwSc) {
-                        bestSwSc = swSc;
-                        bestSwamp = idx;
-                    }
-                    const bool probeSwamp =
-                        (adjObs ||
-                         (!t.known && t.swamps <= 2 && dFoe[idx] <= 4)) &&
-                        (ctx.srcArmy >= 2000 || ctx.selfArmy >= ctx.maxFoeArmy);
-                    if (probeSwamp && ctx.hunt >= 0.45) {
-                        const val_t floorSc =
-                            std::min(plan.killGen ? kInf : plan.score, safeSc);
-                        const val_t sc = scoreFogScout(
-                            idx, ctx, 0.0, double(t.swamps) * 3.0, floorSc);
-                        if (!plan.killGen && sc > plan.score) {
-                            plan.score = sc;
-                            plan.tgt = idx;
-                        }
-                        if (sc > safeSc) {
-                            safeSc = sc;
-                            plan.safe = idx;
-                            plan.safeEval = t.eval;
-                        }
-                    }
-                }
-            }
+        if (t.dist >= kMaxDist || t.owner == id) continue;
+        if (killableGen(t) && (ctx.duel || src != ctx.myGen || t.dist <= 10 ||
+                               t.eval > t.dist / 2 + tiles[src].army / 2)) {
+            capture.consider(idx, captureScore(t));
             continue;
         }
-        if (t.type != TILE_SWAMP &&
-            (t.owner >= 0 || isPlain(t.type) ||
-             (isCity(t.type) && (!t.known || t.army < ctx.selfArmy)))) {
-            hasLand = true;
-            anyLand = true;
-        }
-        const val_t floorSc =
-            std::min(plan.killGen ? kInf : plan.score, safeSc);
-        const val_t sc = scoreTile(idx, ctx, floorSc);
-        const bool kg = killableGen(t) &&
-                        (duelNow || src != myGen || t.dist <= 10 ||
-                         t.eval > val_t(t.dist / 2) + (tiles[myGen].army >> 1));
-        if ((kg && !plan.killGen) || (kg == plan.killGen && sc > plan.score)) {
-            plan.score = sc;
-            plan.tgt = idx;
-            plan.killGen = kg;
-        }
-        if (t.eval > 0 && sc > safeSc) {
-            safeSc = sc;
-            plan.safe = idx;
-            plan.safeEval = t.eval;
-        }
-    }
-    if (!hasLand && !plan.killGen && bestSwamp >= 0) {
-        plan.score = bestSwSc;
-        plan.tgt = bestSwamp;
-        plan.safe = bestSwamp;
-        plan.safeEval = tiles[bestSwamp].eval;
-    }
-    if ((turn >= 40 || (isPrimary && prevGather)) && !plan.killGen &&
-        (hasLand || bestSwamp < 0)) {
-        const bool contGather = (isPrimary && prevGather && mine(prevTgt));
-        const army_t soloNeed =
-            ctx.hasFoe ? std::max<army_t>(120, ctx.maxFoeArmy * 3 / 4) : 80;
-        const bool skipNewGather =
-            !contGather && (ctx.hasFoe ? ctx.aggro : ctx.hunt) >= 0.45 &&
-            tiles[src].army >= soloNeed;
-        const pos_t gDest = contGather ? prevTgt : ownInfo.front;
-        if (!skipNewGather && gDest >= 0 && src != gDest &&
-            !(gDest == myGen && genKeep > 1 && genOk) &&
-            tiles[gDest].dist >= (contGather ? 1 : 2) &&
-            tiles[gDest].dist < kMaxDist) {
-            const bool dagOk =
-                contGather ||
-                (ctx.hasFoe ? (dFoe[gDest] + 2 <= dFoe[src])
-                            : (turn >= 42 && dGen[src] < kDistInf &&
-                               dGen[gDest] >= dGen[src] + 2));
-            const bool sizeOk = contGather ||
-                                tiles[gDest].army * 2 >= tiles[src].army ||
-                                (ctx.hasFoe && dFoe[gDest] <= 2);
-            const val_t deliv = tiles[gDest].eval - tiles[gDest].army;
-            if (dagOk && sizeOk && deliv >= (contGather ? 2 : gatherThresh)) {
-                const val_t effDeliv = std::min<val_t>(deliv, 2000);
-                const val_t gSc = val_t((32.0 + 4.2 * sqd(effDeliv)) * 100.0 /
-                                        (tiles[gDest].dist + 4.0));
-                if (contGather ? (plan.score - gSc < kSwitchPen + 150)
-                               : (gSc > plan.score)) {
-                    plan.score = gSc;
-                    plan.tgt = gDest;
-                    plan.gather = true;
-                }
-            }
-        }
-    }
-    if (isPrimary && !plan.killGen && !plan.gather && !prevGather &&
-        prevTgt >= 0 && oscCnt < 4) {
-        const Tile& pt = tiles[prevTgt];
-        if (pt.owner != id && pt.passable && pt.dist < kMaxDist &&
-            (pt.eval > 0 || isCity(pt.type) || pt.type == TILE_GENERAL)) {
-            const val_t pSc = scoreTile(prevTgt, ctx);
-            if (plan.score - pSc < kSwitchPen) {
-                plan.tgt = prevTgt;
-                plan.score = pSc;
-            }
-        }
-    }
-    if (plan.tgt < 0) return plan;
+        if (capture.pos >= 0) continue;
 
-    plan.dist = tiles[plan.tgt].dist;
-    plan.eval = tiles[plan.tgt].eval;
-    plan.half =
-        srcHalf || (src == myGen && shouldHalfGen(src, plan.tgt, plan.eval));
-    for (pos_t step = plan.tgt, guard = N; step != src && guard-- > 0;) {
-        const pos_t p = tiles[step].parent;
-        if (p == src) {
-            plan.step = step;
-            break;
+        // safe.score bounds both target and safe, so it prunes fog scouting.
+        val_t score;
+        if (t.type == TILE_SWAMP && t.owner == -1) {
+            if (!allowSwamp || t.eval < std::max(swampMin, t.swamps * 6 + 120))
+                continue;
+            const bool adj = !mod.mistyVeil && hasAdjObs(idx);
+            if (!adj && t.known) continue;
+            const int keep = isPrimary && idx == prevTgt ? 250 : 0;
+            swamp.consider(idx, (adj ? 2000 : 1000) - t.dist * 20 +
+                                    fogCount(idx) * 15 + keep);
+            if (!probe || (!adj && (t.swamps > 2 || dFoe[idx] > 4))) continue;
+            score = scoreFogScout(idx, ctx, 0.0, t.swamps * 3.0, safe.score);
+        } else {
+            if (t.type != TILE_SWAMP &&
+                (t.owner >= 0 || isPlain(t.type) ||
+                 (isCity(t.type) && (!t.known || t.army < ctx.selfArmy))))
+                hasLand = true;
+            score = scoreTile(idx, ctx, safe.score);
         }
-        step = p;
+        plan.target.consider(idx, score);
+        if (t.eval > 0) safe.consider(idx, score);
+    }
+
+    ctx.anyLand |= hasLand;
+    plan.safe = safe.pos;
+    if (capture.pos >= 0) {
+        plan.target = capture;
+        plan.goal = Goal::Capture;
+    } else if (!hasLand && swamp.pos >= 0) {
+        plan.target = swamp;
+        plan.safe = swamp.pos;
+    } else if (considerGather(plan, isPrimary && prevGather, ctx)) {
+        plan.goal = Goal::Gather;
+    }
+
+    // Apply target hysteresis unless the new objective beats kSwitchPen.
+    if (isPrimary && plan.goal == Goal::Advance && !prevGather &&
+        prevTgt >= 0 && oscCnt < 4) {
+        const Tile& t = tiles[prevTgt];
+        if (t.dist < kMaxDist &&
+            (t.eval > 0 || isCity(t.type) || t.type == TILE_GENERAL)) {
+            const val_t score = scoreTile(prevTgt, ctx);
+            if (plan.target.score - score < kSwitchPen)
+                plan.target = {prevTgt, score};
+        }
+    }
+    if (plan.target.pos >= 0) {
+        plan.dist = tiles[plan.target.pos].dist;
+        plan.eval = tiles[plan.target.pos].eval;
     }
     return plan;
 }
 
-bool GcBot_v2::tryIslandFallback(pos_t pref, bool anyLand,
-                                 const OwnSummary& ownInfo, pos_t myGen,
-                                 army_t selfArmy) {
-    if (mine(pref) && tiles[pref].type == TILE_SWAMP && tiles[pref].army >= 2) {
+bool GcBot_v2::tryIslandFallback(pos_t pref, const TurnCtx& ctx) {
+    // Step off an idle swamp onto a dry neighbor before considering a rally.
+    if (tiles[pref].type == TILE_SWAMP) {
         pos_t bestNb = -1;
         army_t bestArmy = -1;
         for (pos_t u : nbrs[pref]) {
@@ -1543,204 +1425,142 @@ bool GcBot_v2::tryIslandFallback(pos_t pref, bool anyLand,
             return true;
         }
     }
-    if (anyLand || ownInfo.cities > 4 || ownInfo.bestRaw >= 220 ||
-        selfArmy < 240 || (turn < 45 && selfArmy < 300))
+    if (ctx.anyLand || ctx.cities > 4 || ctx.bestRaw >= 220 ||
+        ctx.selfArmy < 240 || (turn < 45 && ctx.selfArmy < 300))
         return false;
-
     auto goodHub = [&](pos_t p) {
         return mine(p) && tiles[p].type != TILE_SWAMP;
     };
     const pos_t hub =
-        goodHub(ownInfo.front)
-            ? ownInfo.front
-            : (goodHub(ownInfo.bestNonGen) ? ownInfo.bestNonGen
-                                           : (mine(myGen) ? myGen : -1));
-    if (hub >= 0 &&
-        tryRevDispatch(hub, selfArmy,
-                       {.minArmy = 4,
-                        .exclude = hub,
-                        .ref = hub,
-                        .minNet = std::max<val_t>(12, selfArmy / 12)})) {
-        setTarget(hub, true);
-        return true;
-    }
-    return false;
+        goodHub(ctx.front)
+            ? ctx.front
+            : (goodHub(ctx.bestNonGen) ? ctx.bestNonGen
+                                       : (mine(ctx.myGen) ? ctx.myGen : -1));
+    return hub >= 0 && tryRevDispatch(hub, {.minNet = std::max<val_t>(
+                                                12, ctx.selfArmy / 12)});
 }
 
-void GcBot_v2::executePlan(const Plan& chosen, const RankItem& self,
-                           const TurnCtx& ctx, const OwnSummary& ownInfo,
-                           pos_t myGen, pos_t primary, bool anyLand) {
-    if (chosen.tgt < 0) {
-        if (!tryIslandFallback(primary, anyLand, ownInfo, myGen, self.army)) {
+void GcBot_v2::executePlan(const Plan& chosen, const TurnCtx& ctx,
+                           pos_t primary) {
+    const pos_t myGen = ctx.myGen;
+    const pos_t target = chosen.target.pos;
+    if (target < 0) {
+        if (!tryIslandFallback(primary, ctx)) {
             lastPos = -1;
             clearTarget();
         }
         return;
     }
-    if (chosen.gather) {
-        setTarget(chosen.tgt, true);
-        lastPos = enqueuePath(chosen.src, chosen.tgt, bestParent, chosen.half);
+    if (chosen.goal != Goal::Advance) {
+        setTarget(target, chosen.goal == Goal::Gather);
+        commitPath(chosen.src, mainPath, chosen.half);
         return;
     }
 
-    const army_t stackGoal = std::min<army_t>(46, self.army / 3);
-    const Tile& targetTile = tiles[chosen.tgt];
+    // Consolidate scattered midgame growth before launching long pushes.
+    const army_t stackGoal = std::min<army_t>(120, ctx.selfArmy / 2);
+    const Tile& targetTile = tiles[target];
+    const Tile& source = tiles[chosen.src];
     const bool urgentCombat =
-        chosen.killGen ||
-        (chosen.eval > 0 && (isCity(targetTile.type) ||
-                             (targetTile.owner >= 0 && targetTile.owner != id &&
-                              dGen[chosen.tgt] < 7)));
-    if (!duelNow && !mod.defenseless && N >= 225 && turn >= 28 &&
-        ctx.toGlob > 4 && ownInfo.bestRaw < stackGoal &&
-        tiles[chosen.src].type != TILE_SWAMP && !urgentCombat) {
-        const army_t bngArmy =
-            (ownInfo.bestNonGen >= 0) ? tiles[ownInfo.bestNonGen].army : 0;
-        const pos_t hub =
-            (ownInfo.front >= 0 && tiles[ownInfo.front].army * 2 >= bngArmy)
-                ? ownInfo.front
-                : (bngArmy >= 4 ? ownInfo.bestNonGen : myGen);
-        if (mine(hub) &&
-            tryRevDispatch(hub, self.army,
-                           {.exclude = hub,
-                            .ref = hub,
-                            .minNet = std::max<val_t>(7, self.army / 15)})) {
-            setTarget(hub, true);
+        chosen.eval > 0 && (isCity(targetTile.type) ||
+                            (targetTile.owner >= 0 && dGen[target] < 4));
+    if (!mod.defenseless && !mod.mistyVeil && (turn >= 27 || mod.cityState) &&
+        ctx.anyLand && std::max(ctx.aggro, ctx.hunt) < 0.35 && ctx.toGlob > 4 &&
+        ctx.bestRaw < stackGoal && source.type != TILE_SWAMP && !urgentCombat) {
+        const army_t fieldArmy =
+            (ctx.bestNonGen >= 0) ? tiles[ctx.bestNonGen].army : 0;
+        const pos_t hub = (mine(myGen) && tiles[myGen].army >= fieldArmy / 2)
+                              ? myGen
+                              : ctx.bestWeighted;
+        if (mine(hub) && tryRevDispatch(hub, {.minNet = std::max<val_t>(
+                                                  5, ctx.selfArmy / 22),
+                                              .maxDist = 12}))
             return;
-        }
     }
 
-    setTarget(chosen.tgt);
-    const bool isDefGen = mod.defenseless && targetTile.type == TILE_GENERAL &&
-                          targetTile.owner != id;
+    setTarget(target);
+    const bool isDefGen = mod.defenseless && targetTile.type == TILE_GENERAL;
     if (chosen.eval > 0 || isDefGen) {
+        // Dispatch a closer stack to distant fog instead of the main army.
         const int splitDist = 14 - int(3.0 * ctx.hunt);
         if (!targetTile.known && chosen.dist >= splitDist &&
-            tiles[chosen.src].type != TILE_SWAMP) {
+            source.type != TILE_SWAMP) {
             const val_t maxSplit = val_t(220.0 - 90.0 * ctx.hunt);
             const val_t minSplit =
-                std::clamp<val_t>(tiles[chosen.src].army / 4, 20, maxSplit);
-            if (tryRevDispatch(chosen.tgt, self.army,
-                               {.ref = chosen.tgt,
-                                .reqMid = true,
-                                .reqEnd = true,
-                                .minNet = minSplit,
-                                .maxDist = chosen.dist - 5}))
+                std::clamp<val_t>(source.army / 4, 20, maxSplit);
+            if (tryRevDispatch(
+                    target, {.minNet = minSplit, .maxDist = chosen.dist - 5}))
                 return;
         }
         bool takeHalf = chosen.half;
-        if (!takeHalf && !isDefGen && shouldHalfOsc(chosen)) {
+        if (!takeHalf && !isDefGen && shouldHalfOsc(chosen, ctx.duel)) {
             takeHalf = true;
             lastOscHalfHT = int(halfTurn);
         }
-        lastPos = enqueuePath(chosen.src, chosen.tgt, bestParent, takeHalf);
+        commitPath(chosen.src, mainPath, takeHalf);
         return;
     }
-    if (tryRevDispatch(chosen.tgt, self.army,
-                       {.ref = chosen.tgt, .reqMid = true, .reqEnd = true}))
-        return;
-    if (mine(chosen.step) && chosen.step != lastFrom &&
-        (tiles[chosen.src].army >= 3 || tiles[chosen.step].army >= 2) &&
-        chosen.eval >= -16 && !(chosen.src == myGen && chosen.half)) {
-        pushMove(chosen.src, chosen.step, chosen.half);
-        lastPos = chosen.step;
+
+    // Target is uncapturable from chosen.src; reinforce or take a safe route.
+    if (tryRevDispatch(target, {})) return;
+    const pos_t step = mainPath.empty() ? -1 : mainPath.front();
+    if (!chosen.half && mine(step) && step != lastFrom && chosen.eval >= -16 &&
+        (source.army >= 3 || tiles[step].army >= 2)) {
+        pushMove(chosen.src, step);
+        lastPos = step;
         return;
     }
-    const bool siegeRally =
-        (isCity(targetTile.type) &&
-         self.army >= army_t(targetTile.army * 1.45)) ||
-        (targetTile.type == TILE_GENERAL && targetTile.owner != id &&
-         self.army >= army_t(targetTile.army * 1.15));
+    const bool siegeRally = (isCity(targetTile.type) &&
+                             ctx.selfArmy >= army_t(targetTile.army * 1.45)) ||
+                            (targetTile.type == TILE_GENERAL &&
+                             ctx.selfArmy >= army_t(targetTile.army * 1.15));
     if ((chosen.eval >= -24 || siegeRally) &&
-        tryRevDispatch(
-            chosen.src, self.army,
-            {.minArmy = 3,
-             .exclude = chosen.src,
-             .ref = chosen.tgt,
-             .minDist = std::max(0, mdist(chosen.src, chosen.tgt) - 1),
-             .reqEnd = true})) {
-        setTarget(chosen.src, true);
+        tryRevDispatch(chosen.src, {.siege = target, .minNet = 2}))
         return;
-    }
     if (chosen.safe >= 0) {
         setTarget(chosen.safe);
-        const bool takeHalf =
-            (chosen.src == myGen && genKeep > 1) ||
-            shouldHalfGen(chosen.src, chosen.safe, chosen.safeEval);
-        lastPos = enqueuePath(chosen.src, chosen.safe, bestParent, takeHalf);
+        commitPath(chosen.src, safePath, chosen.half);
         return;
     }
-    if (tryIslandFallback(chosen.src, anyLand, ownInfo, myGen, self.army))
-        return;
-    if (!genOk && mine(myGen) &&
-        tryRevDispatch(myGen, self.army,
-                       {.exclude = myGen, .ref = myGen, .minNet = -1})) {
-        setTarget(myGen, true);
-        return;
-    }
+    if (tryIslandFallback(chosen.src, ctx)) return;
+    if (!genOk && mine(myGen) && tryRevDispatch(myGen, {.minNet = 0})) return;
     lastPos = -1;
 }
 
-void GcBot_v2::calcMove(const std::vector<RankItem>& rank) {
-    const RankItem& self = *std::ranges::find(rank, id, &RankItem::player);
-    const pos_t myGen = seenGen[id];
-    if (tryOpening(self, myGen)) return;
+void GcBot_v2::calcMove(TurnCtx& ctx) {
+    if (tryOpening(ctx.myGen)) return;
+    syncGenBfs(ctx.myGen);
+    if (tryDefendOrSnipe()) return;
 
-    int aliveFoes = 0;
-    army_t maxFoeArmy = 0;
-    int totalLand = 0;
-    for (const RankItem& r : rank) {
-        if (!validPlayer(r.player)) continue;
-        if (r.alive) totalLand += int(r.land);
-        if (r.player != id && r.alive) {
-            ++aliveFoes;
-            maxFoeArmy = std::max(maxFoeArmy, r.army);
-        }
+    // Recompute dFoe only when passability or the enemy footprint changes.
+    if (foeDirty || foes != foeSeeds) {
+        runBfs(foes, dFoe, false);
+        foeSeeds = foes;
+        foeDirty = false;
     }
-    duelNow = (aliveFoes <= 1);
-
-    syncGenBfs(myGen);
-    if (tryDefendOrSnipe(self.army, genKeep)) return;
-
-    const bool hasFoe = !foes.empty();
-    if (hasFoe || hadFoe) runBfs(foes, dFoe, false);
-    hadFoe = hasFoe;
-
-    if (prevTgt >= 0 && ((lastPos >= 0 && lastPos == prevTgt) ||
-                         (!prevGather && tiles[prevTgt].owner == id) ||
-                         (prevGather && tiles[prevTgt].owner != id))) {
+    if (prevTgt >= 0 && (lastPos == prevTgt || prevGather != mine(prevTgt)))
         clearTarget();
-    }
 
-    focusFoe = selectFocusFoe(self.army, aliveFoes);
-    TurnCtx ctx =
-        buildTurnCtx(self, myGen, aliveFoes, hasFoe, maxFoeArmy, totalLand);
-    const OwnSummary ownInfo = scanOwnTiles(myGen, self.army, hasFoe);
-    ctx.cities = ownInfo.cities;
-
-    const SourceSet srcs = selectSources(myGen, ownInfo.bestWeighted, hasFoe);
-    if (srcs.count == 0) {
+    focusFoe = selectFocusFoe(ctx);
+    prepareScores(ctx);
+    scanOwnTiles(ctx);
+    const pos_t primary = primarySource(ctx);
+    if (primary < 0) {
         lastPos = -1;
         return;
     }
 
-    const army_t gatherThresh = duelNow ? std::max<army_t>(14, self.army / 8)
-                                        : std::max<army_t>(8, self.army / 12);
     Plan chosen;
-    bool anyLand = false;
-    for (int sIdx = 0; sIdx < srcs.count; ++sIdx) {
-        const Plan plan = evaluateSource(srcs.items[sIdx], sIdx == 0, ownInfo,
-                                         myGen, gatherThresh, ctx, anyLand);
-        if (plan.tgt < 0) continue;
-        const val_t pen = plan.gather ? 120 : kSwitchPen;
-        if (sIdx == 0 || chosen.tgt < 0 || (plan.killGen && !chosen.killGen) ||
-            (plan.killGen == chosen.killGen &&
-             plan.score > chosen.score + pen)) {
-            chosen = plan;
-            for (pos_t k = 0; k < N; ++k) bestParent[k] = tiles[k].parent;
-        }
+    for (pos_t src : {primary, secondarySource(primary, ctx)}) {
+        if (src < 0) break;
+        const Plan plan = evaluateSource(src, src == primary, ctx);
+        if (!plan.beats(chosen)) continue;
+        chosen = plan;
+        tracePath(src, plan.target.pos, mainPath);
+        if (plan.goal == Goal::Advance && plan.eval <= 0 && plan.safe >= 0)
+            tracePath(src, plan.safe, safePath);
     }
-
-    executePlan(chosen, self, ctx, ownInfo, myGen, srcs.items[0], anyLand);
+    executePlan(chosen, ctx, primary);
 }
 
 // --- Bot Lifecycle ---
@@ -1752,27 +1572,20 @@ void GcBot_v2::init(index_t playerId, const GameConstantsPack& constants) {
     N = H * W;
     P = constants.playerCount;
     mod = constants.modifiers;
+    invSqMap = 1.0 / std::sqrt(std::max(1.0, std::sqrt(double(N)) / 20.0));
     halfTurn = turn = 0;
-    duelNow = prevGather = genHalf = false;
-    genOk = hasFog = hadFoe = hadAdj = bfsDirty = true;
-    genRevealed = mod.crystalClear;
+
+    focusFoe = -1;
     genKeep = 0;
+    genOk = bfsDirty = foeDirty = true;
+    genHalf = prevGather = false;
+    genRevealed = mod.crystalClear;
     prevTgt = lastPos = lastFrom = lastTo = stallPos = lastBfsGen = -1;
     recentEdges.fill({-1, -1});
-    recentEdgeIdx = 0;
-    lastOscHalfHT = -100;
-    lastGenHalfHT = -100;
-    genReenterHT = -100;
-    oscCnt = stallCD = 0;
+    recentEdgeIdx = oscCnt = stallCD = 0;
+    lastOscHalfHT = lastGenHalfHT = genReenterHT = -100;
     noGenHT = 0.0;
-    focusFoe = -1;
 
-    seenGen.assign(P, -1);
-    alive.assign(P, 1);
-    pArmy.assign(P, 0);
-    prevPArmy.assign(P, 0);
-    foeLoss.assign(P, 0);
-    pLand.assign(P, 0);
     tiles.assign(N, Tile{});
     tx.resize(N);
     ty.resize(N);
@@ -1791,17 +1604,32 @@ void GcBot_v2::init(index_t playerId, const GameConstantsPack& constants) {
     dGen.assign(N, kDistInf);
     dFoe.assign(N, kDistInf);
     adjMax.assign(N, 0);
-    bestParent.assign(N, -1);
+    seenGen.assign(P, -1);
+    alive.assign(P, 1);
+    pArmy.assign(P, 0);
+    prevPArmy.assign(P, 0);
+    pLand.assign(P, 0);
+    foeLoss.assign(P, 0);
+
+    reached.clear();
+    reached.reserve(N);
     heap.reserve(std::size_t(N) * 2);
     bfsQueue.reserve(N);
     own.reserve(N);
     foes.reserve(N);
-    path.reserve(N);
+    foeSeeds.clear();
+    foeSeeds.reserve(N);
+    path.reserve(kMaxDist);
+    mainPath.reserve(kMaxDist);
+    safePath.reserve(kMaxDist);
 }
 
 void GcBot_v2::onCapture(turn_t, const GameMessageCapture& cap) {
     if (!validPlayer(cap.captured) || !validPlayer(cap.capturer)) return;
+    // A capture converts one general into a city even outside our vision.
     const pos_t oldGen = seenGen[cap.captured];
+    const pos_t city = mod.leapfrog ? seenGen[cap.capturer] : oldGen;
+    if (city >= 0) tiles[city].type = TILE_CAPTURED_GENERAL;
     seenGen[cap.captured] = -1;
     alive[cap.captured] = 0;
     if (mod.leapfrog) seenGen[cap.capturer] = oldGen;
@@ -1813,12 +1641,17 @@ void GcBot_v2::onCapture(turn_t, const GameMessageCapture& cap) {
     }
 }
 
-void GcBot_v2::updateRankTelemetry(const std::vector<RankItem>& rank) {
+void GcBot_v2::updateRanks(const std::vector<RankItem>& rank, TurnCtx& ctx) {
     for (const RankItem& r : rank) {
         if (!validPlayer(r.player)) continue;
         alive[r.player] = r.alive ? 1 : 0;
         pArmy[r.player] = r.army;
         pLand[r.player] = r.land;
+        if (r.alive) ctx.totalLand += int(r.land);
+        if (r.alive && r.player != id) {
+            ++ctx.aliveFoes;
+            ctx.maxFoeArmy = std::max(ctx.maxFoeArmy, r.army);
+        }
         if ((halfTurn & 1) && r.player != id) {
             const index_t p = r.player;
             foeLoss[p] = foeLoss[p] * 3 / 4;
@@ -1832,45 +1665,38 @@ void GcBot_v2::updateRankTelemetry(const std::vector<RankItem>& rank) {
 
 void GcBot_v2::recordExecutedMove() {
     if (stallCD > 0 && --stallCD == 0) stallPos = -1;
-    pos_t mvFrom = -1;
-    pos_t mvTo = -1;
-    bool mvHalf = false;
-    if (!moveQueue.empty() && moveQueue.front().type == MoveType::MOVE_ARMY) {
-        mvFrom = toIndex(moveQueue.front().from);
-        mvTo = toIndex(moveQueue.front().to);
-        mvHalf = moveQueue.front().takeHalf;
-    }
-    if (mvFrom >= 0 && mvTo >= 0) {
-        if (mvFrom != lastTo) recentEdges.fill({-1, -1});
-        if (isRecentEdge(mvFrom, mvTo))
-            oscCnt = std::min(12, oscCnt + 1);
-        else if (oscCnt > 0)
-            --oscCnt;
-        recentEdges[recentEdgeIdx] = {mvFrom, mvTo};
-        recentEdgeIdx = (recentEdgeIdx + 1) & 31;
-        lastFrom = mvFrom;
-        lastTo = mvTo;
-        if (mvHalf && mvFrom == seenGen[id]) lastGenHalfHT = int(halfTurn);
-        if (mvTo == seenGen[id] && genKeep <= 1 && !prevGather &&
-            int(halfTurn) - lastGenHalfHT <= 6)
-            genReenterHT = int(halfTurn);
-    } else {
+    if (moveQueue.empty()) {
         recentEdges.fill({-1, -1});
         oscCnt = 0;
-        lastFrom = -1;
-        lastTo = -1;
+        lastFrom = lastTo = -1;
+        return;
     }
+    const auto& move = moveQueue.front();
+    const pos_t from = toIndex(move.from), to = toIndex(move.to);
+    if (from != lastTo) recentEdges.fill({-1, -1});
+    oscCnt = std::clamp(oscCnt + (isRecentEdge(from, to) ? 1 : -1), 0, 12);
+    recentEdges[recentEdgeIdx] = {from, to};
+    recentEdgeIdx = (recentEdgeIdx + 1) & 31;
+    lastFrom = from;
+    lastTo = to;
+    if (move.takeHalf && from == seenGen[id]) lastGenHalfHT = int(halfTurn);
+    if (to == seenGen[id] && genKeep <= 1 && !prevGather &&
+        int(halfTurn) - lastGenHalfHT <= 6)
+        genReenterHT = int(halfTurn);
 }
 
 void GcBot_v2::requestMove(const BoardView& board,
                            const std::vector<RankItem>& rank) {
     ++halfTurn;
     turn += (halfTurn & 1);
-    updateRankTelemetry(rank);
-    updateMemory(board);
-    computeAdjMax();
+    TurnCtx ctx;
+    updateRanks(rank, ctx);
+    ctx.selfArmy = pArmy[id];
+    ctx.duel = ctx.aliveFoes <= 1;
+    ctx.smallFfa = !ctx.duel && ctx.aliveFoes <= 3;
+    updateMemory(board, ctx);
     moveQueue.clear();
-    calcMove(rank);
+    calcMove(ctx);
     recordExecutedMove();
 }
 

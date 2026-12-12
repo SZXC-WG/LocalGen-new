@@ -9,8 +9,12 @@
  * @author AppOfficer
  */
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <concepts>
 #include <queue>
+#include <ranges>
 #include <string>
 
 #include "core/bot.h"
@@ -21,7 +25,8 @@ class ZlyBot_v2_1 : public BasicBot {
     using value_t = intmax_t;
     constexpr static pos_t DIST_INF = 1048576;
     constexpr static int64_t INF = 10'000'000'000'000'000LL;
-    constexpr static Coord delta[] = {{-1, 0}, {0, -1}, {1, 0}, {0, 1}};
+    static constexpr std::array<Coord, 4> delta = {
+        Coord{-1, 0}, Coord{0, -1}, Coord{1, 0}, Coord{0, 1}};
 
     enum class BotMode { ATTACK, EXPLORE, DEFEND };
     BotMode mode;
@@ -53,7 +58,7 @@ class ZlyBot_v2_1 : public BasicBot {
         value_t key;  // cached united()
         int parent;   // label index in routePool, -1 at the start
         int next;     // next label staged on the same tile, -1 if none
-        inline value_t united() const {
+        [[nodiscard]] constexpr value_t united() const {
             return distPenalty -
                    (friendArmy > oppoArmy * 20 ? totalArmy
                                                : (friendArmy - oppoArmy)) +
@@ -74,8 +79,16 @@ class ZlyBot_v2_1 : public BasicBot {
     };
     constexpr static RouteNodeLess routeComparerLess{};
     constexpr static RouteNodeGreater routeComparerGreater{};
-    constexpr static RouteNode ROUTE_INF =
-        RouteNode{0, {-1, -1}, DIST_INF, -INF, INF, 0, 0, INF, -1, -1};
+    static constexpr RouteNode ROUTE_INF = {.totalArmy = 0,
+                                            .pos = {-1, -1},
+                                            .dist = DIST_INF,
+                                            .friendArmy = -INF,
+                                            .oppoArmy = INF,
+                                            .typeCost = 0,
+                                            .distPenalty = 0,
+                                            .key = INF,
+                                            .parent = -1,
+                                            .next = -1};
 
     struct TileInfo {
         int routeHead = -1;  // head of this tile's label frontier
@@ -106,22 +119,22 @@ class ZlyBot_v2_1 : public BasicBot {
     int routeLabelLimit = 0;  // 0 = auto (by map size); tuning/testing override
     constexpr static int kSmallMapLabels = 2;  // frontier size, <= 2500 tiles
     constexpr static int kLargeMapLabels = 2;  // frontier size, larger maps
-    Coord focus[2];
+    std::array<Coord, 2> focus{};
     std::vector<bool> alive;
     std::vector<Coord> generals;
     std::deque<Coord> route;
     pos_t leastUsage;
     std::vector<Coord> visibleEnemies;
-    value_t tileTypeWeight[16];
+    std::array<value_t, 16> tileTypeWeight{};
     pos_t homeZoneMaxRange;
     std::vector<Coord> homeZone;
     std::deque<Coord> prevMoves;
     Coord spawnCoord;
 
-    inline size_t idx(pos_t x, pos_t y) const {
+    [[nodiscard]] inline size_t idx(pos_t x, pos_t y) const {
         return static_cast<size_t>(x * W + y);
     }
-    inline size_t idx(Coord coo) const {
+    [[nodiscard]] inline size_t idx(Coord coo) const {
         return static_cast<size_t>(coo.x * W + coo.y);
     }
 
@@ -159,6 +172,7 @@ class ZlyBot_v2_1 : public BasicBot {
     inline tile_type_e typeAt(Coord pos) { return typeAt(pos.x, pos.y); }
 
     template <typename DistPtr, typename WeightFunc>
+        requires std::invocable<WeightFunc, pos_t, pos_t>
     void dijkstra(Coord start, DistPtr dist, WeightFunc weight) {
         for (TileInfo& t : tiles) t.*dist = DIST_INF;
         tileAt(start).*dist = 0;
@@ -242,9 +256,9 @@ class ZlyBot_v2_1 : public BasicBot {
         {
             homeZone.clear();
             dijkstraBFS(spawnCoord);
-            auto defenseDist = std::min(
-                homeZoneMaxRange,
-                std::max(3, static_cast<int>(std::sqrt(rank[id].land) - 4.0)));
+            const auto defenseDist = std::clamp(
+                static_cast<int>(std::sqrt(rank[id].land) - 4.0),
+                static_cast<int>(3), static_cast<int>(homeZoneMaxRange));
             for (pos_t i = 1; i <= height; ++i) {
                 for (pos_t j = 1; j <= width; ++j) {
                     const TileInfo& t = tileAt(i, j);
@@ -408,12 +422,17 @@ class ZlyBot_v2_1 : public BasicBot {
                             std::vector<std::pair<value_t, int>>,
                             std::greater<>>
             queue;
-        RouteNode startNode{totalArmy, start, 0, tileAt(start).army, 0, 0,
-                            0, 0, -1, -1};
-        startNode.distPenalty = 0;
+        RouteNode startNode{.totalArmy = totalArmy,
+                            .pos = start,
+                            .dist = 0,
+                            .friendArmy = tileAt(start).army,
+                            .oppoArmy = 0,
+                            .typeCost = 0,
+                            .distPenalty = 0,
+                            .key = 0,
+                            .parent = -1,
+                            .next = -1};
         startNode.key = startNode.united();
-        startNode.parent = -1;
-        startNode.next = -1;
         int startId = insert(idx(start), startNode);
         queue.emplace(startNode.key, startId);
 
@@ -589,10 +608,7 @@ class ZlyBot_v2_1 : public BasicBot {
         board = boardView;
         rank = _rank;
 
-        std::sort(begin(rank), end(rank),
-                  [](RankItem lhs, RankItem rhs) -> bool {
-                      return lhs.player < rhs.player;
-                  });
+        std::ranges::sort(rank, {}, &RankItem::player);
         for (index_t i = 0; i < playerCnt; ++i) {
             alive[i] = rank[i].alive;
         }
@@ -657,7 +673,7 @@ class ZlyBot_v2_1 : public BasicBot {
         if (!visibleEnemies.empty()) {
             ++heatToken;
             if (heatToken <= 0) {
-                std::fill(heatStamp.begin(), heatStamp.end(), 0);
+                std::ranges::fill(heatStamp, 0);
                 heatToken = 1;
             }
             std::vector<std::pair<Coord, int>> bfs;

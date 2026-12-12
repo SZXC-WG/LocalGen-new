@@ -11,6 +11,10 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QString>
 #include <QStringList>
 #include <algorithm>
@@ -146,7 +150,7 @@ class TimedBot : public BasicBot {
 struct MatchOptions {
     int games = 8, width = 20, height = 20, maxSteps = 1000, threads = 0;
     bool shuffle = false, paired = false, silent = false,
-         measureLatency = false, replayQueues = false;
+         measureLatency = false, replayQueues = false, jsonOutput = false;
     std::optional<std::uint64_t> seed;
     QString mapPath, saveReplayDir;
     Modifiers modifiers{};
@@ -162,30 +166,89 @@ struct GameJob {
 };
 
 struct BotStats {
-    int wins = 0, survivalCount = 0, totalKills = 0;
+    int wins = 0, decisiveWins = 0, survivalCount = 0, totalKills = 0;
     long long totalRank = 0, totalArmy = 0, totalLand = 0,
-              totalLatencyCalls = 0;
+              totalDecisiveWinSteps = 0, totalLatencyCalls = 0;
     double totalLatencyMicroseconds = 0.0;
 
     BotStats& operator+=(const BotStats& d) noexcept {
         wins += d.wins;
+        decisiveWins += d.decisiveWins;
         survivalCount += d.survivalCount;
         totalRank += d.totalRank;
         totalArmy += d.totalArmy;
         totalLand += d.totalLand;
         totalKills += d.totalKills;
+        totalDecisiveWinSteps += d.totalDecisiveWinSteps;
         totalLatencyMicroseconds += d.totalLatencyMicroseconds;
         totalLatencyCalls += d.totalLatencyCalls;
         return *this;
     }
+
+    std::optional<double> avgWinSteps() const noexcept {
+        if (decisiveWins <= 0) return std::nullopt;
+        return static_cast<double>(totalDecisiveWinSteps) /
+               static_cast<double>(decisiveWins);
+    }
+
+    std::optional<double> avgLatencyUs() const noexcept {
+        if (totalLatencyCalls <= 0) return std::nullopt;
+        return totalLatencyMicroseconds /
+               static_cast<double>(totalLatencyCalls);
+    }
+};
+
+struct PlayerGameResult {
+    std::size_t slot = 0;
+    int seat = 0;
+    int rank = 0;
+    bool alive = false;
+    int kills = 0;
+    army_t army = 0;
+    pos_t land = 0;
+    std::optional<double> avgLatencyUs;
 };
 
 struct GameResult {
+    int gameNumber = 0;
     int steps = 0;
     int blockId = 0;
+    std::uint64_t mapSeed = 0;
+    std::uint64_t spawnSeed = 0;
     bool stepLimitReached = false;
+    std::vector<std::size_t> seats;
     std::vector<std::size_t> order;
+    std::vector<PlayerGameResult> players;
     std::vector<BotStats> statsDelta;
+};
+
+struct MatchSummary {
+    int totalGames = 0;
+    int decisiveGames = 0;
+    int stepLimitGames = 0;
+    long long totalSteps = 0;
+    long long totalDecisiveSteps = 0;
+    int minSteps = 0;
+    int maxSteps = 0;
+    double elapsedSeconds = 0.0;
+
+    double decisiveRate() const noexcept {
+        return totalGames > 0 ? static_cast<double>(decisiveGames) /
+                                    static_cast<double>(totalGames)
+                              : 0.0;
+    }
+
+    double avgSteps() const noexcept {
+        return totalGames > 0 ? static_cast<double>(totalSteps) /
+                                    static_cast<double>(totalGames)
+                              : 0.0;
+    }
+
+    std::optional<double> avgDecisiveSteps() const noexcept {
+        if (decisiveGames <= 0) return std::nullopt;
+        return static_cast<double>(totalDecisiveSteps) /
+               static_cast<double>(decisiveGames);
+    }
 };
 
 // ---- Summary Table ----------------------------------------------------------
@@ -230,9 +293,42 @@ std::vector<std::optional<ConfidenceInterval>> computeWinRateCIs(
     return cis;
 }
 
+MatchSummary summarizeMatch(const std::vector<GameResult>& results,
+                            double elapsedSeconds) noexcept {
+    MatchSummary s;
+    s.totalGames = static_cast<int>(results.size());
+    s.elapsedSeconds = elapsedSeconds;
+    if (results.empty()) return s;
+
+    s.minSteps = results.front().steps;
+    s.maxSteps = results.front().steps;
+    for (const GameResult& r : results) {
+        s.totalSteps += r.steps;
+        s.minSteps = std::min(s.minSteps, r.steps);
+        s.maxSteps = std::max(s.maxSteps, r.steps);
+        if (r.stepLimitReached) {
+            ++s.stepLimitGames;
+        } else {
+            ++s.decisiveGames;
+            s.totalDecisiveSteps += r.steps;
+        }
+    }
+    return s;
+}
+
+std::vector<std::size_t> sortedBotOrder(const std::vector<SkillRating>& ratings,
+                                        const std::vector<BotStats>& stats) {
+    std::vector<std::size_t> order(stats.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::ranges::stable_sort(order, std::ranges::greater{}, [&](std::size_t i) {
+        return std::tie(ratings[i].elo, stats[i].wins);
+    });
+    return order;
+}
+
 void printSummaryTable(
-    const MatchOptions& options, const std::vector<BotStats>& stats,
-    const std::vector<SkillRating>& ratings,
+    const MatchOptions& options, const MatchSummary& summary,
+    const std::vector<BotStats>& stats, const std::vector<SkillRating>& ratings,
     const std::vector<std::optional<ConfidenceInterval>>& winCis) {
     std::vector<TableColumn> columns = {
         {"Bot"},
@@ -246,16 +342,13 @@ void printSummaryTable(
         {"Survived", TableAlign::Right},
         {"Avg Army", TableAlign::Right},
         {"Avg Land", TableAlign::Right},
+        {"Avg Win HT", TableAlign::Right},
     };
     if (options.measureLatency)
         columns.push_back({"Avg Latency", TableAlign::Right});
 
     const std::size_t botCount = options.bots.size();
-    std::vector<std::size_t> order(botCount);
-    std::iota(order.begin(), order.end(), 0);
-    std::ranges::stable_sort(order, std::ranges::greater{}, [&](std::size_t i) {
-        return std::tie(ratings[i].elo, stats[i].wins);
-    });
+    const std::vector<std::size_t> order = sortedBotOrder(ratings, stats);
 
     std::size_t eloBoundWidth = 0;
     std::vector<std::pair<std::string, std::string>> eloBounds(botCount);
@@ -283,6 +376,7 @@ void printSummaryTable(
             winCis[i] ? formatInterval(formatPercent(winCis[i]->lowerBound),
                                        formatPercent(winCis[i]->upperBound), 7)
                       : "n/a";
+        const std::optional<double> avgWinHt = st.avgWinSteps();
         TableRow cells = {
             options.bots[i],
             formatSignedElo(ratings[i].elo),
@@ -295,18 +389,196 @@ void printSummaryTable(
             std::to_string(st.survivalCount),
             formatFixed(static_cast<double>(st.totalArmy) / games),
             formatFixed(static_cast<double>(st.totalLand) / games),
+            avgWinHt ? formatFixed(*avgWinHt, 1) : "n/a",
         };
         if (options.measureLatency) {
-            const double avgLat =
-                st.totalLatencyCalls > 0
-                    ? st.totalLatencyMicroseconds / st.totalLatencyCalls
-                    : 0.0;
-            cells.push_back(formatFixed(avgLat) + " us");
+            const std::optional<double> avgLat = st.avgLatencyUs();
+            cells.push_back(formatFixed(avgLat.value_or(0.0)) + " us");
         }
         tableRows.push_back(std::move(cells));
     }
 
     printAsciiTable(columns, tableRows);
+
+    const std::optional<double> decAvg = summary.avgDecisiveSteps();
+    std::cout << "Match: " << summary.decisiveGames << '/' << summary.totalGames
+              << " decisive (" << formatPercent(summary.decisiveRate()) << ", "
+              << summary.stepLimitGames << " step-limit) | Half-turns: avg "
+              << formatFixed(summary.avgSteps(), 1) << ", decisive avg "
+              << (decAvg ? formatFixed(*decAvg, 1) : std::string("n/a"))
+              << ", min " << summary.minSteps << ", max " << summary.maxSteps
+              << '\n';
+}
+
+// ---- JSON Output ------------------------------------------------------------
+
+double cleanDouble(double value) noexcept {
+    return std::abs(value) < 1e-12 ? 0.0 : value;
+}
+
+QJsonValue optDoubleJson(std::optional<double> value) {
+    return value ? QJsonValue(cleanDouble(*value))
+                 : QJsonValue(QJsonValue::Null);
+}
+
+QJsonObject buildMatchJson(
+    const MatchOptions& options, std::uint64_t baseSeed, int workerCount,
+    const MatchSummary& summary, const std::vector<GameResult>& results,
+    const std::vector<BotStats>& stats, const std::vector<SkillRating>& ratings,
+    const std::vector<std::optional<ConfidenceInterval>>& winCis) {
+    QJsonObject mapObj;
+    if (options.mapPath.isEmpty()) {
+        mapObj[QStringLiteral("type")] = QStringLiteral("random");
+        mapObj[QStringLiteral("width")] = options.width;
+        mapObj[QStringLiteral("height")] = options.height;
+    } else {
+        mapObj[QStringLiteral("type")] = QStringLiteral("custom");
+        mapObj[QStringLiteral("path")] = options.mapPath;
+        mapObj[QStringLiteral("title")] = options.customMapTitle;
+        mapObj[QStringLiteral("width")] =
+            static_cast<int>(options.customBoard.getWidth());
+        mapObj[QStringLiteral("height")] =
+            static_cast<int>(options.customBoard.getHeight());
+    }
+
+    QJsonArray modsArr;
+    for (const ModifierDescriptor& desc : MODIFIER_DESCRIPTORS) {
+        if (options.modifiers.*(desc.field))
+            modsArr.append(modifierCliName(desc.name));
+    }
+
+    QJsonArray botNamesArr;
+    for (const std::string& name : options.bots)
+        botNamesArr.append(QString::fromStdString(name));
+
+    QJsonObject configObj;
+    configObj[QStringLiteral("games")] = options.games;
+    configObj[QStringLiteral("maxSteps")] = options.maxSteps;
+    configObj[QStringLiteral("threads")] = workerCount;
+    configObj[QStringLiteral("seed")] = QString::number(baseSeed);
+    configObj[QStringLiteral("shuffle")] = options.shuffle;
+    configObj[QStringLiteral("paired")] = options.paired;
+    configObj[QStringLiteral("measureLatency")] = options.measureLatency;
+    configObj[QStringLiteral("map")] = mapObj;
+    configObj[QStringLiteral("modifiers")] = modsArr;
+    configObj[QStringLiteral("bots")] = botNamesArr;
+
+    QJsonObject summaryObj;
+    summaryObj[QStringLiteral("games")] = summary.totalGames;
+    summaryObj[QStringLiteral("decisiveGames")] = summary.decisiveGames;
+    summaryObj[QStringLiteral("stepLimitGames")] = summary.stepLimitGames;
+    summaryObj[QStringLiteral("decisiveRate")] =
+        cleanDouble(summary.decisiveRate());
+    summaryObj[QStringLiteral("avgSteps")] = cleanDouble(summary.avgSteps());
+    summaryObj[QStringLiteral("avgDecisiveSteps")] =
+        optDoubleJson(summary.avgDecisiveSteps());
+    summaryObj[QStringLiteral("minSteps")] = summary.minSteps;
+    summaryObj[QStringLiteral("maxSteps")] = summary.maxSteps;
+    summaryObj[QStringLiteral("elapsedSeconds")] =
+        cleanDouble(summary.elapsedSeconds);
+
+    const double games = static_cast<double>(options.games);
+    QJsonArray botsArr;
+    for (std::size_t i : sortedBotOrder(ratings, stats)) {
+        const BotStats& st = stats[i];
+        QJsonObject botObj;
+        botObj[QStringLiteral("slot")] = static_cast<int>(i);
+        botObj[QStringLiteral("name")] =
+            QString::fromStdString(options.bots[i]);
+        botObj[QStringLiteral("elo")] = cleanDouble(ratings[i].elo);
+        if (ratings[i].ciHalf) {
+            const double half = *ratings[i].ciHalf;
+            botObj[QStringLiteral("eloCi95")] =
+                QJsonArray{cleanDouble(ratings[i].elo - half),
+                           cleanDouble(ratings[i].elo + half)};
+        } else {
+            botObj[QStringLiteral("eloCi95")] = QJsonValue::Null;
+        }
+        botObj[QStringLiteral("wins")] = st.wins;
+        botObj[QStringLiteral("decisiveWins")] = st.decisiveWins;
+        botObj[QStringLiteral("winRate")] =
+            cleanDouble(static_cast<double>(st.wins) / games);
+        if (winCis[i]) {
+            botObj[QStringLiteral("winRateCi95")] =
+                QJsonArray{cleanDouble(winCis[i]->lowerBound),
+                           cleanDouble(winCis[i]->upperBound)};
+        } else {
+            botObj[QStringLiteral("winRateCi95")] = QJsonValue::Null;
+        }
+        botObj[QStringLiteral("avgRank")] =
+            cleanDouble(static_cast<double>(st.totalRank) / games);
+        botObj[QStringLiteral("avgKills")] =
+            cleanDouble(static_cast<double>(st.totalKills) / games);
+        botObj[QStringLiteral("survived")] = st.survivalCount;
+        botObj[QStringLiteral("survivalRate")] =
+            cleanDouble(static_cast<double>(st.survivalCount) / games);
+        botObj[QStringLiteral("avgArmy")] =
+            cleanDouble(static_cast<double>(st.totalArmy) / games);
+        botObj[QStringLiteral("avgLand")] =
+            cleanDouble(static_cast<double>(st.totalLand) / games);
+        botObj[QStringLiteral("avgWinSteps")] = optDoubleJson(st.avgWinSteps());
+        botObj[QStringLiteral("avgLatencyUs")] =
+            options.measureLatency ? optDoubleJson(st.avgLatencyUs())
+                                   : QJsonValue(QJsonValue::Null);
+        botsArr.append(botObj);
+    }
+
+    QJsonArray gamesArr;
+    for (const GameResult& r : results) {
+        QJsonArray seatsArr;
+        for (std::size_t slot : r.seats)
+            seatsArr.append(static_cast<int>(slot));
+
+        QJsonArray orderArr;
+        for (std::size_t slot : r.order)
+            orderArr.append(static_cast<int>(slot));
+
+        QJsonArray playersArr;
+        for (const PlayerGameResult& pr : r.players) {
+            QJsonObject pObj;
+            pObj[QStringLiteral("slot")] = static_cast<int>(pr.slot);
+            pObj[QStringLiteral("seat")] = pr.seat;
+            pObj[QStringLiteral("name")] =
+                QString::fromStdString(options.bots[pr.slot]);
+            pObj[QStringLiteral("rank")] = pr.rank;
+            pObj[QStringLiteral("alive")] = pr.alive;
+            pObj[QStringLiteral("kills")] = pr.kills;
+            pObj[QStringLiteral("army")] = static_cast<qint64>(pr.army);
+            pObj[QStringLiteral("land")] = static_cast<int>(pr.land);
+            pObj[QStringLiteral("avgLatencyUs")] =
+                options.measureLatency ? optDoubleJson(pr.avgLatencyUs)
+                                       : QJsonValue(QJsonValue::Null);
+            playersArr.append(pObj);
+        }
+
+        const std::size_t winnerSlot = r.order.front();
+        QJsonObject gameObj;
+        gameObj[QStringLiteral("game")] = r.gameNumber;
+        gameObj[QStringLiteral("block")] = r.blockId;
+        gameObj[QStringLiteral("mapSeed")] = QString::number(r.mapSeed);
+        gameObj[QStringLiteral("spawnSeed")] = QString::number(r.spawnSeed);
+        gameObj[QStringLiteral("steps")] = r.steps;
+        gameObj[QStringLiteral("decisive")] = !r.stepLimitReached;
+        gameObj[QStringLiteral("stepLimitReached")] = r.stepLimitReached;
+        gameObj[QStringLiteral("winnerSlot")] = static_cast<int>(winnerSlot);
+        gameObj[QStringLiteral("winner")] =
+            QString::fromStdString(options.bots[winnerSlot]);
+        gameObj[QStringLiteral("seats")] = seatsArr;
+        gameObj[QStringLiteral("order")] = orderArr;
+        gameObj[QStringLiteral("players")] = playersArr;
+        gamesArr.append(gameObj);
+    }
+
+    QJsonObject root;
+    root[QStringLiteral("schemaVersion")] = 1;
+    root[QStringLiteral("tool")] = QStringLiteral("localgen-sim");
+    root[QStringLiteral("command")] = QStringLiteral("match");
+    root[QStringLiteral("appVersion")] = QStringLiteral(APP_VERSION_STRING);
+    root[QStringLiteral("config")] = configObj;
+    root[QStringLiteral("summary")] = summaryObj;
+    root[QStringLiteral("bots")] = botsArr;
+    root[QStringLiteral("games")] = gamesArr;
+    return root;
 }
 
 // ---- Match Scheduling & Execution -------------------------------------------
@@ -385,9 +657,14 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
                          const GameJob& job) {
     const std::size_t botCount = options.bots.size();
     GameResult result;
+    result.gameNumber = gameNumber;
     result.blockId = job.blockId;
+    result.mapSeed = job.mapSeed;
+    result.spawnSeed = job.spawnSeed;
+    result.seats = job.botIndices;
     result.statsDelta.resize(botCount);
     result.order.resize(botCount);
+    result.players.reserve(botCount);
 
     Board board = options.mapPath.isEmpty()
                       ? generateMap(options.width, options.height,
@@ -462,21 +739,39 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
         const std::size_t botIndex = job.botIndices[item.player];
         BotStats& st = result.statsDelta[botIndex];
         result.order[i] = botIndex;
-        if (i == 0) st.wins = 1;
+        if (i == 0) {
+            st.wins = 1;
+            if (!result.stepLimitReached) {
+                st.decisiveWins = 1;
+                st.totalDecisiveWinSteps = result.steps;
+            }
+        }
         st.totalRank += static_cast<long long>(i) + 1;
         st.totalArmy += item.army;
         st.totalLand += item.land;
         st.totalKills += item.killCount;
         st.survivalCount += item.alive;
-    }
 
-    if (options.measureLatency) {
-        for (std::size_t p = 0; p < players.size(); ++p) {
-            const auto* timed = static_cast<TimedBot*>(players[p]);
-            BotStats& st = result.statsDelta[job.botIndices[p]];
+        PlayerGameResult pr{
+            .slot = botIndex,
+            .seat = static_cast<int>(item.player),
+            .rank = static_cast<int>(i) + 1,
+            .alive = item.alive,
+            .kills = item.killCount,
+            .army = item.army,
+            .land = item.land,
+        };
+        if (options.measureLatency) {
+            const auto* timed = static_cast<const TimedBot*>(
+                players[static_cast<std::size_t>(item.player)]);
             st.totalLatencyMicroseconds += timed->totalMicroseconds();
             st.totalLatencyCalls += timed->callCount();
+            if (timed->callCount() > 0) {
+                pr.avgLatencyUs = timed->totalMicroseconds() /
+                                  static_cast<double>(timed->callCount());
+            }
         }
+        result.players.push_back(pr);
     }
 
     return result;
@@ -501,7 +796,7 @@ bool runMatchBatch(const MatchOptions& options, std::uint64_t baseSeed,
                                              schedule[gameNumber - 1]);
                 if (!options.silent) {
                     std::lock_guard lock(outputMutex);
-                    std::cout << "Game " << gameNumber << ": "
+                    std::clog << "Game " << gameNumber << ": "
                               << options.bots[r.order.front()]
                               << (r.stepLimitReached ? " leads at step limit"
                                                      : " wins")
@@ -559,7 +854,8 @@ int parseMatchOptions(const QStringList& args, MatchOptions& options) {
              options.threads, 1);
     p.addInt({"steps"}, "N", "Max half-turn steps per match (default: 1000)",
              options.maxSteps, 1);
-    p.addFlag({"silent"}, "Only print the final summary table", options.silent);
+    p.addFlag({"silent"}, "Suppress startup banner and per-game progress logs",
+              options.silent);
     p.addFlag({"shuffle"}, "Randomize seat order on each match",
               options.shuffle);
     p.addFlag({"paired"},
@@ -573,6 +869,8 @@ int parseMatchOptions(const QStringList& args, MatchOptions& options) {
                 options.saveReplayDir);
     p.addFlag({"replay-queues"}, "Include move queues in saved .lgr replays",
               options.replayQueues);
+    p.addFlag({"json"}, "Format the final result as structured JSON",
+              options.jsonOutput);
     p.addPositional(
         "bots",
         "2 to 16 registered bot names (repeats allowed for mirror matches)",
@@ -661,27 +959,27 @@ int prepareMatchOptions(MatchOptions& options) {
 
 void printMatchBanner(const MatchOptions& options, std::uint64_t baseSeed,
                       int workerCount) {
-    std::cout << "Running " << options.games << " games on ";
+    std::clog << "Running " << options.games << " games on ";
     if (options.mapPath.isEmpty())
-        std::cout << options.width << 'x' << options.height << " random maps";
+        std::clog << options.width << 'x' << options.height << " random maps";
     else
-        std::cout << "custom map " << options.mapPath.toStdString();
-    std::cout << " (seed: " << baseSeed;
-    if (options.paired) std::cout << ", paired";
-    std::cout << ')';
+        std::clog << "custom map " << options.mapPath.toStdString();
+    std::clog << " (seed: " << baseSeed;
+    if (options.paired) std::clog << ", paired";
+    std::clog << ')';
     if (const QStringList modNames = activeModifierNames(options.modifiers);
         !modNames.isEmpty()) {
-        std::cout << " [modifiers: " << modNames.join(", ").toStdString()
+        std::clog << " [modifiers: " << modNames.join(", ").toStdString()
                   << ']';
     }
-    std::cout << " with bots:";
+    std::clog << " with bots:";
     for (std::size_t i = 0; i < options.bots.size(); ++i)
-        std::cout << (i ? ", " : " ") << options.bots[i];
+        std::clog << (i ? ", " : " ") << options.bots[i];
     if (!options.saveReplayDir.isEmpty()) {
-        std::cout << "\nSaving replays to: "
+        std::clog << "\nSaving replays to: "
                   << options.saveReplayDir.toStdString();
     }
-    std::cout << "\nUsing " << workerCount << " CPU worker thread(s).\n"
+    std::clog << "\nUsing " << workerCount << " CPU worker thread(s).\n"
               << std::endl;
 }
 
@@ -719,9 +1017,15 @@ int runMatchCommand(const QStringList& args) {
     const std::uint64_t baseSeed = resolveSeed(options.seed);
     if (!options.silent) printMatchBanner(options, baseSeed, workerCount);
 
+    const auto batchStart = std::chrono::steady_clock::now();
     std::vector<GameResult> results;
     if (!runMatchBatch(options, baseSeed, workerCount, results)) return 4;
+    const double elapsedSeconds =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() -
+                                      batchStart)
+            .count();
 
+    const MatchSummary summary = summarizeMatch(results, elapsedSeconds);
     std::vector<BotStats> stats(options.bots.size());
     std::vector<RankedOutcomeView> outcomes;
     outcomes.reserve(results.size());
@@ -735,8 +1039,18 @@ int runMatchCommand(const QStringList& args) {
     const std::vector<std::optional<ConfidenceInterval>> winCis =
         computeWinRateCIs(results, stats, options);
 
-    if (!options.silent) std::cout << "\nSummary\n";
-    printSummaryTable(options, stats, ratings, winCis);
+    if (options.jsonOutput) {
+        const QJsonObject json =
+            buildMatchJson(options, baseSeed, workerCount, summary, results,
+                           stats, ratings, winCis);
+        std::clog << std::flush;
+        std::cout
+            << QJsonDocument(json).toJson(QJsonDocument::Compact).constData();
+        return 0;
+    }
+
+    if (!options.silent) std::clog << "\nSummary\n" << std::flush;
+    printSummaryTable(options, summary, stats, ratings, winCis);
     return 0;
 }
 

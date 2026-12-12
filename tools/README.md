@@ -35,7 +35,7 @@ Lists all registered built-in bot names and supported game modifiers (CLI short 
 
 ### `localgen-sim match [options] <bot1> <bot2> [bot...]`
 
-Runs multi-threaded matches for **2 to 16** registered bots (passed as positional arguments; repeats allowed for mirror matches; quote names containing spaces such as `"ZlyBot v2.1"`) using the exact same `BasicGame`, `Vision`, `generateMap`, and `BotFactory` engine as the desktop application, reporting zero-centered relative Elo ratings (with 95% CI), win rates (with Wilson 95% CI), rank/kill/survival/army/land averages, and optional per-call `requestMove()` latency.
+Runs multi-threaded matches for **2 to 16** registered bots (passed as positional arguments; repeats allowed for mirror matches; quote names containing spaces such as `"ZlyBot v2.1"`) using the exact same `BasicGame`, `Vision`, `generateMap`, and `BotFactory` engine as the desktop application, reporting zero-centered relative Elo ratings (with 95% CI), win rates (with Wilson 95% CI), rank/kill/survival/army/land averages, decisive-win pace (`Avg Win HT` and match decisive/half-turn stats), optional per-call `requestMove()` latency, and optional structured JSON output. Progress logs are written to `stderr` while the final report is written to `stdout`, so redirecting output cleanly captures only the summary or JSON payload.
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -47,12 +47,13 @@ Runs multi-threaded matches for **2 to 16** registered bots (passed as positiona
 | `--modifiers M1,M2,...` | *(none)* | Comma-separated modifier names (case-insensitive; e.g., `misty-veil,slippery`). Repeatable. `city-state` applies only to random maps; `defection` is not yet implemented. |
 | `--threads N` | `auto` | Number of CPU worker threads (defaults to hardware concurrency, clamped to `[1, games]`). |
 | `--steps N` | `1000` | Maximum number of **half-turns** per match. If reached with multiple survivors, the top-ranked player wins. |
-| `--silent` | `false` | Suppress startup banner and per-game logs, printing only the final summary table. |
+| `--silent` | `false` | Suppress startup banner and per-game progress logs. |
 | `--shuffle` | `false` | Randomize seat order on every match to eliminate spawn/seat-order bias (deterministic when `--seed` is set). |
 | `--paired` | `false` | Reuse each map and spawn set across `k` seat-rotated games (`k` = bot count) so every bot plays every spawn once per block, reducing map/spawn variance (requires `--games` to be a multiple of `k`). |
 | `--latency` | `false` | Wrap each bot in a timer and report average `requestMove()` latency in microseconds (`us`). |
 | `--save-replay DIR` | *(none)* | Record and save each match as `game_<index>.lgr` in `DIR` (created if needed). |
 | `--replay-queues` | `false` | When `--save-replay` is active, also store pre-step move queues in `.lgr` files. |
+| `--json` | `false` | Format the final report as structured JSON (`schemaVersion`, `config`, `summary`, `bots`, `games`). |
 
 #### Examples
 
@@ -67,6 +68,10 @@ Runs multi-threaded matches for **2 to 16** registered bots (passed as positiona
 # Evaluate on a custom .lgmp map silently
 ./build/Release/tools/localgen-sim match XiaruizeBot KutuBot GcBot "ZlyBot v2.1" \
   --games 40 --map res/maps/arena01.lgmp --steps 600 --shuffle --silent
+
+# Save a structured JSON report while still watching live progress
+./build/Release/tools/localgen-sim match "GcBot v2" KutuBot XiaruizeBot oimbot \
+  --games 20 --seed 42 --paired --latency --json > match_report.json
 ```
 
 #### Exit Codes

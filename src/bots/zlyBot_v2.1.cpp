@@ -49,6 +49,10 @@ class ZlyBot_v2_1 : public BasicBot {
         value_t typeCost;
         // caches
         value_t distPenalty;
+        // search bookkeeping
+        value_t key;  // cached united()
+        int parent;   // label index in routePool, -1 at the start
+        int next;     // next label staged on the same tile, -1 if none
         inline value_t united() const {
             return distPenalty -
                    (friendArmy > oppoArmy * 20 ? totalArmy
@@ -71,10 +75,10 @@ class ZlyBot_v2_1 : public BasicBot {
     constexpr static RouteNodeLess routeComparerLess{};
     constexpr static RouteNodeGreater routeComparerGreater{};
     constexpr static RouteNode ROUTE_INF =
-        RouteNode{0, {-1, -1}, DIST_INF, -INF, INF, 0};
+        RouteNode{0, {-1, -1}, DIST_INF, -INF, INF, 0, 0, INF, -1, -1};
 
     struct TileInfo {
-        RouteNode routeDp = ROUTE_INF;
+        int routeHead = -1;  // head of this tile's label frontier
         // 8-byte aligned fields
         army_t army = 0;
         value_t value = 0;
@@ -85,16 +89,19 @@ class ZlyBot_v2_1 : public BasicBot {
         // 4-byte aligned fields
         tile_type_e type = tile_type_e(-1);
         index_t occupier = -1;
-        // 8-byte aligned struct (contains two 4-byte fields)
-        Coord routePrev{-1, -1};
         // 1-byte aligned fields
         bool visible = false;
         bool isSeenBefore = false;
         bool inPrevMoves = false;
-        bool routeVis = false;
     };
 
     std::vector<TileInfo> tiles;
+    std::vector<RouteNode> routePool;  // label arena for findRoute
+    std::vector<char> routeAlive;      // 1 while the label is still staged
+    std::vector<value_t> distPenaltyTable;  // 200 * d^0.9, filled in init()
+    int routeLabelLimit = 0;  // 0 = auto (by map size); tuning/testing override
+    constexpr static int kSmallMapLabels = 2;  // frontier size, <= 2500 tiles
+    constexpr static int kLargeMapLabels = 2;  // frontier size, larger maps
     Coord focus[2];
     std::vector<bool> alive;
     std::vector<Coord> generals;
@@ -301,68 +308,176 @@ class ZlyBot_v2_1 : public BasicBot {
                 default:            return INF;
             }
         };
-        auto incNode = [&](RouteNode ori, Coord next) -> RouteNode {
+        auto incNode = [&](const RouteNode& ori, Coord next,
+                           int parent) -> RouteNode {
             const tile_type_e tt = typeAt(next);
             if (isImpassableTile(tt)) return ROUTE_INF;
-            ori.dist += DIST_INC;
+            RouteNode node = ori;
+            node.dist += DIST_INC;
             const TileInfo& t = tileAt(next);
-            if (ori.pos == spawnCoord &&
+            if (node.pos == spawnCoord &&
                 (mode == BotMode::EXPLORE || mode == BotMode::DEFEND))
-                ori.friendArmy >>= 1;
+                node.friendArmy >>= 1;
             if (t.occupier == id)
-                ori.friendArmy += (t.army - 1);
+                node.friendArmy += (t.army - 1);
             else
-                ori.oppoArmy += (t.army + 1);
-            ori.typeCost += typeCost(tt);
-            ori.pos = next;
+                node.oppoArmy += (t.army + 1);
+            node.typeCost += typeCost(tt);
+            node.pos = next;
             // calculate cache
-            ori.distPenalty =
-                static_cast<value_t>(std::pow(ori.dist, 0.9) * 200);
-            return ori;
+            node.distPenalty = node.dist < (value_t)distPenaltyTable.size()
+                                   ? distPenaltyTable[(size_t)node.dist]
+                                   : static_cast<value_t>(
+                                         std::pow((double)node.dist, 0.9) * 200);
+            node.key = node.united();
+            node.parent = parent;
+            node.next = -1;
+            return node;
         };
 
-        for (TileInfo& t : tiles) {
-            t.routeDp = ROUTE_INF;
-            t.routePrev = Coord(-1, -1);
-            t.routeVis = false;
-        }
-        std::priority_queue<RouteNode, std::vector<RouteNode>, RouteNodeGreater>
-            q;
-        tileAt(start).routeDp =
-            RouteNode{totalArmy, start, 0, tileAt(start).army, 0, 0};
-        q.emplace(tileAt(start).routeDp);
-        while (!q.empty()) {
-            RouteNode cur = q.top();
-            q.pop();
-            TileInfo& ct = tileAt(cur.pos);
-            if (ct.routeVis) continue;
-            if (routeComparerGreater(cur, ct.routeDp)) continue;
-            ct.routeVis = true;
-            if (cur.pos == desti) break;
+        // The key is not monotone: own-tile army credit and the totalArmy clamp
+        // can both lower it, so a settle-once Dijkstra cannot return the
+        // minimum. Keep a small Pareto frontier of labels per tile and re-open
+        // a tile whenever a label improves. labelLimit bounds the time and is
+        // the only lossy step; exact minima need an unbounded frontier.
+        const int labelLimit =
+            routeLabelLimit > 0
+                ? routeLabelLimit
+                : (static_cast<int>(tiles.size()) <= 2500 ? kSmallMapLabels : kLargeMapLabels);
+        const long long popLimit =
+            8LL * static_cast<long long>(tiles.size()) + 1024;
+
+        for (TileInfo& t : tiles) t.routeHead = -1;
+        routePool.clear();
+        routeAlive.clear();
+        routePool.reserve(tiles.size() * labelLimit);
+        routeAlive.reserve(tiles.size() * labelLimit);
+
+        auto unlink = [&](int tileId, int labelId) {
+            int* p = &tiles[tileId].routeHead;
+            while (*p != -1) {
+                if (*p == labelId) {
+                    *p = routePool[labelId].next;
+                    return;
+                }
+                p = &routePool[*p].next;
+            }
+        };
+        auto insert = [&](int tileId, const RouteNode& node) {
+            int labelId = static_cast<int>(routePool.size());
+            routePool.push_back(node);
+            routeAlive.push_back(1);
+            routePool[labelId].next = tiles[tileId].routeHead;
+            tiles[tileId].routeHead = labelId;
+            return labelId;
+        };
+        auto trim = [&](int tileId) {
+            int count = 0;
+            for (int q = tiles[tileId].routeHead; q != -1;
+                 q = routePool[q].next)
+                ++count;
+            while (count > labelLimit) {
+                int worst = -1;
+                for (int q = tiles[tileId].routeHead; q != -1;
+                     q = routePool[q].next)
+                    if (worst == -1 ||
+                        routePool[q].key > routePool[worst].key)
+                        worst = q;
+                unlink(tileId, worst);
+                routeAlive[worst] = 0;
+                --count;
+            }
+        };
+        // Bounded look-back: a cycle longer than this is not worth chasing and
+        // would carry a large distPenalty anyway.
+        constexpr int CYCLE_WINDOW = 32;
+        auto onPath = [&](int labelId, Coord pos) {
+            int steps = 0;
+            for (int q = labelId; q != -1 && steps < CYCLE_WINDOW;
+                 q = routePool[q].parent, ++steps)
+                if (routePool[q].pos == pos) return true;
+            return false;
+        };
+
+        std::priority_queue<std::pair<value_t, int>,
+                            std::vector<std::pair<value_t, int>>,
+                            std::greater<>>
+            queue;
+        RouteNode startNode{totalArmy, start, 0, tileAt(start).army, 0, 0,
+                            0, 0, -1, -1};
+        startNode.distPenalty = 0;
+        startNode.key = startNode.united();
+        startNode.parent = -1;
+        startNode.next = -1;
+        int startId = insert(idx(start), startNode);
+        queue.emplace(startNode.key, startId);
+
+        value_t bestKey = INF;
+        int bestId = -1;
+        long long pops = 0;
+        while (!queue.empty()) {
+            auto [curKey, curId] = queue.top();
+            queue.pop();
+            if (!routeAlive[curId]) continue;
+            const RouteNode cur = routePool[curId];
+            if (curKey != cur.key) continue;
+            if (++pops > popLimit) break;
+            if (cur.pos == desti) {
+                if (cur.key < bestKey) {
+                    bestKey = cur.key;
+                    bestId = curId;
+                }
+                continue;
+            }
             for (int i = 0; i < 4; ++i) {
                 Coord next = cur.pos + delta[i];
                 if (next.x < 1 || next.x > height || next.y < 1 ||
                     next.y > width)
                     continue;
                 if (isImpassableTile(typeAt(next.x, next.y))) continue;
-                TileInfo& nt = tileAt(next);
-                if (nt.routeVis) continue;
-                if (nt.inPrevMoves) continue;
-                auto nextNode = incNode(cur, next);
-                if (routeComparerLess(nextNode, nt.routeDp)) {
-                    nt.routeDp = nextNode;
-                    nt.routePrev = cur.pos;
-                    q.emplace(nextNode);
+                const int tileId = idx(next);
+                if (tiles[tileId].inPrevMoves) continue;
+                if (onPath(curId, next)) continue;  // keep routes simple
+                RouteNode nextNode = incNode(cur, next, curId);
+                if (nextNode.dist >= DIST_INF) continue;
+                bool dominated = false;
+                for (int q = tiles[tileId].routeHead; q != -1;
+                     q = routePool[q].next) {
+                    if (routePool[q].dist <= nextNode.dist &&
+                        routePool[q].friendArmy >= nextNode.friendArmy &&
+                        routePool[q].oppoArmy <= nextNode.oppoArmy &&
+                        routePool[q].typeCost <= nextNode.typeCost) {
+                        dominated = true;
+                        break;
+                    }
                 }
+                if (dominated) continue;
+                for (int q = tiles[tileId].routeHead; q != -1;) {
+                    int qn = routePool[q].next;
+                    if (nextNode.dist <= routePool[q].dist &&
+                        nextNode.friendArmy >= routePool[q].friendArmy &&
+                        nextNode.oppoArmy <= routePool[q].oppoArmy &&
+                        nextNode.typeCost <= routePool[q].typeCost) {
+                        unlink(tileId, q);
+                        routeAlive[q] = 0;
+                    }
+                    q = qn;
+                }
+                int newId = insert(tileId, nextNode);
+                trim(tileId);
+                if (routeAlive[newId])
+                    queue.emplace(routePool[newId].key, newId);
             }
         }
         route.clear();
-        Coord cur = desti;
-        while (cur != Coord(-1, -1)) {
-            route.push_front(cur);
-            cur = tileAt(cur).routePrev;
+        if (bestId >= 0) {
+            std::vector<Coord> path;
+            for (int q = bestId; q != -1; q = routePool[q].parent)
+                path.push_back(routePool[q].pos);
+            // path runs desti .. start; the route starts after the start tile
+            for (int q = static_cast<int>(path.size()) - 2; q >= 0; --q)
+                route.push_back(path[q]);
         }
-        route.pop_front();
         if (route.empty() && start != desti) {
             for (int i = 0; i < 4; ++i) {
                 Coord next = start + delta[i];
@@ -433,6 +548,10 @@ class ZlyBot_v2_1 : public BasicBot {
         generals.assign(constants.playerCount, Coord(-1, -1));
 
         tiles.assign((height + 2) * W, TileInfo{});
+        distPenaltyTable.resize(tiles.size() + 2);
+        for (size_t d = 0; d < distPenaltyTable.size(); ++d)
+            distPenaltyTable[d] =
+                static_cast<value_t>(std::pow(static_cast<double>(d), 0.9) * 200);
         mode = BotMode::EXPLORE;
     }
 

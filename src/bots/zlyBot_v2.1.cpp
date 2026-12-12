@@ -86,7 +86,7 @@ class ZlyBot_v2_1 : public BasicBot {
         value_t dist0 = DIST_INF;
         value_t dist1 = DIST_INF;
         value_t distToSpawn = DIST_INF;
-        turn_t seenHalfTurn = 0;  // half-turn of the last observation
+        int heat = 0;  // heat-map value: hot tiles forget their army faster
         // 4-byte aligned fields
         tile_type_e type = tile_type_e(-1);
         index_t occupier = -1;
@@ -99,6 +99,9 @@ class ZlyBot_v2_1 : public BasicBot {
     std::vector<TileInfo> tiles;
     std::vector<RouteNode> routePool;  // label arena for findRoute
     std::vector<char> routeAlive;      // 1 while the label is still staged
+    std::vector<int> routePos;         // tile -> position in the rebuilt path
+    std::vector<int> heatStamp;        // tile -> BFS token for heat stamping
+    int heatToken = 0;
     std::vector<value_t> distPenaltyTable;  // 200 * d^0.9, filled in init()
     int routeLabelLimit = 0;  // 0 = auto (by map size); tuning/testing override
     constexpr static int kSmallMapLabels = 2;  // frontier size, <= 2500 tiles
@@ -108,10 +111,6 @@ class ZlyBot_v2_1 : public BasicBot {
     std::vector<Coord> generals;
     std::deque<Coord> route;
     pos_t leastUsage;
-    // enemy-attack episode used by the memory reset
-    bool underAttack = false;
-    turn_t attackStart = 0;
-    turn_t lastContact = 0;
     std::vector<Coord> visibleEnemies;
     value_t tileTypeWeight[16];
     pos_t homeZoneMaxRange;
@@ -480,9 +479,28 @@ class ZlyBot_v2_1 : public BasicBot {
             std::vector<Coord> path;
             for (int q = bestId; q != -1; q = routePool[q].parent)
                 path.push_back(routePool[q].pos);
-            // path runs desti .. start; the route starts after the start tile
-            for (int q = static_cast<int>(path.size()) - 2; q >= 0; --q)
-                route.push_back(path[q]);
+            // path runs desti .. start. The parent chain can contain a loop
+            // because onPath only guards a CYCLE_WINDOW-step window, so a long
+            // route may revisit an old tile. Cut every loop before exposing it.
+            std::vector<Coord> simple;
+            simple.reserve(path.size());
+            for (auto it = path.rbegin(); it != path.rend(); ++it) {
+                const Coord c = *it;
+                const int id = static_cast<int>(idx(c));
+                const int prev = routePos[id];
+                if (prev >= 0) {
+                    for (size_t q = static_cast<size_t>(prev) + 1;
+                         q < simple.size(); ++q)
+                        routePos[idx(simple[q])] = -1;
+                    simple.resize(static_cast<size_t>(prev) + 1);
+                    continue;
+                }
+                routePos[id] = static_cast<int>(simple.size());
+                simple.push_back(c);
+            }
+            for (const Coord& c : simple) routePos[idx(c)] = -1;
+            // simple[0] == start; the route starts after the start tile
+            for (size_t q = 1; q < simple.size(); ++q) route.push_back(simple[q]);
         }
         if (route.empty() && start != desti) {
             for (int i = 0; i < 4; ++i) {
@@ -554,6 +572,8 @@ class ZlyBot_v2_1 : public BasicBot {
         generals.assign(constants.playerCount, Coord(-1, -1));
 
         tiles.assign((height + 2) * W, TileInfo{});
+        routePos.assign(tiles.size(), -1);
+        heatStamp.assign(tiles.size(), 0);
         distPenaltyTable.resize(tiles.size() + 2);
         for (size_t d = 0; d < distPenaltyTable.size(); ++d)
             distPenaltyTable[d] =
@@ -587,7 +607,12 @@ class ZlyBot_v2_1 : public BasicBot {
                 TileInfo& t = tileAt(i, j);
                 const TileView& view = board.tileAt(i, j);
 
-                if (t.army > 0) --t.army;
+                // hot tiles forget their remembered army much faster
+                if (t.army > 0) {
+                    t.army -= (1 + t.heat);
+                    if (t.army < 0) t.army = 0;
+                }
+                t.heat = t.heat * 15 / 16;  // cool down slowly
 
                 if (view.visible || view.type == TILE_SWAMP) {
                     t.isSeenBefore = true;
@@ -597,7 +622,6 @@ class ZlyBot_v2_1 : public BasicBot {
                     t.army = view.army;
                     t.occupier = view.occupier;
                     t.visible = true;
-                    t.seenHalfTurn = halfTurn;
                     if (view.occupier != -1 && view.occupier != id)
                         visibleEnemies.emplace_back(i, j);
                 } else {
@@ -623,53 +647,42 @@ class ZlyBot_v2_1 : public BasicBot {
             }
         }
 
-        // A sighting is the only first-hand evidence that the local memory is
-        // stale. While an enemy is attacking us, forget the remembered army of
-        // the fogged tiles he could have affected: everything last observed
-        // before the attack began, within a radius that grows with the elapsed
-        // attack time. The value is reset to the unseen prior, not to zero.
-        bool contact = false;
-        for (const Coord& e : visibleEnemies) {
-            for (int k = 0; k < 4 && !contact; ++k) {
-                Coord nb = e + delta[k];
-                if (nb.x < 1 || nb.x > height || nb.y < 1 || nb.y > width)
-                    continue;
-                const TileInfo& n = tileAt(nb);
-                if (n.visible && n.occupier == id) contact = true;
+        // Heat map: every visible enemy tile warms the passable tiles within
+        // HEAT_RANGE steps (path distance, so mountains block the spread). Hot
+        // tiles lose their remembered army much faster than the baseline one
+        // per half-turn, and cool down again once the enemy is gone.
+        constexpr int HEAT_RANGE = 4;
+        constexpr int HEAT_GAIN = 60;
+        constexpr int HEAT_CAP = 400;
+        if (!visibleEnemies.empty()) {
+            ++heatToken;
+            if (heatToken <= 0) {
+                std::fill(heatStamp.begin(), heatStamp.end(), 0);
+                heatToken = 1;
             }
-            if (contact) break;
-        }
-        if (contact) {
-            lastContact = halfTurn;
-            if (!underAttack) {
-                underAttack = true;
-                attackStart = halfTurn;
-            }
-        } else if (underAttack && halfTurn - lastContact > 40) {
-            underAttack = false;
-        }
-        if (underAttack && !visibleEnemies.empty()) {
-            int radius = 1 + static_cast<int>((halfTurn - attackStart) / 10);
-            if (radius > 8) radius = 8;
+            std::vector<std::pair<Coord, int>> bfs;
             for (const Coord& e : visibleEnemies) {
-                for (int dx = -radius; dx <= radius; ++dx)
-                    for (int dy = -radius; dy <= radius; ++dy) {
-                        pos_t nx = e.x + dx, ny = e.y + dy;
-                        if (nx < 1 || nx > height || ny < 1 || ny > width)
+                bfs.clear();
+                bfs.emplace_back(e, 0);
+                heatStamp[idx(e)] = heatToken;
+                for (size_t head = 0; head < bfs.size(); ++head) {
+                    const Coord c = bfs[head].first;
+                    const int depth = bfs[head].second;
+                    TileInfo& t = tileAt(c);
+                    t.heat = std::min(t.heat + HEAT_GAIN, HEAT_CAP);
+                    if (depth == HEAT_RANGE) continue;
+                    for (int k = 0; k < 4; ++k) {
+                        const Coord nb = c + delta[k];
+                        if (nb.x < 1 || nb.x > height || nb.y < 1 ||
+                            nb.y > width)
                             continue;
-                        TileInfo& n = tileAt(nx, ny);
-                        if (n.visible) continue;
-                        if (n.seenHalfTurn >= attackStart) continue;
-                        switch (typeAt(nx, ny)) {
-                            case TILE_BLANK:    n.army = 0; break;
-                            case TILE_SWAMP:    n.army = 0; break;
-                            case TILE_CITY:
-                            case TILE_DESERT:
-                            case TILE_OBSTACLE: n.army = 40; break;
-                            default:            continue;
-                        }
-                        n.occupier = -1;
+                        const int nid = static_cast<int>(idx(nb));
+                        if (heatStamp[nid] == heatToken) continue;
+                        if (isImpassableTile(typeAt(nb.x, nb.y))) continue;
+                        heatStamp[nid] = heatToken;
+                        bfs.emplace_back(nb, depth + 1);
                     }
+                }
             }
         }
 

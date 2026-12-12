@@ -4,233 +4,242 @@
 /**
  * @file zlyBot.cpp
  *
- * ZlyBot from LocalGen v5.
+ * ZlyBot: single-focus BFS heuristic.
  *
  * @author AppOfficer
  */
 
-#include <queue>
-#include <random>
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <vector>
 
 #include "core/bot.h"
 #include "core/game.hpp"
 
 class ZlyBot : public BasicBot {
    private:
-    using value_t = intmax_t;
-    constexpr static int64_t INF = 10'000'000'000'000'000LL;
-    constexpr static Coord delta[] = {{-1, 0}, {0, -1}, {1, 0}, {0, 1}};
+    using value_t = std::int64_t;
 
-    enum class BotMode { ATTACK, EXPLORE, DEFEND };
-    BotMode mode;
+    static constexpr value_t kInf = 10'000'000'000'000'000LL;
+    static constexpr pos_t kUnvisitedDistance = -1;
+    static constexpr pos_t kPaddingDistance = -2;
 
-    pos_t height, width, W;
-    index_t playerCnt;
-    index_t id;
-    Modifiers modifiers;
+    static constexpr std::array<Coord, 4> kDirs = {
+        {{-1, 0}, {0, -1}, {1, 0}, {0, 1}}};
+    static constexpr std::uint8_t kDirectionCount = 4;
+    static constexpr std::uint8_t kNoDirection = kDirectionCount;
 
-    BoardView board;
+    // 0 = unknown, 1..15 = seen, 16..31 = fog.
+    static constexpr std::uint8_t kActualTypeBase = 1;
+    static constexpr std::uint8_t kFogTypeBase = 16;
+
+    enum class BotMode { ATTACK, EXPLORE };
+
+    static constexpr std::array<value_t, 16> kTileWeight = [] {
+        std::array<value_t, 16> weight{};
+        weight[TILE_BLANK] = 5;
+        weight[TILE_SWAMP] = -1500;
+        weight[TILE_MOUNTAIN] = -kInf;
+        weight[TILE_SPAWN] = 5;
+        weight[TILE_CITY] = 30;
+        weight[TILE_DESERT] = 1;
+        weight[TILE_LOOKOUT] = -kInf;
+        weight[TILE_OBSERVATORY] = -kInf;
+        weight[TILE_OBSTACLE] = 30;
+        return weight;
+    }();
+
+    pos_t height = 0;
+    pos_t width = 0;
+    pos_t stride = 0;
+    index_t playerCount = 0;
+    index_t id = 0;
+    std::array<std::ptrdiff_t, 4> step{};
+
+    BotMode mode = BotMode::EXPLORE;
+    Coord focus{0, 0};
     std::vector<RankItem> rank;
-
-    Coord focus;
-    std::vector<bool> alive;
-    std::deque<Coord> route;
     std::vector<Coord> generals;
-    value_t tileTypeWeight[16];
-    std::vector<value_t> tileValue;
-    std::vector<pos_t> dist;
-    std::vector<tile_type_e> tileTypeMemory;
+    std::deque<Coord> route;
 
-    std::vector<int> distMark;
-    int distVersion;
+    std::vector<pos_t> dist;              // padded grid distances
+    std::vector<std::uint8_t> typeCode;   // actual/fog terrain cache
+    std::vector<value_t> routeArmy;       // army gathered along the best route
+    std::vector<std::uint8_t> routeDir;   // parent -> tile direction
+    std::vector<std::uint32_t> bfsOrder;  // BFS queue and discovery order
+    std::vector<std::uint32_t> paddingIndices;
 
-    struct NodeInfo {
-        int dist;
-        army_t army;
-        Coord parent;
-    };
-    std::vector<NodeInfo> routeMap;
-    std::vector<int> routeMark;
-    int routeVersion;
-
-    inline size_t idx(pos_t x, pos_t y) const {
-        return static_cast<size_t>(x * W + y);
+    [[nodiscard]] constexpr std::size_t indexOf(pos_t x,
+                                                pos_t y) const noexcept {
+        return static_cast<std::size_t>(x * stride + y);
+    }
+    [[nodiscard]] constexpr std::size_t indexOf(Coord pos) const noexcept {
+        return indexOf(pos.x, pos.y);
+    }
+    [[nodiscard]] constexpr std::uint32_t index32(Coord pos) const noexcept {
+        return static_cast<std::uint32_t>(indexOf(pos));
+    }
+    [[nodiscard]] constexpr Coord coordOf(std::uint32_t i) const noexcept {
+        const auto s = static_cast<std::uint32_t>(stride);
+        return Coord{static_cast<pos_t>(i / s), static_cast<pos_t>(i % s)};
     }
 
-    inline tile_type_e typeAt(pos_t x, pos_t y) {
-        if (tileTypeMemory.at(idx(x, y)) != tile_type_e(-1))
-            return tileTypeMemory[idx(x, y)];
-        else if (board.tileAt(x, y).visible)
-            return tileTypeMemory[idx(x, y)] = board.tileAt(x, y).type;
-        else
-            return board.tileAt(x, y).type;
+    [[nodiscard]] tile_type_e typeAtIndex(const BoardView& board,
+                                          std::size_t i) {
+        const std::uint8_t code = typeCode[i];
+        if (code >= kFogTypeBase)
+            return static_cast<tile_type_e>(code - kFogTypeBase);
+        if (code != 0) return static_cast<tile_type_e>(code - kActualTypeBase);
+
+        const TileView& tile = board.tiles()[i];
+        const std::uint8_t base = tile.visible ? kActualTypeBase : kFogTypeBase;
+        typeCode[i] = static_cast<std::uint8_t>(tile.type) + base;
+        return tile.type;
+    }
+    [[nodiscard]] tile_type_e typeAt(const BoardView& board, Coord pos) {
+        return typeAtIndex(board, indexOf(pos));
     }
 
-   public:
-    void init(index_t playerId, const GameConstantsPack& constants) override {
-        id = playerId;
-        height = constants.mapHeight;
-        width = constants.mapWidth;
-        W = width + 2;
-        playerCnt = constants.playerCount;
-        modifiers = constants.modifiers;
-
-        focus = Coord(0, 0);
-        tileTypeWeight[TILE_BLANK] = 30 - 25;
-        tileTypeWeight[TILE_SWAMP] = -1500;
-        tileTypeWeight[TILE_MOUNTAIN] = -INF;
-        tileTypeWeight[TILE_SPAWN] = 5;
-        tileTypeWeight[TILE_CITY] = 30;
-        tileTypeWeight[TILE_DESERT] = 1;
-        tileTypeWeight[TILE_LOOKOUT] = -INF;
-        tileTypeWeight[TILE_OBSERVATORY] = -INF;
-        tileTypeWeight[TILE_OBSTACLE] = 30;
-        alive.assign(constants.playerCount, true);
-        generals.assign(constants.playerCount, Coord(-1, -1));
-
-        tileValue.assign((height + 2) * W, 0);
-        dist.assign((height + 2) * W, 0);
-        tileTypeMemory.assign((height + 2) * W, tile_type_e(-1));
-
-        distMark.assign((height + 2) * W, 0);
-        distVersion = 0;
-
-        routeMap.assign((height + 2) * W, NodeInfo{0, 0, Coord(-1, -1)});
-        routeMark.assign((height + 2) * W, 0);
-        routeVersion = 0;
-    }
-
-   private:
-    void calcData(Coord foc) {
-        ++distVersion;
-        if (distVersion == 0) {
-            std::fill(distMark.begin(), distMark.end(), 0);
-            distVersion = 1;
+    [[nodiscard]] value_t armyGain(const TileView& tile,
+                                   tile_type_e type) const noexcept {
+        if (tile.occupier == id) return tile.army;
+        if (tile.visible) return -tile.army;
+        switch (type) {
+            case TILE_BLANK:  return -5;
+            case TILE_SWAMP:  return -10;
+            case TILE_SPAWN:  return -5;
+            case TILE_CITY:   return -40;
+            case TILE_DESERT: return -200;
+            default:          return 0;
         }
+    }
 
-        dist[idx(foc.x, foc.y)] = 0;
-        distMark[idx(foc.x, foc.y)] = distVersion;
+    [[nodiscard]] Coord findMaxArmyPos(const BoardView& board) const {
+        army_t maxArmy = -1;
+        Coord best = generals[id];
+        board.forEachTile([&](Coord pos, const TileView& tile) {
+            if (tile.occupier == id && tile.army > maxArmy) {
+                maxArmy = tile.army;
+                best = pos;
+            }
+        });
+        return best;
+    }
 
-        std::queue<std::pair<Coord, int>> q;
-        q.emplace(foc, 0);
+    void runSearch(const BoardView& board, Coord source) {
+        std::ranges::fill(dist, kUnvisitedDistance);
+        for (const std::uint32_t i : paddingIndices) dist[i] = kPaddingDistance;
 
-        while (!q.empty()) {
-            auto [cur, curDist] = q.front();
-            q.pop();
+        bfsOrder.clear();
+        const std::uint32_t sourceIndex = index32(source);
+        dist[sourceIndex] = 0;
+        bfsOrder.push_back(sourceIndex);
 
-            for (int i = 0; i < 4; ++i) {
-                Coord next = cur + delta[i];
-                if (next.x < 1 || next.x > height || next.y < 1 ||
-                    next.y > width)
-                    continue;
-                if (isImpassableTile(typeAt(next.x, next.y))) continue;
-                if (distMark[idx(next.x, next.y)] == distVersion) continue;
+        for (std::size_t head = 0; head < bfsOrder.size(); ++head) {
+            const std::uint32_t curIndex = bfsOrder[head];
+            const pos_t curDist = dist[curIndex];
 
-                dist[idx(next.x, next.y)] = curDist + 1;
-                distMark[idx(next.x, next.y)] = distVersion;
-                q.emplace(next, curDist + 1);
+            for (std::uint8_t d = 0; d < kDirectionCount; ++d) {
+                const std::uint32_t nextIndex = static_cast<std::uint32_t>(
+                    static_cast<std::ptrdiff_t>(curIndex) + step[d]);
+                if (dist[nextIndex] != kUnvisitedDistance) continue;
+
+                const tile_type_e nextType = typeAtIndex(board, nextIndex);
+                if (isImpassableTile(nextType)) continue;
+
+                dist[nextIndex] = curDist + 1;
+                bfsOrder.push_back(nextIndex);
             }
         }
 
-        for (int i = 1; i <= height; ++i) {
-            for (int j = 1; j <= width; ++j) {
-                if (board.tileAt(i, j).occupier == id)
-                    tileValue[idx(i, j)] = -INF;
-                else if (distMark[idx(i, j)] != distVersion)
-                    tileValue[idx(i, j)] = -INF;
-                else
-                    tileValue[idx(i, j)] =
-                        tileTypeWeight[typeAt(i, j)] - dist[idx(i, j)];
-            }
-        }
+        // Cache the source once.
+        if (bfsOrder.size() > 1) (void)typeAtIndex(board, sourceIndex);
     }
 
-    void findRoute(Coord start, Coord desti) {
-        ++routeVersion;
-        if (routeVersion == 0) {
-            std::fill(routeMark.begin(), routeMark.end(), 0);
-            routeVersion = 1;
-        }
+    [[nodiscard]] Coord chooseExploreTarget(const BoardView& board) {
+        value_t bestValue = -kInf;
+        Coord best = focus;
+        const auto tiles = board.tiles();
 
-        std::queue<Coord> q;
-        q.push(start);
+        for (pos_t x = 1; x <= height; ++x) {
+            for (pos_t y = 1, i = x * stride + 1; y <= width; ++y, ++i) {
+                const std::size_t index = static_cast<std::size_t>(i);
+                if (tiles[index].occupier == id) continue;
+                if (dist[index] < 0) continue;
 
-        routeMark[idx(start.x, start.y)] = routeVersion;
-        routeMap[idx(start.x, start.y)] = {0, board.tileAt(start).army,
-                                           Coord(-1, -1)};
-
-        bool found = false;
-        int foundDist = -1;
-
-        while (!q.empty()) {
-            Coord u = q.front();
-            q.pop();
-
-            int curDist = routeMap[idx(u.x, u.y)].dist;
-            value_t curArmy = routeMap[idx(u.x, u.y)].army;
-
-            if (found && curDist >= foundDist) continue;
-
-            for (int i = 0; i < 4; ++i) {
-                Coord v = u + delta[i];
-                if (v.x < 1 || v.x > height || v.y < 1 || v.y > width) continue;
-                if (isImpassableTile(typeAt(v.x, v.y))) continue;
-
-                value_t gain = 0;
-                if (board.tileAt(v).occupier == id)
-                    gain = board.tileAt(v).army;
-                else if (board.tileAt(v).visible)
-                    gain = -board.tileAt(v).army;
-                else {
-                    tile_type_e t = typeAt(v.x, v.y);
-                    if (t == TILE_BLANK)
-                        gain = -5;
-                    else if (t == TILE_SWAMP)
-                        gain = -10;
-                    else if (t == TILE_SPAWN)
-                        gain = -5;
-                    else if (t == TILE_CITY)
-                        gain = -40;
-                    else if (t == TILE_DESERT)
-                        gain = -200;
-                }
-
-                value_t newArmy = curArmy + gain;
-                int newDist = curDist + 1;
-
-                if (routeMark[idx(v.x, v.y)] != routeVersion) {
-                    routeMark[idx(v.x, v.y)] = routeVersion;
-                    routeMap[idx(v.x, v.y)] = {newDist, newArmy, u};
-                    q.push(v);
-
-                    if (v == desti) {
-                        found = true;
-                        foundDist = newDist;
-                    }
-                } else {
-                    if (routeMap[idx(v.x, v.y)].dist == newDist) {
-                        if (newArmy > routeMap[idx(v.x, v.y)].army) {
-                            routeMap[idx(v.x, v.y)].army = newArmy;
-                            routeMap[idx(v.x, v.y)].parent = u;
-                        }
-                    }
+                const value_t value =
+                    kTileWeight[typeAtIndex(board, index)] - dist[index];
+                if (value > bestValue) {
+                    bestValue = value;
+                    best = Coord{x, y};
                 }
             }
         }
+        return best;
+    }
 
+    void buildRoute(const BoardView& board, Coord dest) {
+        const std::uint32_t destIndex = index32(dest);
+        const pos_t destDist = dist[destIndex];
+        if (dest == focus || destDist < 0) return;
+
+        std::ranges::fill(routeDir, kNoDirection);
+        const std::uint32_t sourceIndex = index32(focus);
+        routeArmy[sourceIndex] = board.tiles()[sourceIndex].army;
+
+        for (const std::uint32_t curIndex : bfsOrder) {
+            const pos_t curDist = dist[curIndex];
+            if (curDist >= destDist) break;
+            const value_t curArmy = routeArmy[curIndex];
+
+            for (std::uint8_t d = 0; d < kDirectionCount; ++d) {
+                const std::uint32_t nextIndex = static_cast<std::uint32_t>(
+                    static_cast<std::ptrdiff_t>(curIndex) + step[d]);
+                if (dist[nextIndex] != curDist + 1) continue;
+
+                const tile_type_e nextType = typeAtIndex(board, nextIndex);
+                const value_t newArmy =
+                    curArmy + armyGain(board.tiles()[nextIndex], nextType);
+
+                if (routeDir[nextIndex] == kNoDirection) {
+                    routeArmy[nextIndex] = newArmy;
+                    routeDir[nextIndex] = d;
+                } else if (newArmy > routeArmy[nextIndex]) {
+                    routeArmy[nextIndex] = newArmy;
+                    routeDir[nextIndex] = d;
+                }
+            }
+        }
+    }
+
+    void traceRoute(const BoardView& board, Coord dest) {
         route.clear();
-        if (found) {
-            Coord p = desti;
-            while (p != start && p != Coord(-1, -1)) {
-                route.push_front(p);
-                if (routeMark[idx(p.x, p.y)] != routeVersion) break;
-                p = routeMap[idx(p.x, p.y)].parent;
+        const std::uint32_t destIndex = index32(dest);
+        const pos_t destDist = dist[destIndex];
+
+        if (dest != focus && destDist > 0) {
+            const std::uint32_t focusIndex = index32(focus);
+            std::uint32_t posIndex = destIndex;
+            while (posIndex != focusIndex) {
+                route.push_front(coordOf(posIndex));
+                const std::uint8_t dir = routeDir[posIndex];
+                if (dir >= kDirectionCount) {
+                    route.clear();
+                    break;
+                }
+                posIndex = static_cast<std::uint32_t>(
+                    static_cast<std::ptrdiff_t>(posIndex) - step[dir]);
             }
         }
-        if (route.empty() && start != desti) {
-            for (int i = 0; i < 4; ++i) {
-                Coord next = start + delta[i];
-                if (!isImpassableTile(typeAt(next.x, next.y))) {
+
+        // Fall back to the first passable neighbor.
+        if (route.empty() && focus != dest) {
+            for (const Coord delta : kDirs) {
+                const Coord next = focus + delta;
+                if (!isImpassableTile(typeAt(board, next))) {
                     route.push_back(next);
                     break;
                 }
@@ -238,94 +247,99 @@ class ZlyBot : public BasicBot {
         }
     }
 
-   public:
-    void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>& _rank) override {
-        board = boardView;
-        rank = _rank;
-        std::sort(begin(rank), end(rank),
-                  [](RankItem lhs, RankItem rhs) -> bool {
-                      return lhs.player < rhs.player;
-                  });
-        for (index_t i = 0; i < playerCnt; ++i) {
-            alive[i] = rank[i].alive;
+    void queueRoute() {
+        if (route.empty()) return;
+        Coord from = focus;
+        for (const Coord& to : route) {
+            moveQueue.emplace_back(MoveType::MOVE_ARMY, from, to, false);
+            from = to;
         }
+        focus = route.front();
+        route.pop_front();
+    }
+
+   public:
+    void init(index_t playerId, const GameConstantsPack& constants) override {
+        id = playerId;
+        height = constants.mapHeight;
+        width = constants.mapWidth;
+        stride = width + 2;
+        playerCount = constants.playerCount;
+        step = {-static_cast<std::ptrdiff_t>(stride), -1,
+                static_cast<std::ptrdiff_t>(stride), 1};
+
+        mode = BotMode::EXPLORE;
+        focus = Coord{0, 0};
+        generals.assign(playerCount, Coord{-1, -1});
+
+        const std::size_t tileCount = static_cast<std::size_t>(height + 2) *
+                                      static_cast<std::size_t>(stride);
+        dist.assign(tileCount, kUnvisitedDistance);
+        typeCode.assign(tileCount, 0);
+        routeArmy.assign(tileCount, 0);
+        routeDir.assign(tileCount, kNoDirection);
+        bfsOrder.clear();
+        bfsOrder.reserve(tileCount);
+
+        paddingIndices.clear();
+        paddingIndices.reserve(
+            static_cast<std::size_t>(2 * stride + 2 * height));
+        const pos_t lastRow = height + 1;
+        for (pos_t y = 0; y < stride; ++y) {
+            paddingIndices.push_back(static_cast<std::uint32_t>(y));
+            paddingIndices.push_back(
+                static_cast<std::uint32_t>(lastRow * stride + y));
+        }
+        for (pos_t x = 1; x <= height; ++x) {
+            paddingIndices.push_back(static_cast<std::uint32_t>(x * stride));
+            paddingIndices.push_back(
+                static_cast<std::uint32_t>(x * stride + width + 1));
+        }
+    }
+
+    void requestMove(const BoardView& boardView,
+                     const std::vector<RankItem>& newRank) override {
+        rank = newRank;
+        std::ranges::sort(rank, {}, &RankItem::player);
 
         moveQueue.clear();
 
-        for (pos_t i = 1; i <= height; ++i)
-            for (pos_t j = 1; j <= width; ++j)
-                if (board.tileAt(i, j).visible &&
-                    board.tileAt(i, j).type == TILE_GENERAL)
-                    generals[board.tileAt(i, j).occupier] = Coord(i, j);
+        boardView.forEachTile([&](Coord pos, const TileView& tile) {
+            const std::size_t i = indexOf(pos);
+            if (tile.visible && typeCode[i] >= kFogTypeBase) typeCode[i] = 0;
 
-        if (board.tileAt(focus).occupier != id ||
-            board.tileAt(focus).army == 0) {
-            army_t mxArmy = -1;
-            Coord mxCoo = generals[id];
-            for (pos_t i = 1; i <= height; ++i) {
-                for (pos_t j = 1; j <= width; ++j) {
-                    if (board.tileAt(i, j).occupier == id) {
-                        if (board.tileAt(i, j).army > mxArmy) {
-                            mxArmy = board.tileAt(i, j).army;
-                            mxCoo = Coord{i, j};
-                        }
-                    }
-                }
+            if (tile.visible && tile.type == TILE_GENERAL &&
+                tile.occupier >= 0 && tile.occupier < playerCount) {
+                generals[tile.occupier] = pos;
             }
-            focus = mxCoo;
+        });
+
+        if (boardView.tileAt(focus).occupier != id ||
+            boardView.tileAt(focus).army == 0) {
+            focus = findMaxArmyPos(boardView);
         }
 
         mode = BotMode::EXPLORE;
-        int goalGeneralId = -1;
-        army_t goalGeneralArmy = INF;
-        for (int i = 0; i < playerCnt; ++i) {
-            if (i != id && generals[i] != Coord(-1, -1) && alive[i]) {
-                mode = BotMode::ATTACK;
-                if (rank[i].army < goalGeneralArmy) {
-                    goalGeneralArmy = rank[i].army;
-                    goalGeneralId = i;
-                }
+        index_t targetPlayer = -1;
+        army_t targetArmy = kInf;
+        for (index_t p = 0; p < playerCount; ++p) {
+            if (p == id || !rank[p].alive || generals[p] == Coord{-1, -1})
+                continue;
+            mode = BotMode::ATTACK;
+            if (rank[p].army < targetArmy) {
+                targetArmy = rank[p].army;
+                targetPlayer = p;
             }
         }
 
-        calcData(focus);
+        const bool needValues = mode == BotMode::EXPLORE;
+        runSearch(boardView, focus);
 
-        if (mode == BotMode::ATTACK) {
-            findRoute(focus, generals[goalGeneralId]);
-            if (!route.empty()) {
-                Coord prev = focus;
-                for (const Coord& next : route) {
-                    moveQueue.emplace_back(
-                        Move(MoveType::MOVE_ARMY, prev, next, false));
-                    prev = next;
-                }
-                focus = route.front();
-                route.pop_front();
-            }
-        } else if (mode == BotMode::EXPLORE) {
-            Coord bestTarget = focus;
-            value_t bestValue = -INF;
-            for (int i = 1; i <= height; ++i) {
-                for (int j = 1; j <= width; ++j) {
-                    if (tileValue[idx(i, j)] > bestValue) {
-                        bestValue = tileValue[idx(i, j)];
-                        bestTarget = Coord(i, j);
-                    }
-                }
-            }
-            findRoute(focus, bestTarget);
-            if (!route.empty()) {
-                Coord prev = focus;
-                for (const Coord& next : route) {
-                    moveQueue.emplace_back(
-                        Move{MoveType::MOVE_ARMY, prev, next, false});
-                    prev = next;
-                }
-                focus = route.front();
-                route.pop_front();
-            }
-        }
+        const Coord target = needValues ? chooseExploreTarget(boardView)
+                                        : generals[targetPlayer];
+        buildRoute(boardView, target);
+        traceRoute(boardView, target);
+        queueRoute();
     }
 };
 

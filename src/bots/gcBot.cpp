@@ -481,7 +481,7 @@ class GcBot : public BasicBot {
     }
 
    public:
-    GcBot() : rnd(std::random_device{}()) {}
+    GcBot() : rnd(42) {}
 
     void init(index_t playerId, const GameConstantsPack& constants) override {
         id = playerId;

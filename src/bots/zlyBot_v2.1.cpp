@@ -4,29 +4,32 @@
 /**
  * @file zlyBot_v2.1.cpp
  *
- * ZlyBot v2.1
+ * ZlyBot v2.1 — dual-focus, memory-aware bot.
  *
  * @author AppOfficer
  */
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
-#include <concepts>
-#include <queue>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
 #include <ranges>
-#include <string>
+#include <utility>
+#include <vector>
 
 #include "core/bot.h"
 #include "core/game.hpp"
 
 class ZlyBot_v2_1 : public BasicBot {
    private:
-    using value_t = intmax_t;
+    using value_t = std::intmax_t;
     constexpr static pos_t DIST_INF = 1048576;
     constexpr static int64_t INF = 10'000'000'000'000'000LL;
-    static constexpr std::array<Coord, 4> delta = {
-        Coord{-1, 0}, Coord{0, -1}, Coord{1, 0}, Coord{0, 1}};
+    static constexpr std::array<Coord, 4> delta = {Coord{-1, 0}, Coord{0, -1},
+                                                   Coord{1, 0}, Coord{0, 1}};
 
     enum class BotMode { ATTACK, EXPLORE, DEFEND };
     BotMode mode;
@@ -34,9 +37,7 @@ class ZlyBot_v2_1 : public BasicBot {
     pos_t height, width, W;
     index_t playerCnt;
     index_t id;
-    Modifiers modifiers;
     army_t totalArmy;
-    pos_t totalLand;
 
     turn_t halfTurn, turn;
 
@@ -44,91 +45,177 @@ class ZlyBot_v2_1 : public BasicBot {
     std::vector<RankItem> rank;
 
     struct RouteNode {
-        // constants
-        value_t totalArmy;
-        // core values
-        Coord pos;
-        value_t dist;
         value_t friendArmy;
         value_t oppoArmy;
+        value_t key;
         value_t typeCost;
-        // caches
-        value_t distPenalty;
-        // search bookkeeping
-        value_t key;  // cached united()
-        int parent;   // label index in routePool, -1 at the start
-        int next;     // next label staged on the same tile, -1 if none
-        [[nodiscard]] constexpr value_t united() const {
-            return distPenalty -
-                   (friendArmy > oppoArmy * 20 ? totalArmy
+        std::uint32_t pos;
+        std::int32_t dist;
+        int parent;
+        int next;
+        std::uint64_t pathBits;  // entry directions, 2 bits per step
+
+        [[nodiscard]] value_t united(
+            value_t army, const std::vector<std::int32_t>& penaltyTable) const {
+            const value_t penalty =
+                dist < static_cast<value_t>(penaltyTable.size())
+                    ? penaltyTable[static_cast<std::size_t>(dist)]
+                    : static_cast<value_t>(
+                          std::pow(static_cast<double>(dist), 0.9) * 200);
+            return penalty -
+                   (friendArmy > oppoArmy * 20 ? army
                                                : (friendArmy - oppoArmy)) +
                    typeCost;
         }
     };
-    struct RouteNodeLess {
-        inline bool operator()(const RouteNode& lhs,
-                               const RouteNode& rhs) const {
-            return lhs.united() < rhs.united();
+
+    class LabelQueue {
+       public:
+        void reset() noexcept { data_.clear(); }
+        void reserve(std::size_t n) { data_.reserve(n); }
+        [[nodiscard]] bool empty() const noexcept { return data_.empty(); }
+
+        void push(value_t key, int id) {
+            data_.emplace_back(key, id);
+            siftUp(data_.size() - 1);
+        }
+
+        [[nodiscard]] std::pair<value_t, int> pop() {
+            auto top = data_.front();
+            data_.front() = data_.back();
+            data_.pop_back();
+            if (!data_.empty()) siftDown(0);
+            return top;
+        }
+
+       private:
+        using Entry = std::pair<value_t, int>;
+        std::vector<Entry> data_;
+
+        [[nodiscard]] static bool less(const Entry& a,
+                                       const Entry& b) noexcept {
+            return a.first < b.first ||
+                   (a.first == b.first && a.second < b.second);
+        }
+
+        void siftUp(std::size_t i) noexcept {
+            while (i > 0) {
+                const std::size_t parent = (i - 1) / 2;
+                if (!less(data_[i], data_[parent])) break;
+                std::swap(data_[i], data_[parent]);
+                i = parent;
+            }
+        }
+
+        void siftDown(std::size_t i) noexcept {
+            const std::size_t n = data_.size();
+            while (true) {
+                const std::size_t first = i * 2 + 1;
+                if (first >= n) break;
+                std::size_t best = first;
+                const std::size_t last = std::min(first + 2, n);
+                for (std::size_t j = first + 1; j < last; ++j)
+                    if (less(data_[j], data_[best])) best = j;
+                if (!less(data_[best], data_[i])) break;
+                std::swap(data_[best], data_[i]);
+                i = best;
+            }
         }
     };
-    struct RouteNodeGreater {
-        inline bool operator()(const RouteNode& lhs,
-                               const RouteNode& rhs) const {
-            return lhs.united() > rhs.united();
+
+    class DistanceQueue {
+       public:
+        void reset() noexcept {
+            for (auto& bucket : buckets_) bucket.clear();
+            last_ = 0;
+            size_ = 0;
+        }
+
+        [[nodiscard]] bool empty() const noexcept { return size_ == 0; }
+
+        void push(std::uint32_t key, std::uint32_t node) {
+            ++size_;
+            buckets_[IndexOf(key)].emplace_back(key, node);
+        }
+
+        [[nodiscard]] std::pair<std::uint32_t, std::uint32_t> pop() {
+            if (buckets_[0].empty()) {
+                std::size_t bucket = 1;
+                while (buckets_[bucket].empty()) ++bucket;
+
+                last_ = buckets_[bucket][0].first;
+                for (const auto& entry : buckets_[bucket]) {
+                    last_ = std::min(last_, entry.first);
+                }
+                for (const auto& entry : buckets_[bucket]) {
+                    buckets_[IndexOf(entry.first)].push_back(entry);
+                }
+                buckets_[bucket].clear();
+            }
+
+            auto entry = buckets_[0].back();
+            buckets_[0].pop_back();
+            --size_;
+            return entry;
+        }
+
+       private:
+        static constexpr std::size_t kBucketCount = 32;
+        std::array<std::vector<std::pair<std::uint32_t, std::uint32_t>>,
+                   kBucketCount>
+            buckets_{};
+        std::uint32_t last_ = 0;
+        std::size_t size_ = 0;
+
+        [[nodiscard]] std::size_t IndexOf(std::uint32_t key) const noexcept {
+            return static_cast<std::size_t>(std::bit_width(key ^ last_));
         }
     };
-    constexpr static RouteNodeLess routeComparerLess{};
-    constexpr static RouteNodeGreater routeComparerGreater{};
-    static constexpr RouteNode ROUTE_INF = {.totalArmy = 0,
-                                            .pos = {-1, -1},
-                                            .dist = DIST_INF,
-                                            .friendArmy = -INF,
-                                            .oppoArmy = INF,
-                                            .typeCost = 0,
-                                            .distPenalty = 0,
-                                            .key = INF,
-                                            .parent = -1,
-                                            .next = -1};
 
     struct TileInfo {
         int routeHead = -1;  // head of this tile's label frontier
-        // 8-byte aligned fields
         army_t army = 0;
-        value_t value = 0;
         value_t danger = 0;
-        value_t dist0 = DIST_INF;
-        value_t dist1 = DIST_INF;
-        value_t distToSpawn = DIST_INF;
-        int heat = 0;  // heat-map value: hot tiles forget their army faster
-        // 4-byte aligned fields
+        int heat = 0;  // hot tiles forget their army faster
         tile_type_e type = tile_type_e(-1);
         index_t occupier = -1;
-        // 1-byte aligned fields
         bool visible = false;
         bool isSeenBefore = false;
-        bool inPrevMoves = false;
     };
 
     std::vector<TileInfo> tiles;
-    std::vector<RouteNode> routePool;  // label arena for findRoute
-    std::vector<char> routeAlive;      // 1 while the label is still staged
-    std::vector<int> routePos;         // tile -> position in the rebuilt path
-    std::vector<int> heatStamp;        // tile -> BFS token for heat stamping
+    std::vector<RouteNode> routePool;  // label arena
+    std::vector<char> routeAlive;      // 1 while the label is staged
+    std::vector<int> routePos;         // tile -> position in rebuilt path
+    std::vector<int> heatStamp;        // tile -> heat BFS token
     int heatToken = 0;
-    std::vector<value_t> distPenaltyTable;  // 200 * d^0.9, filled in init()
-    int routeLabelLimit = 0;  // 0 = auto (by map size); tuning/testing override
-    constexpr static int kSmallMapLabels = 2;  // frontier size, <= 2500 tiles
-    constexpr static int kLargeMapLabels = 2;  // frontier size, larger maps
+    std::vector<std::uint32_t> pathMark;
+    std::uint32_t pathToken = 0;
+    std::array<std::ptrdiff_t, 4> step{};
+    std::vector<std::uint8_t> padding;
+    LabelQueue labelQueue;
+    std::vector<std::int32_t> enterCost;
+    std::vector<std::int32_t> distFocus;
+    std::vector<std::int32_t> distHome;
+    std::vector<std::int32_t> distSpawn;
+    std::vector<std::uint8_t> homeMember;
+    int homeRemaining = 0;
+    std::vector<int> routePath;
+    std::vector<int> routeSimple;
+    std::vector<std::uint32_t> bfsQueue;
+    std::vector<std::pair<std::uint32_t, int>> heatQueue;
+    DistanceQueue distanceQueue;
+    std::vector<std::int32_t> distPenaltyTable;  // 200 * d^0.9
+    constexpr static int kFrontierLabels = 2;  // labels kept per tile
     std::array<Coord, 2> focus{};
+    Coord exploreTarget{};
     std::vector<bool> alive;
     std::vector<Coord> generals;
     std::deque<Coord> route;
-    pos_t leastUsage;
     std::vector<Coord> visibleEnemies;
     std::array<value_t, 16> tileTypeWeight{};
     pos_t homeZoneMaxRange;
     std::vector<Coord> homeZone;
-    std::deque<Coord> prevMoves;
     Coord spawnCoord;
 
     [[nodiscard]] inline size_t idx(pos_t x, pos_t y) const {
@@ -136,6 +223,10 @@ class ZlyBot_v2_1 : public BasicBot {
     }
     [[nodiscard]] inline size_t idx(Coord coo) const {
         return static_cast<size_t>(coo.x * W + coo.y);
+    }
+    [[nodiscard]] inline Coord coordOf(std::uint32_t i) const {
+        const auto w = static_cast<std::uint32_t>(W);
+        return Coord{static_cast<pos_t>(i / w), static_cast<pos_t>(i % w)};
     }
 
     inline TileInfo& tileAt(pos_t x, pos_t y) { return tiles[idx(x, y)]; }
@@ -145,81 +236,96 @@ class ZlyBot_v2_1 : public BasicBot {
     inline TileInfo& tileAt(Coord coo) { return tiles[idx(coo)]; }
     inline const TileInfo& tileAt(Coord coo) const { return tiles[idx(coo)]; }
 
-    inline void recordNewMove(Coord pos) {
-        prevMoves.emplace_back(pos);
-        tileAt(pos).inPrevMoves = true;
-        if (prevMoves.size() > 20) {
-            auto front = prevMoves.front();
-            prevMoves.pop_front();
-            tileAt(front).inPrevMoves = false;
+    [[nodiscard]] inline tile_type_e typeAtIndex(std::uint32_t i) {
+        TileInfo& t = tiles[i];
+        if (t.type != tile_type_e(-1)) return t.type;
+        return t.type = board.tiles()[i].type;
+    }
+    [[nodiscard]] inline tile_type_e typeAt(Coord pos) {
+        return typeAtIndex(static_cast<std::uint32_t>(idx(pos)));
+    }
+
+    void dijkstraFocus(Coord start) {
+        std::ranges::fill(distFocus, DIST_INF);
+        const auto source = static_cast<std::uint32_t>(idx(start));
+        distFocus[source] = 0;
+        distanceQueue.reset();
+        distanceQueue.push(0, source);
+
+        while (!distanceQueue.empty()) {
+            const auto [curDist, cur] = distanceQueue.pop();
+            const auto baseDist = static_cast<std::int32_t>(curDist);
+            if (baseDist > distFocus[cur]) continue;
+
+            for (int i = 0; i < 4; ++i) {
+                const auto next = static_cast<std::uint32_t>(
+                    static_cast<std::ptrdiff_t>(cur) + step[i]);
+                if (padding[next]) continue;
+
+                const std::int32_t nextDist = baseDist + enterCost[next];
+                if (nextDist < distFocus[next]) {
+                    distFocus[next] = nextDist;
+                    distanceQueue.push(static_cast<std::uint32_t>(nextDist),
+                                       next);
+                }
+            }
         }
     }
 
-    inline tile_type_e typeAt(pos_t x, pos_t y) {
-        TileInfo& t = tileAt(x, y);
-        if (t.type != tile_type_e(-1))
-            return t.type;
-        else if (board.tileAt(x, y).visible)
-            return t.type = board.tileAt(x, y).type;
-        else if (board.tileAt(x, y).type == TILE_MOUNTAIN ||
-                 board.tileAt(x, y).type == TILE_CITY)
-            return t.type = TILE_OBSTACLE;
-        else if (board.tileAt(x, y).type == TILE_SPAWN)
-            return t.type = TILE_BLANK;
-        else
-            return board.tileAt(x, y).type;
-    }
-    inline tile_type_e typeAt(Coord pos) { return typeAt(pos.x, pos.y); }
+    void dijkstraHome(Coord start) {
+        std::ranges::fill(distHome, DIST_INF);
+        if (homeRemaining == 0) return;
 
-    template <typename DistPtr, typename WeightFunc>
-        requires std::invocable<WeightFunc, pos_t, pos_t>
-    void dijkstra(Coord start, DistPtr dist, WeightFunc weight) {
-        for (TileInfo& t : tiles) t.*dist = DIST_INF;
-        tileAt(start).*dist = 0;
-        std::priority_queue<std::pair<value_t, Coord>,
-                            std::vector<std::pair<value_t, Coord>>,
-                            std::greater<>>
-            queue;
-        queue.emplace(0, start);
-        while (!queue.empty()) {
-            auto [curDist, cur] = queue.top();
-            queue.pop();
-            if (curDist > tileAt(cur).*dist) continue;
+        const auto source = static_cast<std::uint32_t>(idx(start));
+        distHome[source] = 0;
+        distanceQueue.reset();
+        distanceQueue.push(0, source);
+        int remaining = homeRemaining;
+
+        while (!distanceQueue.empty()) {
+            const auto [curDist, cur] = distanceQueue.pop();
+            const auto baseDist = static_cast<std::int32_t>(curDist);
+            if (baseDist > distHome[cur]) continue;
+
+            if (homeMember[cur]) {
+                if (--remaining == 0) break;
+            }
+
             for (int i = 0; i < 4; ++i) {
-                Coord next = cur + delta[i];
-                if (next.x < 1 || next.x > height || next.y < 1 ||
-                    next.y > width)
-                    continue;
-                if (isImpassableTile(typeAt(next.x, next.y))) continue;
-                value_t newDist = curDist + weight(next.x, next.y);
-                TileInfo& nt = tileAt(next);
-                if (newDist < nt.*dist) {
-                    nt.*dist = newDist;
-                    queue.emplace(newDist, next);
+                const auto next = static_cast<std::uint32_t>(
+                    static_cast<std::ptrdiff_t>(cur) + step[i]);
+                if (padding[next]) continue;
+
+                const std::int32_t nextDist = baseDist + enterCost[next];
+                if (nextDist < distHome[next]) {
+                    distHome[next] = nextDist;
+                    distanceQueue.push(static_cast<std::uint32_t>(nextDist),
+                                       next);
                 }
             }
         }
     }
 
     void dijkstraBFS(Coord start) {
-        for (TileInfo& t : tiles) t.distToSpawn = DIST_INF;
-        tileAt(start).distToSpawn = 0;
-        std::vector<Coord> queue;
-        queue.reserve(tiles.size());
-        queue.emplace_back(start);
-        size_t head = 0;
-        while (head < queue.size()) {
-            Coord cur = queue[head++];
+        std::ranges::fill(distSpawn, DIST_INF);
+        const auto source = static_cast<std::uint32_t>(idx(start));
+        distSpawn[source] = 0;
+
+        bfsQueue.clear();
+        bfsQueue.push_back(source);
+        for (std::size_t head = 0; head < bfsQueue.size(); ++head) {
+            const std::uint32_t cur = bfsQueue[head];
+            const std::int32_t curDist = distSpawn[cur];
             for (int i = 0; i < 4; ++i) {
-                Coord next = cur + delta[i];
-                if (next.x < 1 || next.x > height || next.y < 1 ||
-                    next.y > width)
-                    continue;
-                if (isImpassableTile(typeAt(next.x, next.y))) continue;
-                TileInfo& nt = tileAt(next);
-                if (nt.distToSpawn != DIST_INF) continue;
-                nt.distToSpawn = tileAt(cur).distToSpawn + 1;
-                queue.emplace_back(next);
+                const auto next = static_cast<std::uint32_t>(
+                    static_cast<std::ptrdiff_t>(cur) + step[i]);
+                if (padding[next]) continue;
+
+                TileInfo& nt = tiles[next];
+                if (isImpassableTile(nt.type)) continue;
+                if (distSpawn[next] != DIST_INF) continue;
+                distSpawn[next] = curDist + 1;
+                bfsQueue.push_back(next);
             }
         }
     }
@@ -237,140 +343,115 @@ class ZlyBot_v2_1 : public BasicBot {
         return mode;
     }
 
-    void calcData(Coord foc0, Coord foc1) {
-        auto edgeWeight = [&](pos_t x, pos_t y) -> value_t {
-            const TileInfo& t = tileAt(x, y);
-            value_t w = 10;
-            if (t.visible) {
-                if (t.occupier != id) w += std::max(t.army, army_t(0));
-            } else {
-                w += std::max(t.army, army_t(0));
-            }
-            if (typeAt(x, y) == TILE_SWAMP) w += 100;
-            return w;
-        };
-
-        dijkstra(foc0, &TileInfo::dist0, edgeWeight);
-        dijkstra(foc1, &TileInfo::dist1, edgeWeight);
-
-        {
-            homeZone.clear();
-            dijkstraBFS(spawnCoord);
-            const auto defenseDist = std::clamp(
-                static_cast<int>(std::sqrt(rank[id].land) - 4.0),
-                static_cast<int>(3), static_cast<int>(homeZoneMaxRange));
-            for (pos_t i = 1; i <= height; ++i) {
-                for (pos_t j = 1; j <= width; ++j) {
-                    const TileInfo& t = tileAt(i, j);
-                    if (t.distToSpawn <= defenseDist &&
-                        !(typeAt(i, j) == TILE_SWAMP &&
-                          (!t.visible || t.occupier == -1)))
-                        homeZone.emplace_back(i, j);
-                }
-            }
-        }
-
+    /// Rebuild the home zone and its spawn distance field.
+    void refreshHomeZone() {
+        homeZone.clear();
+        dijkstraBFS(spawnCoord);
+        const auto defenseDist =
+            std::clamp(static_cast<int>(std::sqrt(rank[id].land) - 4.0),
+                       static_cast<int>(3), static_cast<int>(homeZoneMaxRange));
+        std::ranges::fill(homeMember, 0);
+        homeRemaining = 0;
         for (pos_t i = 1; i <= height; ++i) {
-            for (pos_t j = 1; j <= width; ++j) {
-                TileInfo& t = tileAt(i, j);
-                if (t.occupier == id) {
-                    t.value = -INF;
-                    t.danger = -INF;
-                } else {
-                    tile_type_e tt = typeAt(i, j);
-                    t.value = tileTypeWeight[tt];
-                    t.value -= t.dist0;
-                    t.value -= t.army;
-                    t.danger = -tileTypeWeight[tt];
-                    t.danger -= t.distToSpawn * 2;
-                    t.danger -= t.dist1 / 2;
-                    t.value -=
-                        t.isSeenBefore * (turn - 100000.0 / rank[id].army);
-                    if (t.visible && t.occupier != -1) {
-                        army_t adjacent_minimum_same_player = INF;
-                        for (int k = 0; k < 4; ++k) {
-                            Coord adja = Coord(i, j) + delta[k];
-                            if (adja.x < 1 || adja.x > height || adja.y < 1 ||
-                                adja.y > width)
-                                continue;
-                            const TileInfo& at = tileAt(adja);
-                            if (at.visible && at.occupier == t.occupier)
-                                adjacent_minimum_same_player = std::min(
-                                    adjacent_minimum_same_player, at.army);
-                        }
-                        if (adjacent_minimum_same_player == INF)
-                            adjacent_minimum_same_player = t.army;
-                        t.value += 2 * (t.army - adjacent_minimum_same_player);
-                    }
-                    if (t.visible) {
-                        if (t.occupier != -1)
-                            t.danger += 2 * t.army;
-                        else
-                            t.danger -= t.army / 2;
-                    }
+            std::size_t index = static_cast<std::size_t>(i * W + 1);
+            for (pos_t j = 1; j <= width; ++j, ++index) {
+                const TileInfo& t = tiles[index];
+                if (distSpawn[index] <= defenseDist &&
+                    !(t.type == TILE_SWAMP &&
+                      (!t.visible || t.occupier == -1))) {
+                    homeZone.emplace_back(i, j);
+                    homeMember[index] = 1;
+                    ++homeRemaining;
                 }
             }
         }
     }
 
-    void findRoute(Coord start, Coord desti) {
-        constexpr value_t DIST_INC = 1;
+    /// Score tiles for exploration and defence; update exploreTarget.
+    void scoreTiles() {
+        const double age = static_cast<double>(turn) -
+                           100000.0 / static_cast<double>(rank[id].army);
+        value_t bestExploreValue = -INF;
+        Coord bestExploreTarget = focus[0];
+        for (pos_t i = 1; i <= height; ++i) {
+            std::size_t index = static_cast<std::size_t>(i * W + 1);
+            for (pos_t j = 1; j <= width; ++j, ++index) {
+                TileInfo& t = tiles[index];
+                if (t.occupier == id) {
+                    t.danger = -INF;
+                    continue;
+                }
 
+                const tile_type_e tt = t.type;
+                value_t value = tileTypeWeight[tt];
+                value -= distFocus[index];
+                value -= t.army;
+                t.danger = -tileTypeWeight[tt];
+                t.danger -= distSpawn[index] * 2;
+                t.danger -= distHome[index] / 2;
+                value = static_cast<value_t>(static_cast<double>(value) -
+                                             (t.isSeenBefore ? age : 0.0));
+
+                if (t.visible && t.occupier != -1) {
+                    army_t adjacent_minimum_same_player = INF;
+                    for (int k = 0; k < 4; ++k) {
+                        const std::size_t adj = static_cast<std::size_t>(
+                            static_cast<std::ptrdiff_t>(index) + step[k]);
+                        const TileInfo& at = tiles[adj];
+                        if (at.visible && at.occupier == t.occupier)
+                            adjacent_minimum_same_player =
+                                std::min(adjacent_minimum_same_player, at.army);
+                    }
+                    if (adjacent_minimum_same_player == INF)
+                        adjacent_minimum_same_player = t.army;
+                    value += 2 * (t.army - adjacent_minimum_same_player);
+                }
+                if (t.visible) {
+                    if (t.occupier != -1)
+                        t.danger += 2 * t.army;
+                    else
+                        t.danger -= t.army / 2;
+                }
+                if (!isImpassableTile(tt) && value > bestExploreValue) {
+                    bestExploreValue = value;
+                    bestExploreTarget = Coord(i, j);
+                }
+            }
+        }
+        exploreTarget = bestExploreTarget;
+    }
+
+    /// Build the fields the move planner needs for this half-turn.
+    void calcData(Coord foc0, Coord foc1) {
+        dijkstraFocus(foc0);
+        refreshHomeZone();
+        dijkstraHome(foc1);
+        scoreTiles();
+    }
+
+    /// Label-setting search from @p start to @p desti, leaving the steps to
+    /// walk in `route`.  Labels are pruned by per-tile dominance and width.
+    void findRoute(Coord start, Coord desti) {
         auto typeCost = [](tile_type_e type) -> value_t {
             switch (type) {
-                case TILE_BLANK:    return 0; break;
-                case TILE_SWAMP:    return 10; break;
-                case TILE_SPAWN:    return 0; break;
-                case TILE_CITY:     return 1; break;
-                case TILE_DESERT:   return 0; break;
-                case TILE_OBSTACLE: return 5; break;
+                case TILE_BLANK:    return 0;
+                case TILE_SWAMP:    return 10;
+                case TILE_SPAWN:    return 0;
+                case TILE_CITY:     return 1;
+                case TILE_DESERT:   return 0;
+                case TILE_OBSTACLE: return 5;
                 default:            return INF;
             }
         };
-        auto incNode = [&](const RouteNode& ori, Coord next,
-                           int parent) -> RouteNode {
-            const tile_type_e tt = typeAt(next);
-            if (isImpassableTile(tt)) return ROUTE_INF;
-            RouteNode node = ori;
-            node.dist += DIST_INC;
-            const TileInfo& t = tileAt(next);
-            if (node.pos == spawnCoord &&
-                (mode == BotMode::EXPLORE || mode == BotMode::DEFEND))
-                node.friendArmy >>= 1;
-            if (t.occupier == id)
-                node.friendArmy += (t.army - 1);
-            else
-                node.oppoArmy += (t.army + 1);
-            node.typeCost += typeCost(tt);
-            node.pos = next;
-            // calculate cache
-            node.distPenalty = node.dist < (value_t)distPenaltyTable.size()
-                                   ? distPenaltyTable[(size_t)node.dist]
-                                   : static_cast<value_t>(
-                                         std::pow((double)node.dist, 0.9) * 200);
-            node.key = node.united();
-            node.parent = parent;
-            node.next = -1;
-            return node;
-        };
 
-        // The key is not monotone: own-tile army credit and the totalArmy clamp
-        // can both lower it, so a settle-once Dijkstra cannot return the
-        // minimum. Keep a small Pareto frontier of labels per tile and re-open
-        // a tile whenever a label improves. labelLimit bounds the time and is
-        // the only lossy step; exact minima need an unbounded frontier.
-        const int labelLimit =
-            routeLabelLimit > 0
-                ? routeLabelLimit
-                : (static_cast<int>(tiles.size()) <= 2500 ? kSmallMapLabels : kLargeMapLabels);
         const long long popLimit =
             8LL * static_cast<long long>(tiles.size()) + 1024;
 
         for (TileInfo& t : tiles) t.routeHead = -1;
         routePool.clear();
         routeAlive.clear();
-        routePool.reserve(tiles.size() * labelLimit);
-        routeAlive.reserve(tiles.size() * labelLimit);
+        routePool.reserve(tiles.size() * 4);
+        routeAlive.reserve(tiles.size() * 4);
 
         auto unlink = [&](int tileId, int labelId) {
             int* p = &tiles[tileId].routeHead;
@@ -395,75 +476,130 @@ class ZlyBot_v2_1 : public BasicBot {
             for (int q = tiles[tileId].routeHead; q != -1;
                  q = routePool[q].next)
                 ++count;
-            while (count > labelLimit) {
+            while (count > kFrontierLabels) {
                 int worst = -1;
                 for (int q = tiles[tileId].routeHead; q != -1;
                      q = routePool[q].next)
-                    if (worst == -1 ||
-                        routePool[q].key > routePool[worst].key)
+                    if (worst == -1 || routePool[q].key > routePool[worst].key)
                         worst = q;
                 unlink(tileId, worst);
                 routeAlive[worst] = 0;
                 --count;
             }
         };
-        // Bounded look-back: a cycle longer than this is not worth chasing and
-        // would carry a large distPenalty anyway.
+
+        // Labels carry their last CYCLE_WINDOW directions, two bits each, so
+        // the simple-path lookback stays in registers.
         constexpr int CYCLE_WINDOW = 32;
-        auto onPath = [&](int labelId, Coord pos) {
-            int steps = 0;
-            for (int q = labelId; q != -1 && steps < CYCLE_WINDOW;
-                 q = routePool[q].parent, ++steps)
-                if (routePool[q].pos == pos) return true;
-            return false;
+        auto markPath = [&](int labelId, std::uint32_t from,
+                            std::int32_t depth) {
+            ++pathToken;
+            if (pathToken == 0) {
+                std::ranges::fill(pathMark, 0);
+                pathToken = 1;
+            }
+            const int window = static_cast<int>(
+                std::min<std::int32_t>(CYCLE_WINDOW, depth + 1));
+            std::uint64_t bits = routePool[labelId].pathBits;
+            auto cur = static_cast<std::ptrdiff_t>(from);
+            for (int k = 0; k < window; ++k) {
+                pathMark[static_cast<std::size_t>(cur)] = pathToken;
+                cur -= step[static_cast<int>(bits & 3u)];
+                bits >>= 2;
+            }
         };
 
-        std::priority_queue<std::pair<value_t, int>,
-                            std::vector<std::pair<value_t, int>>,
-                            std::greater<>>
-            queue;
-        RouteNode startNode{.totalArmy = totalArmy,
-                            .pos = start,
-                            .dist = 0,
-                            .friendArmy = tileAt(start).army,
-                            .oppoArmy = 0,
-                            .typeCost = 0,
-                            .distPenalty = 0,
-                            .key = 0,
-                            .parent = -1,
-                            .next = -1};
-        startNode.key = startNode.united();
-        int startId = insert(idx(start), startNode);
-        queue.emplace(startNode.key, startId);
+        const auto startIndex = static_cast<std::uint32_t>(idx(start));
+        const auto destIndex = static_cast<std::uint32_t>(idx(desti));
+        const auto spawnIndex = static_cast<std::uint32_t>(idx(spawnCoord));
+
+        auto incNode = [&](std::uint32_t curPos, std::int32_t curDist,
+                           value_t curFriend, value_t curOppo,
+                           value_t curTypeCost, std::uint32_t next, int parent,
+                           tile_type_e tt) -> RouteNode {
+            RouteNode node{};
+            node.dist = curDist + 1;
+            const TileInfo& t = tiles[next];
+            if (curPos == spawnIndex &&
+                (mode == BotMode::EXPLORE || mode == BotMode::DEFEND))
+                curFriend >>= 1;
+            if (t.occupier == id)
+                curFriend += (t.army - 1);
+            else
+                curOppo += (t.army + 1);
+            node.friendArmy = curFriend;
+            node.oppoArmy = curOppo;
+            node.typeCost = curTypeCost + typeCost(tt);
+            node.pos = next;
+            node.key = node.united(totalArmy, distPenaltyTable);
+            node.parent = parent;
+            return node;
+        };
+
+        labelQueue.reset();
+        RouteNode startNode{};
+        startNode.friendArmy = tiles[startIndex].army;
+        startNode.oppoArmy = 0;
+        startNode.typeCost = 0;
+        startNode.pos = startIndex;
+        startNode.dist = 0;
+        startNode.parent = -1;
+        startNode.key = startNode.united(totalArmy, distPenaltyTable);
+        const int startId = insert(static_cast<int>(startIndex), startNode);
+        labelQueue.push(startNode.key, startId);
 
         value_t bestKey = INF;
         int bestId = -1;
         long long pops = 0;
-        while (!queue.empty()) {
-            auto [curKey, curId] = queue.top();
-            queue.pop();
+        while (!labelQueue.empty()) {
+            auto [curKey, curId] = labelQueue.pop();
             if (!routeAlive[curId]) continue;
-            const RouteNode cur = routePool[curId];
-            if (curKey != cur.key) continue;
+
+            const RouteNode& stored = routePool[curId];
+            if (curKey != stored.key) continue;
             if (++pops > popLimit) break;
-            if (cur.pos == desti) {
-                if (cur.key < bestKey) {
-                    bestKey = cur.key;
+
+            const std::uint32_t curPos = stored.pos;
+            const std::int32_t curDist = stored.dist;
+            const value_t curFriend = stored.friendArmy;
+            const value_t curOppo = stored.oppoArmy;
+            const value_t curTypeCost = stored.typeCost;
+            const std::uint64_t curBits = stored.pathBits;
+
+            if (curPos == destIndex) {
+                if (curKey < bestKey) {
+                    bestKey = curKey;
                     bestId = curId;
                 }
                 continue;
             }
+
+            const int parentId = stored.parent;
+            const std::uint32_t parentTile =
+                parentId >= 0 ? routePool[parentId].pos : 0xFFFFFFFFu;
+            bool pathMarked = false;
             for (int i = 0; i < 4; ++i) {
-                Coord next = cur.pos + delta[i];
-                if (next.x < 1 || next.x > height || next.y < 1 ||
-                    next.y > width)
-                    continue;
-                if (isImpassableTile(typeAt(next.x, next.y))) continue;
-                const int tileId = idx(next);
-                if (tiles[tileId].inPrevMoves) continue;
-                if (onPath(curId, next)) continue;  // keep routes simple
-                RouteNode nextNode = incNode(cur, next, curId);
+                const auto next = static_cast<std::uint32_t>(
+                    static_cast<std::ptrdiff_t>(curPos) + step[i]);
+                if (padding[next] || next == parentTile) continue;
+
+                const tile_type_e tt = tiles[next].type;
+                if (isImpassableTile(tt)) continue;
+
+                if (!pathMarked) {
+                    markPath(curId, curPos, curDist);
+                    pathMarked = true;
+                }
+                if (pathMark[next] == pathToken) continue;
+
+                const int tileId = static_cast<int>(next);
+                RouteNode nextNode =
+                    incNode(curPos, curDist, curFriend, curOppo, curTypeCost,
+                            next, curId, tt);
+                nextNode.pathBits =
+                    (curBits << 2) | static_cast<std::uint64_t>(i);
                 if (nextNode.dist >= DIST_INF) continue;
+
                 bool dominated = false;
                 for (int q = tiles[tileId].routeHead; q != -1;
                      q = routePool[q].next) {
@@ -490,41 +626,42 @@ class ZlyBot_v2_1 : public BasicBot {
                 int newId = insert(tileId, nextNode);
                 trim(tileId);
                 if (routeAlive[newId])
-                    queue.emplace(routePool[newId].key, newId);
+                    labelQueue.push(routePool[newId].key, newId);
             }
         }
+
         route.clear();
         if (bestId >= 0) {
-            std::vector<Coord> path;
+            routePath.clear();
             for (int q = bestId; q != -1; q = routePool[q].parent)
-                path.push_back(routePool[q].pos);
-            // path runs desti .. start. The parent chain can contain a loop
-            // because onPath only guards a CYCLE_WINDOW-step window, so a long
-            // route may revisit an old tile. Cut every loop before exposing it.
-            std::vector<Coord> simple;
+                routePath.push_back(static_cast<int>(routePool[q].pos));
+
+            routeSimple.clear();
+            auto& path = routePath;
+            auto& simple = routeSimple;
             simple.reserve(path.size());
             for (auto it = path.rbegin(); it != path.rend(); ++it) {
-                const Coord c = *it;
-                const int id = static_cast<int>(idx(c));
+                const int id = *it;
                 const int prev = routePos[id];
                 if (prev >= 0) {
-                    for (size_t q = static_cast<size_t>(prev) + 1;
+                    for (std::size_t q = static_cast<std::size_t>(prev) + 1;
                          q < simple.size(); ++q)
-                        routePos[idx(simple[q])] = -1;
-                    simple.resize(static_cast<size_t>(prev) + 1);
+                        routePos[simple[q]] = -1;
+                    simple.resize(static_cast<std::size_t>(prev) + 1);
                     continue;
                 }
                 routePos[id] = static_cast<int>(simple.size());
-                simple.push_back(c);
+                simple.push_back(id);
             }
-            for (const Coord& c : simple) routePos[idx(c)] = -1;
-            // simple[0] == start; the route starts after the start tile
-            for (size_t q = 1; q < simple.size(); ++q) route.push_back(simple[q]);
+            for (const int id : simple) routePos[id] = -1;
+            for (std::size_t q = 1; q < simple.size(); ++q)
+                route.push_back(coordOf(static_cast<std::uint32_t>(simple[q])));
         }
+
         if (route.empty() && start != desti) {
             for (int i = 0; i < 4; ++i) {
                 Coord next = start + delta[i];
-                if (!isImpassableTile(typeAt(next.x, next.y))) {
+                if (!isImpassableTile(typeAt(next))) {
                     route.push_back(next);
                     break;
                 }
@@ -569,13 +706,11 @@ class ZlyBot_v2_1 : public BasicBot {
         width = constants.mapWidth;
         W = width + 2;
         playerCnt = constants.playerCount;
-        modifiers = constants.modifiers;
 
         halfTurn = turn = 0;
 
         homeZoneMaxRange =
             std::max(static_cast<pos_t>(10), std::max(height, width) >> 1);
-        leastUsage = 0;
 
         focus[0] = focus[1] = Coord(0, 0);
         tileTypeWeight[TILE_BLANK] = 60;
@@ -593,10 +728,30 @@ class ZlyBot_v2_1 : public BasicBot {
         tiles.assign((height + 2) * W, TileInfo{});
         routePos.assign(tiles.size(), -1);
         heatStamp.assign(tiles.size(), 0);
+        enterCost.assign(tiles.size(), DIST_INF);
+        distFocus.assign(tiles.size(), DIST_INF);
+        distHome.assign(tiles.size(), DIST_INF);
+        distSpawn.assign(tiles.size(), DIST_INF);
+        bfsQueue.reserve(tiles.size());
+        homeMember.assign(tiles.size(), 0);
+        labelQueue.reserve(tiles.size() * 4);
+        step = {-static_cast<std::ptrdiff_t>(W), -1,
+                static_cast<std::ptrdiff_t>(W), 1};
+        padding.assign(tiles.size(), 0);
+        for (pos_t y = 0; y < W; ++y) {
+            padding[static_cast<std::size_t>(y)] = 1;
+            padding[static_cast<std::size_t>((height + 1) * W + y)] = 1;
+        }
+        for (pos_t x = 1; x <= height; ++x) {
+            padding[static_cast<std::size_t>(x * W)] = 1;
+            padding[static_cast<std::size_t>(x * W + width + 1)] = 1;
+        }
+        pathMark.assign(tiles.size(), 0);
+        pathToken = 0;
         distPenaltyTable.resize(tiles.size() + 2);
         for (size_t d = 0; d < distPenaltyTable.size(); ++d)
-            distPenaltyTable[d] =
-                static_cast<value_t>(std::pow(static_cast<double>(d), 0.9) * 200);
+            distPenaltyTable[d] = static_cast<std::int32_t>(
+                std::pow(static_cast<double>(d), 0.9) * 200);
         mode = BotMode::EXPLORE;
     }
 
@@ -613,22 +768,82 @@ class ZlyBot_v2_1 : public BasicBot {
             alive[i] = rank[i].alive;
         }
         totalArmy = rank[id].army;
-        totalLand = rank[id].land;
 
         moveQueue.clear();
         visibleEnemies.clear();
 
-        for (pos_t i = 1; i <= height; ++i) {
-            for (pos_t j = 1; j <= width; ++j) {
-                TileInfo& t = tileAt(i, j);
-                const TileView& view = board.tileAt(i, j);
+        observe();
+        stampThreat();
+        pickFocus();
+        const index_t targetOppoId = pickAttackTarget();
 
-                // hot tiles forget their remembered army much faster
+        calcData(focus[0], focus[1]);
+        evaluateDefense();
+        act(targetOppoId);
+    }
+
+   private:
+    /// Queue the route from findRoute, mirroring the engine's army bookkeeping.
+    void queueRoute(Coord& from, bool halfIfGeneral) {
+        if (route.empty()) return;
+        Move ret = Move(MoveType::MOVE_ARMY, from, route.front(), false);
+        if (halfIfGeneral && from == generals[id]) ret.takeHalf = true;
+
+        const army_t takenArmy = tileAt(from).army >> ret.takeHalf;
+        if (tileAt(route.front()).occupier != id)
+            tileAt(route.front()).army -= takenArmy;
+        else
+            tileAt(route.front()).army += takenArmy;
+        tileAt(from).army -= takenArmy;
+
+        moveQueue.emplace_back(ret);
+        for (auto it = route.begin() + 1; it != route.end(); ++it)
+            moveQueue.emplace_back(
+                Move(MoveType::MOVE_ARMY, *(it - 1), *it, false));
+        from = route.front();
+        route.pop_front();
+    }
+
+    void runAttack(index_t targetOppoId) {
+        findRoute(focus[0], generals[targetOppoId]);
+        queueRoute(focus[0], false);
+    }
+
+    void runExplore() {
+        findRoute(focus[0], exploreTarget);
+        queueRoute(focus[0], true);
+    }
+
+    void runDefend() {
+        Coord bestTarget = focus[1];
+        value_t bestDanger = -INF;
+        for (auto pos : homeZone) {
+            const TileInfo& t = tileAt(pos);
+            if (t.danger > bestDanger) {
+                bestDanger = t.danger;
+                bestTarget = pos;
+            }
+        }
+        findRoute(focus[1], bestTarget);
+        queueRoute(focus[1], true);
+    }
+
+
+    /// Fold the visible board into the remembered tiles.
+    void observe() {
+        const auto views = board.tiles();
+        for (pos_t i = 1; i <= height; ++i) {
+            std::size_t index = static_cast<std::size_t>(i * W + 1);
+            for (pos_t j = 1; j <= width; ++j, ++index) {
+                TileInfo& t = tiles[index];
+                const TileView& view = views[index];
+
+                // remembered armies decay faster on hot tiles
                 if (t.army > 0) {
                     t.army -= (1 + t.heat);
                     if (t.army < 0) t.army = 0;
                 }
-                t.heat = t.heat * 15 / 16;  // cool down slowly
+                t.heat = t.heat * 15 / 16;
 
                 if (view.visible || view.type == TILE_SWAMP) {
                     t.isSeenBefore = true;
@@ -644,7 +859,8 @@ class ZlyBot_v2_1 : public BasicBot {
                     t.visible = false;
                     t.occupier = -1;
                     if (!t.isSeenBefore) {
-                        switch (typeAt(i, j)) {
+                        switch (
+                            typeAtIndex(static_cast<std::uint32_t>(index))) {
                             case TILE_BLANK:       t.army = 0; break;
                             case TILE_SWAMP:       t.army = 0; break;
                             case TILE_MOUNTAIN:
@@ -658,15 +874,27 @@ class ZlyBot_v2_1 : public BasicBot {
                         }
                     }
                 }
+                if (t.type == tile_type_e(-1))
+                    t.type = typeAtIndex(static_cast<std::uint32_t>(index));
+                if (isImpassableTile(t.type)) {
+                    enterCost[index] = DIST_INF;
+                } else {
+                    value_t cost = 10;
+                    if (!t.visible || t.occupier != id)
+                        cost += std::max(t.army, army_t(0));
+                    if (t.type == TILE_SWAMP) cost += 100;
+                    enterCost[index] =
+                        static_cast<std::int32_t>(std::min<value_t>(
+                            cost, static_cast<value_t>(DIST_INF)));
+                }
                 if (view.visible && view.type == TILE_GENERAL)
                     generals[view.occupier] = Coord(i, j);
             }
         }
+    }
 
-        // Heat map: every visible enemy tile warms the passable tiles within
-        // HEAT_RANGE steps (path distance, so mountains block the spread). Hot
-        // tiles lose their remembered army much faster than the baseline one
-        // per half-turn, and cool down again once the enemy is gone.
+    /// Warm the passable tiles within HEAT_RANGE of each visible enemy.
+    void stampThreat() {
         constexpr int HEAT_RANGE = 4;
         constexpr int HEAT_GAIN = 40;
         constexpr int HEAT_CAP = 260;
@@ -676,63 +904,60 @@ class ZlyBot_v2_1 : public BasicBot {
                 std::ranges::fill(heatStamp, 0);
                 heatToken = 1;
             }
-            std::vector<std::pair<Coord, int>> bfs;
+            heatQueue.clear();
             for (const Coord& e : visibleEnemies) {
-                bfs.clear();
-                bfs.emplace_back(e, 0);
-                heatStamp[idx(e)] = heatToken;
-                for (size_t head = 0; head < bfs.size(); ++head) {
-                    const Coord c = bfs[head].first;
-                    const int depth = bfs[head].second;
-                    TileInfo& t = tileAt(c);
+                const auto source = static_cast<std::uint32_t>(idx(e));
+                heatQueue.clear();
+                heatQueue.emplace_back(source, 0);
+                heatStamp[source] = heatToken;
+                for (std::size_t head = 0; head < heatQueue.size(); ++head) {
+                    const auto cur = heatQueue[head].first;
+                    const int depth = heatQueue[head].second;
+                    TileInfo& t = tiles[cur];
                     t.heat = std::min(t.heat + HEAT_GAIN, HEAT_CAP);
                     if (depth == HEAT_RANGE) continue;
                     for (int k = 0; k < 4; ++k) {
-                        const Coord nb = c + delta[k];
-                        if (nb.x < 1 || nb.x > height || nb.y < 1 ||
-                            nb.y > width)
-                            continue;
-                        const int nid = static_cast<int>(idx(nb));
-                        if (heatStamp[nid] == heatToken) continue;
-                        if (isImpassableTile(typeAt(nb.x, nb.y))) continue;
-                        heatStamp[nid] = heatToken;
-                        bfs.emplace_back(nb, depth + 1);
+                        const auto nb = static_cast<std::uint32_t>(
+                            static_cast<std::ptrdiff_t>(cur) + step[k]);
+                        if (padding[nb]) continue;
+                        if (heatStamp[nb] == heatToken) continue;
+                        if (isImpassableTile(tiles[nb].type)) continue;
+                        heatStamp[nb] = heatToken;
+                        heatQueue.emplace_back(nb, depth + 1);
                     }
                 }
             }
         }
+    }
 
+    /// Re-anchor each stack on the strongest stack we still hold.
+    void pickFocus() {
         if (generals[id] != Coord(-1, -1)) spawnCoord = generals[id];
-        if (tileAt(focus[0]).occupier != id || tileAt(focus[0]).army == 0) {
+        if (tileAt(focus[0]).occupier != id || tileAt(focus[0]).army == 0)
             focus[0] = findMaxArmyPos();
-            leastUsage = 0;
-        }
-        if (tileAt(focus[1]).occupier != id || tileAt(focus[1]).army == 0) {
+        if (tileAt(focus[1]).occupier != id || tileAt(focus[1]).army == 0)
             focus[1] = findMaxArmyPosInHomeZone();
-        }
-        if (leastUsage != 0) {
-            --leastUsage;
-            auto next = route.front();
-            route.pop_front();
-            moveQueue.emplace_back(MoveType::MOVE_ARMY, focus[0], next, false);
-            focus[0] = next;
-        }
-        index_t targetOppoId = -1;
-        army_t targetOppoArmy = INF;
+    }
+
+    /// Choose the weakest living opponent with a known general.
+    index_t pickAttackTarget() {
+        index_t target = -1;
+        army_t targetArmy = INF;
         for (pos_t i = 0; i < playerCnt; ++i) {
             if (i != id && generals[i] != Coord(-1, -1) && alive[i]) {
                 mode = BotMode::ATTACK;
-                if (rank[i].army < targetOppoArmy) {
-                    targetOppoArmy = rank[i].army;
-                    targetOppoId = i;
+                if (rank[i].army < targetArmy) {
+                    targetArmy = rank[i].army;
+                    target = i;
                 }
             }
         }
-        if (targetOppoId == -1 && mode == BotMode::ATTACK)
-            mode = BotMode::EXPLORE;
+        if (target == -1 && mode == BotMode::ATTACK) mode = BotMode::EXPLORE;
+        return target;
+    }
 
-        calcData(focus[0], focus[1]);
-
+    /// Enter DEFEND while the home zone is threatened; leave once it clears.
+    void evaluateDefense() {
         bool homeZoneThreat = false;
         value_t homeZoneDanger = 0;
         const TileInfo& spawnTile = tileAt(spawnCoord);
@@ -757,97 +982,15 @@ class ZlyBot_v2_1 : public BasicBot {
                     focus[1] = newFocus1;
             }
         }
+    }
 
-        if (mode == BotMode::ATTACK) {
-            findRoute(focus[0], generals[targetOppoId]);
-            if (!route.empty()) {
-                Move ret =
-                    Move(MoveType::MOVE_ARMY, focus[0], route.front(), false);
-
-                const army_t takenArmy = tileAt(focus[0]).army >> ret.takeHalf;
-                if (tileAt(route.front()).occupier != id)
-                    tileAt(route.front()).army -= takenArmy;
-                else
-                    tileAt(route.front()).army += takenArmy;
-                tileAt(focus[0]).army -= takenArmy;
-
-                moveQueue.emplace_back(ret);
-                for (auto it = route.begin() + 1; it != route.end(); ++it) {
-                    moveQueue.emplace_back(
-                        Move(MoveType::MOVE_ARMY, *(it - 1), *it, false));
-                }
-                focus[0] = route.front();
-                route.pop_front();
-                leastUsage = 0;
-            }
-        } else if (mode == BotMode::EXPLORE) {
-            Coord bestTarget = focus[0];
-            value_t bestValue = -INF;
-            for (pos_t i = 1; i <= height; ++i) {
-                for (pos_t j = 1; j <= width; ++j) {
-                    const TileInfo& t = tileAt(i, j);
-                    if (!isImpassableTile(typeAt(i, j)) &&
-                        t.value > bestValue) {
-                        bestValue = t.value;
-                        bestTarget = Coord(i, j);
-                    }
-                }
-            }
-            findRoute(focus[0], bestTarget);
-            if (!route.empty()) {
-                Move ret =
-                    Move(MoveType::MOVE_ARMY, focus[0], route.front(), false);
-                if (focus[0] == generals[id]) ret.takeHalf = true;
-
-                const army_t takenArmy = tileAt(focus[0]).army >> ret.takeHalf;
-                if (tileAt(route.front()).occupier != id)
-                    tileAt(route.front()).army -= takenArmy;
-                else
-                    tileAt(route.front()).army += takenArmy;
-                tileAt(focus[0]).army -= takenArmy;
-
-                moveQueue.emplace_back(ret);
-                for (auto it = route.begin() + 1; it != route.end(); ++it) {
-                    moveQueue.emplace_back(
-                        Move(MoveType::MOVE_ARMY, *(it - 1), *it, false));
-                }
-                focus[0] = route.front();
-                route.pop_front();
-                leastUsage = 0;
-            }
-        } else if (mode == BotMode::DEFEND) {
-            Coord bestTarget = focus[1];
-            value_t bestDanger = -INF;
-            for (auto pos : homeZone) {
-                const TileInfo& t = tileAt(pos);
-                if (t.danger > bestDanger) {
-                    bestDanger = t.danger;
-                    bestTarget = pos;
-                }
-            }
-            findRoute(focus[1], bestTarget);
-            if (!route.empty()) {
-                Move ret =
-                    Move(MoveType::MOVE_ARMY, focus[1], route.front(), false);
-                if (focus[1] == generals[id]) ret.takeHalf = true;
-
-                const army_t takenArmy = tileAt(focus[1]).army >> ret.takeHalf;
-                if (tileAt(route.front()).occupier != id)
-                    tileAt(route.front()).army -= takenArmy;
-                else
-                    tileAt(route.front()).army += takenArmy;
-                tileAt(focus[1]).army -= takenArmy;
-
-                moveQueue.emplace_back(ret);
-                for (auto it = route.begin() + 1; it != route.end(); ++it) {
-                    moveQueue.emplace_back(
-                        Move(MoveType::MOVE_ARMY, *(it - 1), *it, false));
-                }
-                focus[1] = route.front();
-                route.pop_front();
-                leastUsage = 0;
-            }
-        }
+    void act(index_t targetOppoId) {
+        if (mode == BotMode::ATTACK)
+            runAttack(targetOppoId);
+        else if (mode == BotMode::EXPLORE)
+            runExplore();
+        else
+            runDefend();
     }
 };
 

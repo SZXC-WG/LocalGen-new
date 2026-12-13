@@ -1,31 +1,36 @@
 <div align="center">
   <h1>Local Generals.io</h1>
-  <a href="http://github.com/SZXC-WG/LocalGen-new/releases"><img alt="GitHub release" src="https://img.shields.io/github/release/SZXC-WG/LocalGen-new.svg" /></a>
-  <a href="http://github.com/SZXC-WG/LocalGen-new/releases"><img alt="GitHub Release Date" src="https://img.shields.io/github/release-date/SZXC-WG/LocalGen-new.svg" /></a>
-  <a href="http://github.com/SZXC-WG/LocalGen-new/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/SZXC-WG/LocalGen-new.svg?style=social" /></a>
+  <a href="https://github.com/SZXC-WG/LocalGen-new/actions/workflows/build.yml?query=branch%3Av5.0"><img alt="MinGW Build" src="https://github.com/SZXC-WG/LocalGen-new/actions/workflows/build.yml/badge.svg?branch=v5.0" /></a>
+  <a href="https://github.com/SZXC-WG/LocalGen-new/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/SZXC-WG/LocalGen-new.svg?style=social" /></a>
+  <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg" /></a>
   <h2>branch for version 5</h2>
   <h3>Note: This branch is licensed under the MIT License.</h3>
 </div>
 
 Welcome to Local Generals.io, branch for ver. 5.
 
-This branch contains the source code and (some) documentation of LocalGen Version 5.
+This branch contains the source code of LocalGen Version 5. Its GUI is built with the [EGE Graphics library](https://xege.org) (v24.04), and the project builds as C++17 with MinGW-w64.
 
-GUI here is built with [EGE Graphics library](http://xege.org) (v24.04).
+> [!IMPORTANT]
+> **Version 5 is in maintenance mode.** LocalGen v6 — a cross-platform rewrite built with Qt 6.7+ and C++20 — is under active development on the [`master` branch](https://github.com/SZXC-WG/LocalGen-new/tree/master), with beta builds published on the [releases page](https://github.com/SZXC-WG/LocalGen-new/releases).
+>
+> Only security and critical bug fixes are accepted on `v5.0`. New features, bots, refactors, and documentation updates should target `master`; see the [v6 README](https://github.com/SZXC-WG/LocalGen-new/blob/master/README.md) and the [branch policy](https://github.com/SZXC-WG/LocalGen-new/blob/master/CONTRIBUTING.md#project-history--branch-policy).
 
-To contribute to this project, please create an issue or create a pull request. **Thank you for supporting LocalGen.**
-
-> LocalGen will soon start the development of version 6. This branch's going to long-term maintenence.
+> [!NOTE]
+> Legacy v5 map files (`.lg`) can be opened in the v6 Map Creator and converted to v6's `.lgmp` format to be played there. See [Associated Files & Formats](https://github.com/SZXC-WG/LocalGen-new/blob/master/docs/associated-files.md).
 
 ## Build instructions
 
-LocalGen v5 is built using [CMake](https://cmake.org/). Make sure it's installed on your system before building.
+LocalGen v5 targets Windows and is built with [CMake](https://cmake.org/) 3.10+ and a C++17 MinGW-w64 toolchain.
+
+> [!IMPORTANT]
+> The prebuilt EGE static libraries target the MSVCRT-based MinGW-w64 ABI. Use a matching toolchain: with [MSYS2](https://www.msys2.org/), that means the **MINGW64** or **MINGW32** environment — **UCRT64** and **CLANG64** mix C runtimes and usually fail to link.
 
 ### Building through command lines
 
-First, check your [MinGW-w64](https://mingw-w64.org/) installation and make sure it's on PATH.
+First, check your [MinGW-w64](https://mingw-w64.org) installation and make sure it's on `PATH`.
 
-Assuming you have cloned the project and switched to its directory in the terminal, initialize with the following command:
+Assuming you have cloned the project and switched to its directory in the terminal, initialize the EGE submodule:
 
 > [!IMPORTANT]
 > `ege/` is a git submodule pinned to the [EGE 24.04 SDK](https://github.com/x-ege/xege-sdk). Clone with `--recursive`, or fetch it afterwards, otherwise the EGE headers and the prebuilt `libgraphics.a` are missing:
@@ -34,20 +39,17 @@ Assuming you have cloned the project and switched to its directory in the termin
 > git submodule update --init --recursive
 > ```
 
+Then configure a Release build and compile the executable `LGen.exe`:
+
 ```bash
 mkdir build
 cd build
-cmake .. -G "MinGW Makefiles"
+cmake .. -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+cmake --build .
 ```
 
 > [!TIP]
-> Initializing more than once is not necessary, unless `CMakeLists.txt` is changed.
-
-Finally, build the executable `LGen.exe`:
-
-```bash
-cmake --build . --config Release
-```
+> `MinGW Makefiles` is a single-configuration generator, so the build type is fixed when CMake runs. Re-run `cmake .. -DCMAKE_BUILD_TYPE=Debug` (or configure a separate build directory) to switch to Debug.
 
 > [!IMPORTANT]
 >
@@ -55,6 +57,7 @@ cmake --build . --config Release
 > Please test in debug mode after making changes to the source code:
 >
 > ```bash
+> cmake .. -DCMAKE_BUILD_TYPE=Debug
 > cmake --build .
 > ```
 
@@ -62,8 +65,24 @@ cmake --build . --config Release
 
 There is the [CMake Tools](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cmake-tools) extension as an alternative for building the project.
 
-`settings.json` is already configured to build with MinGW Makefiles. Please manually select the `GCC` compiler kit and set variant to `Release` for compilation.
+`settings.json` is already configured to build with MinGW Makefiles. Please manually select the `GCC` compiler kit and set the variant to `Release` for compilation.
 
-## Known issues
+## Running
 
-- Web mode may not work when using speed 1. Try 2 or higher.
+`LGen.exe` is written to `build/LGen.exe`. Run it from the repository root, or from a directory that contains the `maps/`, `sound/` and `img/` folders: they are opened relative to the working directory.
+
+## Continuous integration
+
+The [`MinGW Build`](.github/workflows/build.yml) workflow builds both supported architectures (x86_64 and i386) on every push to `v5.0` and on pull requests targeting it; documentation-only changes (`*.md`, `docs/**`) are skipped. Successful runs publish `LGen-windows-x86_64` and `LGen-windows-i386` artifacts containing `LGen.exe`, `LICENSE`, `font/`, `maps/` and `sound/`.
+
+## Contributing
+
+Please open an issue or a pull request against `v5.0` for bug fixes. New features, bots, and refactors belong on `master`; see the [Contributing Guide](https://github.com/SZXC-WG/LocalGen-new/blob/master/CONTRIBUTING.md). **Thank you for supporting LocalGen.**
+
+## License
+
+This branch is licensed under the [MIT License](./LICENSE).
+
+LocalGen v6 on `master` is licensed under **GPL-3.0-or-later**; this branch remains under the MIT License.
+
+The bundled **Quicksand** fonts in `font/` are licensed separately under the **SIL Open Font License 1.1** and are not covered by the MIT license.

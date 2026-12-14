@@ -17,7 +17,9 @@
 #include <QRandomGenerator>
 #include <QScrollBar>
 #include <QStringList>
+#include <algorithm>
 #include <array>
+#include <utility>
 
 #include "../utils/comboBoxPopupCompatibility.hpp"
 #include "core/bot.h"
@@ -83,41 +85,48 @@ LocalGameDialog::LocalGameDialog(QWidget* parent)
 LocalGameDialog::~LocalGameDialog() { delete ui; }
 
 LocalGameConfig LocalGameDialog::config() const {
-    LocalGameConfig config;
-    config.gameSpeed = ui->spinBox_gameSpeed->value();
-    config.enableSounds = ui->checkBox_enableSounds->isChecked();
-    config.showAnalysis = ui->checkBox_showAnalysis->isChecked();
-    config.mapFilePath =
-        ui->comboBox_gameMap->currentData(MapPathRole).toString();
-    config.mapTitle = config.mapFilePath.isEmpty()
-                          ? QStringLiteral("Standard")
-                          : ui->comboBox_gameMap->currentText();
-    config.mapAuthor =
-        ui->comboBox_gameMap->currentData(MapAuthorRole).toString();
-    config.mapWidth = ui->spinBox_mapWidth->value();
-    config.mapHeight = ui->spinBox_mapHeight->value();
-    config.modifiers.watchtower = ui->checkBox_watchtower->isChecked();
-    config.modifiers.mistyVeil = ui->checkBox_mistyVeil->isChecked();
-    config.modifiers.crystalClear = ui->checkBox_crystalClear->isChecked();
-    config.modifiers.fadingSmog = ui->checkBox_fadingSmog->isChecked();
-    config.modifiers.leapfrog = ui->checkBox_leapfrog->isChecked();
-    config.modifiers.cityState =
-        ui->checkBox_cityState->isChecked() && config.mapFilePath.isEmpty();
-    config.modifiers.defenseless = ui->checkBox_defenseless->isChecked();
-    config.modifiers.defection = ui->checkBox_defection->isChecked();
-    config.modifiers.slippery = ui->checkBox_slippery->isChecked();
-    config.modifiers.silentWar = ui->checkBox_silentWar->isChecked();
-    config.showAnalysis = config.showAnalysis && !config.modifiers.silentWar;
+    const auto* mapCombo = ui->comboBox_gameMap;
+    const QString mapFilePath = mapCombo->currentData(MapPathRole).toString();
+    const bool isStandard = mapFilePath.isEmpty();
+    const Modifiers modifiers{
+        .watchtower = ui->checkBox_watchtower->isChecked(),
+        .mistyVeil = ui->checkBox_mistyVeil->isChecked(),
+        .crystalClear = ui->checkBox_crystalClear->isChecked(),
+        .fadingSmog = ui->checkBox_fadingSmog->isChecked(),
+        .leapfrog = ui->checkBox_leapfrog->isChecked(),
+        .cityState = isStandard && ui->checkBox_cityState->isChecked(),
+        .defenseless = ui->checkBox_defenseless->isChecked(),
+        .defection = ui->checkBox_defection->isChecked(),
+        .slippery = ui->checkBox_slippery->isChecked(),
+        .silentWar = ui->checkBox_silentWar->isChecked(),
+    };
 
-    auto& players = config.players;
-    int numPlayers = ui->gridLayout_players->count();
-    players.resize(numPlayers);
+    QStringList players;
+    const int numPlayers = ui->gridLayout_players->count();
+    players.reserve(numPlayers);
     for (int i = 0; i < numPlayers; ++i) {
-        QLayoutItem* item = ui->gridLayout_players->itemAt(i);
-        QComboBox* combo = item->widget()->findChild<QComboBox*>();
-        players[i] = combo->currentText();
+        auto* item = ui->gridLayout_players->itemAt(i);
+        const auto* combo = item->widget()->findChild<QComboBox*>();
+        players.append(combo->currentText());
     }
-    return config;
+    if (ui->checkBox_shufflePlayers->isChecked()) {
+        std::ranges::shuffle(players, *QRandomGenerator::global());
+    }
+
+    return {
+        .gameSpeed = ui->spinBox_gameSpeed->value(),
+        .enableSounds = ui->checkBox_enableSounds->isChecked(),
+        .showAnalysis =
+            ui->checkBox_showAnalysis->isChecked() && !modifiers.silentWar,
+        .mapFilePath = mapFilePath,
+        .mapTitle =
+            isStandard ? QStringLiteral("Standard") : mapCombo->currentText(),
+        .mapAuthor = mapCombo->currentData(MapAuthorRole).toString(),
+        .mapWidth = ui->spinBox_mapWidth->value(),
+        .mapHeight = ui->spinBox_mapHeight->value(),
+        .players = std::move(players),
+        .modifiers = modifiers,
+    };
 }
 
 void LocalGameDialog::on_btnStartGame_clicked() { done(QDialog::Accepted); }

@@ -480,6 +480,25 @@
           </property>
          </widget>
         </item>
+        <item>
+         <widget class="QCheckBox" name="checkBox_shufflePlayers">
+          <property name="font">
+           <font>
+            <family>Quicksand</family>
+            <pointsize>12</pointsize>
+           </font>
+          </property>
+          <property name="toolTip">
+           <string>Randomly assign player numbers to everyone, including the human player, when the game starts.</string>
+          </property>
+          <property name="text">
+           <string>Shuffle player order</string>
+          </property>
+          <property name="checked">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
        </layout>
       </item>
       <item>

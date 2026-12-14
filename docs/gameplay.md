@@ -26,6 +26,7 @@ In the **Local Game** dialog, you can configure:
 | **Map Height / Width** | `1` – `100` (default `20`) | Only editable when **Standard** random map is selected. |
 | **Modifiers** | 9 active checkboxes | See [Modifiers](#modifiers) below. |
 | **Number of players** | `2` – `16` | **P1** can be set to `Human` or any registered bot. **P2–P16** are bots. Choosing a bot for P1 starts a full-map spectator match. |
+| **Shuffle player order** | Checkbox | Randomizes player order once when the match starts. The human player can be assigned any slot, even though you select `Human` in **P1**. |
 
 ## Core Rules
 

@@ -27,7 +27,6 @@ MainWindow::~MainWindow() { delete ui; }
 
 void MainWindow::on_btnLocalGame_clicked() {
     LocalGameDialog dialog(this);
-    dialog.setPalette(this->palette());
     if (dialog.exec() == QDialog::Accepted) {
         LocalGameWindow window(nullptr, dialog.config());
         if (window.layout() == nullptr) return;

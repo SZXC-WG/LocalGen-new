@@ -419,4 +419,4 @@ class LyBot : public BasicBot {
     }
 };
 
-static BotRegistrar<LyBot> ly_bot_reg("LyBot");
+static BotRegistrar<LyBot> ly_bot_reg("LyBot", 2);

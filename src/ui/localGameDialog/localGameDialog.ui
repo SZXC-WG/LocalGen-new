@@ -6,247 +6,720 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>530</width>
-    <height>560</height>
+    <width>940</width>
+    <height>654</height>
    </rect>
-  </property>
-  <property name="font">
-   <font>
-    <family>Quicksand</family>
-   </font>
   </property>
   <property name="windowTitle">
    <string>Local Game</string>
   </property>
-  <layout class="QVBoxLayout" name="verticalLayout_3">
+  <layout class="QVBoxLayout" name="dialogLayout" stretch="0,1,0">
+   <property name="leftMargin">
+    <number>0</number>
+   </property>
+   <property name="topMargin">
+    <number>0</number>
+   </property>
+   <property name="rightMargin">
+    <number>0</number>
+   </property>
+   <property name="bottomMargin">
+    <number>0</number>
+   </property>
+   <property name="spacing">
+    <number>0</number>
+   </property>
    <item>
-    <layout class="QHBoxLayout" name="gameSettingsLayout">
-     <item>
-      <widget class="QGroupBox" name="groupBox_basicSettings">
-       <property name="font">
-        <font>
-         <family>Quicksand</family>
-         <pointsize>10</pointsize>
-        </font>
+    <widget class="QWidget" name="header">
+     <layout class="QHBoxLayout" name="headerLayout">
+      <property name="leftMargin">
+       <number>22</number>
+      </property>
+      <property name="topMargin">
+       <number>11</number>
+      </property>
+      <property name="rightMargin">
+       <number>22</number>
+      </property>
+      <property name="bottomMargin">
+       <number>11</number>
+      </property>
+      <property name="spacing">
+       <number>12</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="logo">
+        <property name="minimumSize">
+         <size>
+          <width>42</width>
+          <height>42</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>42</width>
+          <height>42</height>
+         </size>
+        </property>
+        <property name="pixmap">
+         <pixmap resource="../../../res/res.qrc">:/images/img/favicon.png</pixmap>
+        </property>
+        <property name="scaledContents">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="title">
+        <property name="font">
+         <font>
+          <family>Quicksand</family>
+          <pointsize>18</pointsize>
+          <bold>true</bold>
+         </font>
+        </property>
+        <property name="text">
+         <string>Local Game</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <spacer name="spacer1">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>0</width>
+          <height>0</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="local_game_ui::ModeSwitch" name="modeSwitch">
+        <property name="minimumSize">
+         <size>
+          <width>196</width>
+          <height>34</height>
+         </size>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <layout class="QGridLayout" name="settingsLayout" columnstretch="19,0,13" rowstretch="0,0,5,0,0">
+     <property name="leftMargin">
+      <number>22</number>
+     </property>
+     <property name="topMargin">
+      <number>16</number>
+     </property>
+     <property name="rightMargin">
+      <number>22</number>
+     </property>
+     <property name="bottomMargin">
+      <number>16</number>
+     </property>
+     <property name="horizontalSpacing">
+      <number>20</number>
+     </property>
+     <property name="verticalSpacing">
+      <number>14</number>
+     </property>
+     <item row="0" column="0">
+      <widget class="QWidget" name="playerLineup"/>
+     </item>
+     <item row="0" column="1" rowspan="3">
+      <widget class="local_game_ui::Divider" name="columnDivider">
+       <property name="minimumSize">
+        <size>
+         <width>1</width>
+         <height>0</height>
+        </size>
        </property>
-       <property name="title">
-        <string>Basic Settings</string>
+       <property name="maximumSize">
+        <size>
+         <width>1</width>
+         <height>16777215</height>
+        </size>
        </property>
-       <layout class="QVBoxLayout" name="verticalLayout_2">
+      </widget>
+     </item>
+     <item row="0" column="2" rowspan="3">
+      <layout class="QVBoxLayout" name="gameMapLayout" stretch="0,0,1">
+       <property name="spacing">
+        <number>10</number>
+       </property>
+       <item>
+        <layout class="QHBoxLayout" name="mapHeading">
+         <property name="spacing">
+          <number>10</number>
+         </property>
+         <item>
+          <widget class="local_game_ui::Title" name="labGameMap">
+           <property name="text">
+            <string>Game map</string>
+           </property>
+           <property name="buddy">
+            <cstring>comboBox_gameMap</cstring>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <spacer name="spacer4">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>0</width>
+             <height>0</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+         <item>
+          <widget class="QLabel" name="mapDimensions"/>
+         </item>
+         <item>
+          <widget class="local_game_ui::Button" name="btnResetMap">
+           <property name="text">
+            <string>Reset</string>
+           </property>
+           <property name="toolTip">
+            <string>Restore Standard map settings.</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="dark_ui::DarkComboBox" name="comboBox_gameMap">
+         <property name="minimumSize">
+          <size>
+           <width>0</width>
+           <height>32</height>
+          </size>
+         </property>
+         <property name="accessibleName">
+          <string>Game map</string>
+         </property>
+         <property name="sizeAdjustPolicy">
+          <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QStackedWidget" name="mapDetails">
+         <property name="currentIndex">
+          <number>0</number>
+         </property>
+         <widget class="QWidget" name="randomPage">
+          <layout class="QVBoxLayout" name="randomMapLayout">
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <property name="spacing">
+            <number>16</number>
+           </property>
+           <item>
+            <layout class="QGridLayout" name="dimensionsLayout" columnstretch="1,1">
+             <property name="horizontalSpacing">
+              <number>12</number>
+             </property>
+             <property name="verticalSpacing">
+              <number>6</number>
+             </property>
+             <item row="0" column="0">
+              <widget class="QLabel" name="labMapWidth">
+               <property name="text">
+                <string>Width</string>
+               </property>
+               <property name="buddy">
+                <cstring>spinBox_mapWidth</cstring>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QLabel" name="labMapHeight">
+               <property name="text">
+                <string>Height</string>
+               </property>
+               <property name="buddy">
+                <cstring>spinBox_mapHeight</cstring>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="local_game_ui::SpinBox" name="spinBox_mapWidth">
+               <property name="accessibleName">
+                <string>Map width</string>
+               </property>
+               <property name="minimum">
+                <number>1</number>
+               </property>
+               <property name="maximum">
+                <number>100</number>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <widget class="local_game_ui::SpinBox" name="spinBox_mapHeight">
+               <property name="accessibleName">
+                <string>Map height</string>
+               </property>
+               <property name="minimum">
+                <number>1</number>
+               </property>
+               <property name="maximum">
+                <number>100</number>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <layout class="QVBoxLayout" name="densityLayout">
+             <property name="spacing">
+              <number>6</number>
+             </property>
+             <item>
+              <layout class="QHBoxLayout" name="densityTitle">
+               <property name="spacing">
+                <number>10</number>
+               </property>
+               <item>
+                <widget class="QLabel" name="labDensity">
+                 <property name="text">
+                  <string>Mountain density</string>
+                 </property>
+                 <property name="buddy">
+                  <cstring>spinBox_mountainDensity</cstring>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <spacer name="spacerDensity">
+                 <property name="orientation">
+                  <enum>Qt::Orientation::Horizontal</enum>
+                 </property>
+                 <property name="sizeHint" stdset="0">
+                  <size>
+                   <width>0</width>
+                   <height>0</height>
+                  </size>
+                 </property>
+                </spacer>
+               </item>
+               <item>
+                <widget class="QLabel" name="densityInfo"/>
+               </item>
+              </layout>
+             </item>
+             <item>
+              <layout class="QHBoxLayout" name="densityControls" stretch="1,0">
+               <property name="spacing">
+                <number>12</number>
+               </property>
+               <item>
+                <widget class="local_game_ui::DensitySlider" name="slider_mountainDensity">
+                 <property name="accessibleName">
+                  <string>Mountain density</string>
+                 </property>
+                 <property name="maximum">
+                  <number>60</number>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="local_game_ui::SpinBox" name="spinBox_mountainDensity">
+                 <property name="accessibleName">
+                  <string>Mountain density</string>
+                 </property>
+                 <property name="suffix">
+                  <string>%</string>
+                 </property>
+                 <property name="maximum">
+                  <number>60</number>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <layout class="QVBoxLayout" name="tilesLayout">
+             <property name="spacing">
+              <number>6</number>
+             </property>
+             <item>
+              <layout class="QHBoxLayout" name="tilesTitle">
+               <property name="spacing">
+                <number>10</number>
+               </property>
+               <item>
+                <widget class="QLabel" name="labTiles">
+                 <property name="text">
+                  <string>Special tiles</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <spacer name="spacerTiles">
+                 <property name="orientation">
+                  <enum>Qt::Orientation::Horizontal</enum>
+                 </property>
+                 <property name="sizeHint" stdset="0">
+                  <size>
+                   <width>0</width>
+                   <height>0</height>
+                  </size>
+                 </property>
+                </spacer>
+               </item>
+               <item>
+                <widget class="QLabel" name="tileHint"/>
+               </item>
+              </layout>
+             </item>
+             <item>
+              <layout class="QHBoxLayout" name="tileButtons" stretch="1,1,1">
+               <property name="spacing">
+                <number>8</number>
+               </property>
+               <item>
+                <widget class="local_game_ui::TileButton" name="btnSwamp">
+                 <property name="text">
+                  <string>Swamp</string>
+                 </property>
+                 <property name="toolTip">
+                  <string>Drains 1 army each turn while occupied.</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="local_game_ui::TileButton" name="btnLookout">
+                 <property name="text">
+                  <string>Lookout</string>
+                 </property>
+                 <property name="toolTip">
+                  <string>Placed on mountains. Reveals nearby tiles from adjacent land.</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="local_game_ui::TileButton" name="btnObservatory">
+                 <property name="text">
+                  <string>Observatory</string>
+                 </property>
+                 <property name="toolTip">
+                  <string>Placed on mountains. Projects a straight vision ray from adjacent land.</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <layout class="QVBoxLayout" name="seedLayout">
+             <property name="spacing">
+              <number>6</number>
+             </property>
+             <item>
+              <layout class="QHBoxLayout" name="seedTitle">
+               <property name="spacing">
+                <number>10</number>
+               </property>
+               <item>
+                <widget class="QLabel" name="labSeed">
+                 <property name="text">
+                  <string>Map seed</string>
+                 </property>
+                 <property name="buddy">
+                  <cstring>editMapSeed</cstring>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <spacer name="spacerSeed">
+                 <property name="orientation">
+                  <enum>Qt::Orientation::Horizontal</enum>
+                 </property>
+                 <property name="sizeHint" stdset="0">
+                  <size>
+                   <width>0</width>
+                   <height>0</height>
+                  </size>
+                 </property>
+                </spacer>
+               </item>
+               <item>
+                <widget class="QLabel" name="seedWarning"/>
+               </item>
+              </layout>
+             </item>
+             <item>
+              <layout class="QHBoxLayout" name="seedControls" stretch="1,0">
+               <property name="spacing">
+                <number>8</number>
+               </property>
+               <item>
+                <widget class="local_game_ui::SeedEdit" name="editMapSeed">
+                 <property name="accessibleName">
+                  <string>Map seed</string>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Random each game</string>
+                 </property>
+                 <property name="toolTip">
+                  <string>Use the same seed to replay a map layout (decimal or 0x hex).</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="local_game_ui::Button" name="btnRollSeed">
+                 <property name="minimumSize">
+                  <size>
+                   <width>40</width>
+                   <height>32</height>
+                  </size>
+                 </property>
+                 <property name="accessibleName">
+                  <string>Generate seed</string>
+                 </property>
+                 <property name="toolTip">
+                  <string>Generate a random seed</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="filePage">
+          <layout class="QVBoxLayout" name="fileMapLayout">
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <item>
+            <layout class="QHBoxLayout" name="fileHeaderLayout" stretch="1,0">
+             <property name="spacing">
+              <number>10</number>
+             </property>
+             <item>
+              <widget class="local_game_ui::MapInfo" name="mapInfo"/>
+             </item>
+             <item>
+              <widget class="QLabel" name="fileCapacity"/>
+             </item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item row="1" column="0">
+      <widget class="local_game_ui::Divider" name="playerDivider">
+       <property name="minimumSize">
+        <size>
+         <width>0</width>
+         <height>1</height>
+        </size>
+       </property>
+       <property name="maximumSize">
+        <size>
+         <width>16777215</width>
+         <height>1</height>
+        </size>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="0">
+      <widget class="QWidget" name="botPool"/>
+     </item>
+     <item row="3" column="0" colspan="3">
+      <widget class="local_game_ui::Divider" name="ruleDivider">
+       <property name="minimumSize">
+        <size>
+         <width>0</width>
+         <height>1</height>
+        </size>
+       </property>
+       <property name="maximumSize">
+        <size>
+         <width>16777215</width>
+         <height>1</height>
+        </size>
+       </property>
+      </widget>
+     </item>
+     <item row="4" column="0" colspan="3">
+      <widget class="QWidget" name="groupBox_modifiers">
+       <layout class="QHBoxLayout" name="modifiersLayout" stretch="0,1">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <property name="spacing">
+         <number>35</number>
+        </property>
+        <item alignment="Qt::AlignVCenter">
+         <widget class="local_game_ui::Title" name="labModifiers">
+          <property name="text">
+           <string>Modifiers</string>
+          </property>
+         </widget>
+        </item>
         <item>
-         <layout class="QHBoxLayout" name="gameSpeedLayout">
-          <item>
-           <widget class="QLabel" name="labGameSpeed">
-            <property name="font">
-             <font>
-              <family>Quicksand</family>
-              <pointsize>15</pointsize>
-             </font>
+         <layout class="QGridLayout" name="gridLayout_modifiers" rowstretch="1,1" columnstretch="1,1,1,1,1">
+          <property name="horizontalSpacing">
+           <number>16</number>
+          </property>
+          <property name="verticalSpacing">
+           <number>7</number>
+          </property>
+          <item row="0" column="0">
+           <widget class="dark_ui::DarkCheckBox" name="checkBox_watchtower">
+            <property name="toolTip">
+             <string>Cities and generals reveal a 4-tile diamond around them.</string>
             </property>
             <property name="text">
-             <string>Game Speed: </string>
+             <string>Watchtower</string>
             </property>
            </widget>
           </item>
-          <item>
-           <widget class="QSpinBox" name="spinBox_gameSpeed">
-            <property name="font">
-             <font>
-              <family>Quicksand</family>
-              <pointsize>12</pointsize>
-             </font>
+          <item row="0" column="1">
+           <widget class="dark_ui::DarkCheckBox" name="checkBox_crystalClear">
+            <property name="toolTip">
+             <string>No fog of war — the entire map is visible to everyone.</string>
             </property>
-            <property name="minimum">
-             <number>1</number>
+            <property name="text">
+             <string>Crystal Clear</string>
             </property>
-            <property name="maximum">
-             <number>1000</number>
+           </widget>
+          </item>
+          <item row="0" column="2">
+           <widget class="dark_ui::DarkCheckBox" name="checkBox_leapfrog">
+            <property name="toolTip">
+             <string>Capturing an enemy general moves yours there and turns your old one into a city.</string>
+            </property>
+            <property name="text">
+             <string>Leapfrog</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="3">
+           <widget class="dark_ui::DarkCheckBox" name="checkBox_defenseless">
+            <property name="toolTip">
+             <string>Any attacking army captures an enemy general, regardless of its garrison.</string>
+            </property>
+            <property name="text">
+             <string>Defenseless</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="4">
+           <widget class="dark_ui::DarkCheckBox" name="checkBox_silentWar">
+            <property name="toolTip">
+             <string>Hides army and land totals on the leaderboard and disables the analysis chart.</string>
+            </property>
+            <property name="text">
+             <string>Silent War</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="dark_ui::DarkCheckBox" name="checkBox_mistyVeil">
+            <property name="toolTip">
+             <string>Owned tiles no longer reveal neighboring tiles.</string>
+            </property>
+            <property name="text">
+             <string>Misty Veil</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="dark_ui::DarkCheckBox" name="checkBox_fadingSmog">
+            <property name="toolTip">
+             <string>Keeps explored territory visible and slowly expands connected vision over time.</string>
+            </property>
+            <property name="text">
+             <string>Fading Smog</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="2">
+           <widget class="dark_ui::DarkCheckBox" name="checkBox_slippery">
+            <property name="toolTip">
+             <string>Retreats and defensive moves resolve before chasing attacks, making escapes easier.</string>
+            </property>
+            <property name="text">
+             <string>Slippery</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="3">
+           <widget class="dark_ui::DarkCheckBox" name="checkBox_cityState">
+            <property name="toolTip">
+             <string>Starts each general with a free neutral city nearby (Random maps only).</string>
+            </property>
+            <property name="text">
+             <string>City State</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="4">
+           <widget class="dark_ui::DarkCheckBox" name="checkBox_defection">
+            <property name="enabled">
+             <bool>false</bool>
+            </property>
+            <property name="toolTip">
+             <string>Not available yet.</string>
+            </property>
+            <property name="text">
+             <string>Defection</string>
             </property>
            </widget>
           </item>
          </layout>
-        </item>
-        <item>
-         <widget class="QCheckBox" name="checkBox_enableSounds">
-          <property name="enabled">
-           <bool>false</bool>
-          </property>
-          <property name="font">
-           <font>
-            <family>Quicksand</family>
-            <pointsize>15</pointsize>
-           </font>
-          </property>
-          <property name="text">
-           <string>Enable sounds</string>
-          </property>
-         </widget>
-        </item>
-        <item>
-         <widget class="QCheckBox" name="checkBox_showAnalysis">
-          <property name="font">
-           <font>
-            <family>Quicksand</family>
-            <pointsize>15</pointsize>
-           </font>
-          </property>
-          <property name="text">
-           <string>Show analysis</string>
-          </property>
-         </widget>
-        </item>
-       </layout>
-      </widget>
-     </item>
-     <item>
-      <widget class="QGroupBox" name="groupBox_gameMap">
-       <property name="font">
-        <font>
-         <family>Quicksand</family>
-         <pointsize>10</pointsize>
-        </font>
-       </property>
-       <property name="title">
-        <string>Game Map</string>
-       </property>
-       <layout class="QGridLayout" name="gridLayout">
-        <item row="0" column="0">
-         <widget class="QLabel" name="labGameMap">
-          <property name="font">
-           <font>
-            <family>Quicksand</family>
-            <pointsize>15</pointsize>
-           </font>
-          </property>
-          <property name="text">
-           <string>Game Map:</string>
-          </property>
-         </widget>
-        </item>
-        <item row="0" column="1">
-         <widget class="QComboBox" name="comboBox_gameMap">
-          <property name="sizePolicy">
-           <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-            <horstretch>0</horstretch>
-            <verstretch>0</verstretch>
-           </sizepolicy>
-          </property>
-          <property name="palette">
-           <palette>
-            <active>
-             <colorrole role="Accent">
-              <brush brushstyle="SolidPattern">
-               <color alpha="255">
-                <red>0</red>
-                <green>128</green>
-                <blue>128</blue>
-               </color>
-              </brush>
-             </colorrole>
-            </active>
-            <inactive>
-             <colorrole role="Accent">
-              <brush brushstyle="SolidPattern">
-               <color alpha="255">
-                <red>0</red>
-                <green>128</green>
-                <blue>128</blue>
-               </color>
-              </brush>
-             </colorrole>
-            </inactive>
-            <disabled>
-             <colorrole role="Accent">
-              <brush brushstyle="SolidPattern">
-               <color alpha="255">
-                <red>0</red>
-                <green>128</green>
-                <blue>128</blue>
-               </color>
-              </brush>
-             </colorrole>
-            </disabled>
-           </palette>
-          </property>
-          <property name="font">
-           <font>
-            <family>Quicksand</family>
-            <pointsize>13</pointsize>
-           </font>
-          </property>
-          <property name="sizeAdjustPolicy">
-           <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
-          </property>
-          <item>
-           <property name="text">
-            <string>Standard</string>
-           </property>
-          </item>
-         </widget>
-        </item>
-        <item row="1" column="0">
-         <widget class="QLabel" name="labMapHeight">
-          <property name="font">
-           <font>
-            <family>Quicksand</family>
-            <pointsize>15</pointsize>
-           </font>
-          </property>
-          <property name="text">
-           <string>Map Height:</string>
-          </property>
-         </widget>
-        </item>
-        <item row="1" column="1">
-         <widget class="QSpinBox" name="spinBox_mapHeight">
-          <property name="font">
-           <font>
-            <family>Quicksand</family>
-            <pointsize>12</pointsize>
-           </font>
-          </property>
-          <property name="minimum">
-           <number>1</number>
-          </property>
-          <property name="maximum">
-           <number>100</number>
-          </property>
-          <property name="value">
-           <number>20</number>
-          </property>
-         </widget>
-        </item>
-        <item row="2" column="0">
-         <widget class="QLabel" name="labMapWidth">
-          <property name="font">
-           <font>
-            <family>Quicksand</family>
-            <pointsize>15</pointsize>
-           </font>
-          </property>
-          <property name="text">
-           <string>Map Width:</string>
-          </property>
-         </widget>
-        </item>
-        <item row="2" column="1">
-         <widget class="QSpinBox" name="spinBox_mapWidth">
-          <property name="font">
-           <font>
-            <family>Quicksand</family>
-            <pointsize>12</pointsize>
-           </font>
-          </property>
-          <property name="minimum">
-           <number>1</number>
-          </property>
-          <property name="maximum">
-           <number>100</number>
-          </property>
-          <property name="value">
-           <number>20</number>
-          </property>
-         </widget>
         </item>
        </layout>
       </widget>
@@ -254,371 +727,197 @@
     </layout>
    </item>
    <item>
-    <widget class="QGroupBox" name="groupBox_modifiers">
-     <property name="font">
-      <font>
-       <family>Quicksand</family>
-       <pointsize>10</pointsize>
-      </font>
-     </property>
-     <property name="title">
-      <string>Modifiers</string>
-     </property>
-     <layout class="QGridLayout" name="gridLayout_modifiers">
-      <item row="0" column="0">
-       <widget class="QCheckBox" name="checkBox_watchtower">
-        <property name="font">
-         <font>
-          <family>Quicksand</family>
-          <pointsize>12</pointsize>
-         </font>
-        </property>
-        <property name="toolTip">
-         <string>Cities and generals provide vision within a four-step, diamond-shaped area. Selecting this turns off Crystal Clear.</string>
-        </property>
+    <widget class="QWidget" name="footer">
+     <layout class="QHBoxLayout" name="footerLayout">
+      <property name="leftMargin">
+       <number>22</number>
+      </property>
+      <property name="topMargin">
+       <number>12</number>
+      </property>
+      <property name="rightMargin">
+       <number>22</number>
+      </property>
+      <property name="bottomMargin">
+       <number>12</number>
+      </property>
+      <property name="spacing">
+       <number>14</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="labGameSpeed">
         <property name="text">
-         <string>Watchtower</string>
+         <string>Game speed</string>
+        </property>
+        <property name="buddy">
+         <cstring>spinBox_gameSpeed</cstring>
         </property>
        </widget>
       </item>
-      <item row="0" column="1">
-       <widget class="QCheckBox" name="checkBox_leapfrog">
-        <property name="font">
-         <font>
-          <family>Quicksand</family>
-          <pointsize>12</pointsize>
-         </font>
+      <item>
+       <widget class="local_game_ui::SpinBox" name="spinBox_gameSpeed">
+        <property name="accessibleName">
+         <string>Game speed</string>
         </property>
-        <property name="toolTip">
-         <string>Capturing an enemy general moves your general there and turns your previous general into a city.</string>
+        <property name="suffix">
+         <string>×</string>
         </property>
-        <property name="text">
-         <string>Leapfrog</string>
+        <property name="minimum">
+         <number>1</number>
         </property>
-       </widget>
-      </item>
-      <item row="1" column="0">
-       <widget class="QCheckBox" name="checkBox_mistyVeil">
-        <property name="font">
-         <font>
-          <family>Quicksand</family>
-          <pointsize>12</pointsize>
-         </font>
+        <property name="maximum">
+         <number>1000</number>
         </property>
-        <property name="toolTip">
-         <string>Your tiles no longer reveal neighboring tiles. Selecting this turns off Crystal Clear.</string>
-        </property>
-        <property name="text">
-         <string>Misty Veil</string>
+        <property name="value">
+         <number>1</number>
         </property>
        </widget>
       </item>
-      <item row="1" column="1">
-       <widget class="QCheckBox" name="checkBox_slippery">
-        <property name="font">
-         <font>
-          <family>Quicksand</family>
-          <pointsize>12</pointsize>
-         </font>
-        </property>
-        <property name="toolTip">
-         <string>Defensive and normal moves take priority over chasing moves, making it easier to escape.</string>
-        </property>
+      <item>
+       <widget class="dark_ui::DarkCheckBox" name="checkBox_showAnalysis">
         <property name="text">
-         <string>Slippery</string>
+         <string>Show analysis</string>
         </property>
        </widget>
       </item>
-      <item row="2" column="0">
-       <widget class="QCheckBox" name="checkBox_crystalClear">
-        <property name="font">
-         <font>
-          <family>Quicksand</family>
-          <pointsize>12</pointsize>
-         </font>
-        </property>
-        <property name="toolTip">
-         <string>Reveal the entire map to all players. Selecting this turns off Watchtower, Misty Veil and Fading Smog.</string>
-        </property>
-        <property name="text">
-         <string>Crystal Clear</string>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="1">
-       <widget class="QCheckBox" name="checkBox_silentWar">
-        <property name="font">
-         <font>
-          <family>Quicksand</family>
-          <pointsize>12</pointsize>
-         </font>
-        </property>
-        <property name="toolTip">
-         <string>Hide army and land totals in the leaderboard and disable analysis charts.</string>
-        </property>
-        <property name="text">
-         <string>Silent War</string>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="0">
-       <widget class="QCheckBox" name="checkBox_fadingSmog">
-        <property name="font">
-         <font>
-          <family>Quicksand</family>
-          <pointsize>12</pointsize>
-         </font>
-        </property>
-        <property name="toolTip">
-         <string>Expand vision connected to your territory every 25 half-turns. Enemy territory can block the spread. Selecting this turns off Crystal Clear.</string>
-        </property>
-        <property name="text">
-         <string>Fading Smog</string>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="1">
-       <widget class="QCheckBox" name="checkBox_cityState">
-        <property name="font">
-         <font>
-          <family>Quicksand</family>
-          <pointsize>12</pointsize>
-         </font>
-        </property>
-        <property name="toolTip">
-         <string>Every player gets a free city next to their general to start the game. Does not apply if a map is set.</string>
-        </property>
-        <property name="text">
-         <string>City State</string>
-        </property>
-       </widget>
-      </item>
-      <item row="4" column="0">
-       <widget class="QCheckBox" name="checkBox_defenseless">
-        <property name="font">
-         <font>
-          <family>Quicksand</family>
-          <pointsize>12</pointsize>
-         </font>
-        </property>
-        <property name="toolTip">
-         <string>Any amount of troops is enough to capture an opponent's general.</string>
-        </property>
-        <property name="text">
-         <string>Defenseless</string>
-        </property>
-       </widget>
-      </item>
-      <item row="4" column="1">
-       <widget class="QCheckBox" name="checkBox_defection">
+      <item>
+       <widget class="dark_ui::DarkCheckBox" name="checkBox_enableSounds">
         <property name="enabled">
          <bool>false</bool>
         </property>
+        <property name="toolTip">
+         <string>Sound effects are not available yet.</string>
+        </property>
+        <property name="text">
+         <string>Enable sounds</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <spacer name="spacer3">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>0</width>
+          <height>0</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="local_game_ui::Button" name="btnCancel">
+        <property name="minimumSize">
+         <size>
+          <width>96</width>
+          <height>38</height>
+         </size>
+        </property>
+        <property name="font">
+         <font>
+          <family>Quicksand</family>
+          <pointsize>11</pointsize>
+          <bold>true</bold>
+         </font>
+        </property>
+        <property name="text">
+         <string>Cancel</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="local_game_ui::StartButton" name="btnStartGame">
+        <property name="minimumSize">
+         <size>
+          <width>160</width>
+          <height>40</height>
+         </size>
+        </property>
         <property name="font">
          <font>
           <family>Quicksand</family>
           <pointsize>12</pointsize>
+          <bold>true</bold>
          </font>
         </property>
-        <property name="toolTip">
-         <string>Coming soon. This modifier is not available yet.</string>
+        <property name="focusPolicy">
+         <enum>Qt::FocusPolicy::StrongFocus</enum>
         </property>
         <property name="text">
-         <string>Defection</string>
+         <string>Start Game</string>
         </property>
        </widget>
       </item>
      </layout>
     </widget>
-   </item>
-   <item>
-    <widget class="QGroupBox" name="groupBox_players">
-     <property name="font">
-      <font>
-       <family>Quicksand</family>
-       <pointsize>10</pointsize>
-      </font>
-     </property>
-     <property name="title">
-      <string>Players &amp;&amp; Bots</string>
-     </property>
-     <layout class="QVBoxLayout" name="verticalLayout">
-      <item>
-       <layout class="QHBoxLayout" name="playerLayout">
-        <item>
-         <widget class="QLabel" name="labNumPlayers">
-          <property name="font">
-           <font>
-            <family>Quicksand</family>
-            <pointsize>15</pointsize>
-           </font>
-          </property>
-          <property name="text">
-           <string>Number of players:</string>
-          </property>
-         </widget>
-        </item>
-        <item>
-         <widget class="QSpinBox" name="spinBox_numPlayers">
-          <property name="sizePolicy">
-           <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-            <horstretch>0</horstretch>
-            <verstretch>0</verstretch>
-           </sizepolicy>
-          </property>
-          <property name="font">
-           <font>
-            <family>Quicksand</family>
-            <pointsize>12</pointsize>
-           </font>
-          </property>
-          <property name="minimum">
-           <number>2</number>
-          </property>
-          <property name="maximum">
-           <number>16</number>
-          </property>
-         </widget>
-        </item>
-        <item>
-         <widget class="QCheckBox" name="checkBox_shufflePlayers">
-          <property name="font">
-           <font>
-            <family>Quicksand</family>
-            <pointsize>12</pointsize>
-           </font>
-          </property>
-          <property name="toolTip">
-           <string>Randomly assign player numbers to everyone, including the human player, when the game starts.</string>
-          </property>
-          <property name="text">
-           <string>Shuffle player order</string>
-          </property>
-          <property name="checked">
-           <bool>true</bool>
-          </property>
-         </widget>
-        </item>
-       </layout>
-      </item>
-      <item>
-       <widget class="QScrollArea" name="scrollArea_players">
-        <property name="frameShape">
-         <enum>QFrame::Shape::NoFrame</enum>
-        </property>
-        <property name="horizontalScrollBarPolicy">
-         <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
-        </property>
-        <property name="widgetResizable">
-         <bool>true</bool>
-        </property>
-        <widget class="QWidget" name="scrollAreaWidgetContents_players">
-         <property name="geometry">
-          <rect>
-           <x>0</x>
-           <y>0</y>
-           <width>492</width>
-           <height>54</height>
-          </rect>
-         </property>
-         <layout class="QGridLayout" name="gridLayout_players">
-          <property name="leftMargin">
-           <number>0</number>
-          </property>
-          <property name="topMargin">
-           <number>0</number>
-          </property>
-          <property name="rightMargin">
-           <number>0</number>
-          </property>
-          <property name="bottomMargin">
-           <number>0</number>
-          </property>
-         </layout>
-        </widget>
-       </widget>
-      </item>
-     </layout>
-    </widget>
-   </item>
-   <item>
-    <spacer name="buttonsSpacer">
-     <property name="orientation">
-      <enum>Qt::Orientation::Vertical</enum>
-     </property>
-     <property name="sizeHint" stdset="0">
-      <size>
-       <width>20</width>
-       <height>40</height>
-      </size>
-     </property>
-    </spacer>
-   </item>
-   <item>
-    <layout class="QHBoxLayout" name="buttonLayout">
-     <item>
-      <widget class="GeneralsButton" name="btnStartGame">
-       <property name="minimumSize">
-        <size>
-         <width>200</width>
-         <height>50</height>
-        </size>
-       </property>
-       <property name="maximumSize">
-        <size>
-         <width>250</width>
-         <height>16777215</height>
-        </size>
-       </property>
-       <property name="font">
-        <font>
-         <family>Quicksand</family>
-         <pointsize>20</pointsize>
-         <bold>false</bold>
-        </font>
-       </property>
-       <property name="text">
-        <string>Start Game</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="GeneralsButton" name="btnCancel">
-       <property name="minimumSize">
-        <size>
-         <width>200</width>
-         <height>50</height>
-        </size>
-       </property>
-       <property name="maximumSize">
-        <size>
-         <width>250</width>
-         <height>16777215</height>
-        </size>
-       </property>
-       <property name="font">
-        <font>
-         <family>Quicksand</family>
-         <pointsize>20</pointsize>
-         <bold>false</bold>
-        </font>
-       </property>
-       <property name="text">
-        <string>Cancel</string>
-       </property>
-      </widget>
-     </item>
-    </layout>
    </item>
   </layout>
  </widget>
  <customwidgets>
   <customwidget>
-   <class>GeneralsButton</class>
+   <class>local_game_ui::ModeSwitch</class>
+   <extends>QAbstractButton</extends>
+   <header>ui/localGameDialog/localGameWidgets.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>local_game_ui::Divider</class>
+   <extends>QFrame</extends>
+   <header>ui/localGameDialog/localGameWidgets.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>local_game_ui::Title</class>
+   <extends>QLabel</extends>
+   <header>ui/localGameDialog/localGameWidgets.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>dark_ui::DarkCheckBox</class>
+   <extends>QCheckBox</extends>
+   <header>ui/utils/darkWidgets.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>local_game_ui::SpinBox</class>
+   <extends>QSpinBox</extends>
+   <header>ui/localGameDialog/localGameWidgets.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>dark_ui::DarkComboBox</class>
+   <extends>QComboBox</extends>
+   <header>ui/utils/darkWidgets.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>local_game_ui::Button</class>
    <extends>QPushButton</extends>
-   <header>ui/utils/generalsButton.hpp</header>
+   <header>ui/localGameDialog/localGameWidgets.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>local_game_ui::StartButton</class>
+   <extends>QAbstractButton</extends>
+   <header>ui/localGameDialog/localGameWidgets.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>local_game_ui::SeedEdit</class>
+   <extends>QLineEdit</extends>
+   <header>ui/localGameDialog/localGameWidgets.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>local_game_ui::TileButton</class>
+   <extends>QToolButton</extends>
+   <header>ui/localGameDialog/localGameWidgets.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>local_game_ui::DensitySlider</class>
+   <extends>QSlider</extends>
+   <header>ui/localGameDialog/localGameWidgets.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>local_game_ui::MapInfo</class>
+   <extends>QLabel</extends>
+   <header>ui/localGameDialog/localGameWidgets.hpp</header>
   </customwidget>
  </customwidgets>
- <resources/>
+ <resources>
+  <include location="../../../res/res.qrc"/>
+ </resources>
  <connections/>
 </ui>

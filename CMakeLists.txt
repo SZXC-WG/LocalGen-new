@@ -156,6 +156,9 @@ if(LOCALGEN_BUILD_GUI)
         src/ui/localGameDialog/localGameDialog.cpp
         src/ui/localGameDialog/localGameDialog.h
         src/ui/localGameDialog/localGameDialog.ui
+        src/ui/localGameDialog/localGameWidgets.hpp
+        src/ui/localGameDialog/playerSelector.cpp
+        src/ui/localGameDialog/playerSelector.h
         src/ui/mapWidget/mapWidget.cpp
         src/ui/mapWidget/mapWidget.h
         src/ui/leaderboardWidget/leaderboardWidget.cpp
@@ -183,6 +186,7 @@ if(LOCALGEN_BUILD_GUI)
 
     set_source_files_properties(
         src/main.cpp
+        src/ui/localGameDialog/localGameWidgets.hpp
         src/ui/utils/darkModalDialog.hpp
         src/ui/utils/darkWidgets.hpp
         src/ui/utils/gameDisplay.hpp

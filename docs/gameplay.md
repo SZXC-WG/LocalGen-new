@@ -15,18 +15,36 @@ Right-click anywhere on the main menu window to open the **About** and **About Q
 
 ## Setting Up a Local Game
 
-In the **Local Game** dialog, you can configure:
+Select **Start Game** to play against a random opponent right away. Change **Players** for a larger match or choose **Spectate** to watch the bots.
 
 | Setting | Range / Options | Details |
 | --- | --- | --- |
-| **Game Speed** | `1` – `1000` | Half-turn interval is `500 / speed` ms. Speed `1` equals 2 half-turns (1 full turn) per second. |
+| **Game speed** | `1` – `1000` | Half-turn interval is `500 / speed` ms. Speed `1` equals 2 half-turns (1 full turn) per second. |
 | **Show analysis** | Checkbox | Displays the live Army/Land trend chart in the bottom-right corner. Automatically disabled when **Silent War** is enabled. |
 | **Enable sounds** | *(Disabled)* | Sound effects are not yet wired up in v6. |
-| **Game Map** | `Standard` or any `.lgmp` file in `maps/` | `Standard` generates a balanced random map; custom maps lock width/height to the map file. |
-| **Map Height / Width** | `1` – `100` (default `20`) | Only editable when **Standard** random map is selected. |
-| **Modifiers** | 9 active checkboxes | See [Modifiers](#modifiers) below. |
-| **Number of players** | `2` – `16` | **P1** can be set to `Human` or any registered bot. **P2–P16** are bots. Choosing a bot for P1 starts a full-map spectator match. |
-| **Shuffle player order** | Checkbox | Randomizes player order once when the match starts. The human player can be assigned any slot, even though you select `Human` in **P1**. |
+| **Game map** | `Random` or any `.lgmp` file in `maps/` | [Customize Random](#customizing-random) or choose a saved map to see its layout, dimensions, and player limit (when under 16). Switching back to Random keeps your edits while the dialog is open. |
+| **Modifiers** | 9 active checkboxes | Click any [modifier](#modifiers) to turn it on or off. |
+| **Players** | `2` – `16` (default `2`) | **Play** includes you in the total. **Spectate** fills every seat with a bot and shows the full map. |
+| **Shuffle seats at start** | Checkbox (off by default) | Players keep the displayed order and colors. Turn on shuffle to assign seats and colors at random when the game starts. The squares turn gray while shuffle is on. |
+
+### Choosing Bots
+
+Every seat starts filled. Click a name under **Choose bot** to replace the bot in the highlighted seat. The highlight moves to the next seat and stays on the last one. You can choose the same bot more than once. To change a specific seat, click it first.
+
+**Randomize all** replaces every bot, including bots you chose. **Shuffle seats at start** only changes the order and colors.
+
+**LyBot** is available in two-player games only. Increasing the player count automatically replaces any LyBot seats with other bots. This applies to both **Play** and **Spectate**.
+
+### Customizing the Random Map
+
+- **Width** and **Height** each range from 1 to 100. The default is 20 × 20.
+- Drag **Mountain density** or enter a percentage from 0% to 60% (default 25%). The estimate beside it shows open tiles per player before cities and special tiles are placed. If there is too little room, increase the map size or lower the density.
+- Under **Special tiles**, select any combination of [Swamp, Lookout and Observatory](#terrain--vision-mechanics). All three are off by default. Lookouts and observatories need mountains. Small maps may have too few eligible tiles to generate every selected type.
+- Leave **Map seed** blank for a fresh map each game. Use the dice button to generate a seed you can copy, or enter an unsigned 64-bit integer in decimal or hexadecimal (`0x`). Clear the field to return to random generation.
+
+To reproduce the terrain, use the same seed, player count, dimensions, density, special tiles and **City State** setting. Players may be assigned to different starting positions.
+
+**Reset** restores the standard map defaults without changing players, modifiers or game speed.
 
 ## Core Rules
 
@@ -111,7 +129,7 @@ Modifiers can be freely combined in the **Local Game** dialog, subject to the vi
 ### Behavioral Modifiers
 
 - **Leapfrog** — Capturing an enemy General relocates your General to the captured tile and converts your previous General into a Captured General (city-like growth, disguised as plain in fog).
-- **City State** — Places a free neutral City (`-1` army; sending 1 troop captures it with 2, a `+1` net troop gain) adjacent to each General on **Standard** random maps. Does not apply to custom `.lgmp` maps.
+- **City State** — Places a free neutral City (`-1` army, captured with 2 troops when you send 1) next to each General on **Random** maps if an adjacent tile is empty. Custom `.lgmp` maps keep their original cities.
 - **Defenseless** — Attacking an enemy General with any army (`>= 1`) captures it immediately (starting at `0` army if the garrison exceeded the attack).
 - **Slippery** — Reorders move execution priority to **Defensive > Normal > Chase > General Capture**, making defensive reinforcements and escapes resolve ahead of chasing attacks.
 - **Defection** *(coming soon)* — Reserved in the UI and engine configuration; not yet enabled.

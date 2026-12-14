@@ -27,36 +27,51 @@ class BotFactory {
    public:
     using Creator = std::function<BasicBot*()>;
 
+    static constexpr int kDefaultMaxPlayers = 16;
+
     static BotFactory& instance() {
         static BotFactory f;
         return f;
     }
 
-    void registerBot(const std::string& name, Creator c) {
-        creators[name] = std::move(c);
+    void registerBot(const std::string& name, Creator c,
+                     int maxPlayers = kDefaultMaxPlayers) {
+        entries[name] = {std::move(c), maxPlayers};
     }
 
     bool contains(const std::string& name) const {
-        return creators.contains(name);
+        return entries.contains(name);
+    }
+
+    int maxPlayers(const std::string& name) const {
+        auto it = entries.find(name);
+        return it == entries.end() ? 0 : it->second.maxPlayers;
     }
 
     std::vector<std::string> list() const {
-        auto keys = std::views::keys(creators);
+        auto keys = std::views::keys(entries);
         return {keys.begin(), keys.end()};
     }
 
     [[nodiscard]] BasicBot* create(const std::string& name) const {
-        auto it = creators.find(name);
-        return it == creators.end() ? nullptr : it->second();
+        auto it = entries.find(name);
+        return it == entries.end() ? nullptr : it->second.create();
     }
 
    private:
-    std::unordered_map<std::string, Creator> creators;
+    struct Entry {
+        Creator create;
+        int maxPlayers = kDefaultMaxPlayers;
+    };
+
+    std::unordered_map<std::string, Entry> entries;
 };
 
 template <std::derived_from<BasicBot> T>
 struct BotRegistrar {
-    explicit BotRegistrar(const std::string& name) {
-        BotFactory::instance().registerBot(name, [] { return new T(); });
+    explicit BotRegistrar(const std::string& name,
+                          int maxPlayers = BotFactory::kDefaultMaxPlayers) {
+        BotFactory::instance().registerBot(
+            name, [] { return new T(); }, maxPlayers);
     }
 };

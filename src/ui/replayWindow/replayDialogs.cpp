@@ -206,7 +206,7 @@ void showReplayInfoDialog(QWidget* parent, const ReplayData& data,
     addRow("Included", included.join(", "));
 
     QString mapDesc = meta.mapTitle.trimmed().isEmpty()
-                          ? QStringLiteral("Standard")
+                          ? QStringLiteral("Random")
                           : meta.mapTitle.trimmed();
     mapDesc += QString(" (%1 x %2)")
                    .arg(data.initialBoard.getWidth())

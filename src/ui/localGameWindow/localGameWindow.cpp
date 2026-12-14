@@ -36,10 +36,13 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
 
     Board initialBoard;
     if (config.mapFilePath.isEmpty()) {
-        const quint64 seed = QRandomGenerator64::global()->generate();
-        initialBoard =
-            generateMap(config.mapWidth, config.mapHeight, numPlayers, seed,
-                        config.modifiers.cityState);
+        const auto& map = config.randomMap;
+        const quint64 seed =
+            map.seed ? *map.seed : QRandomGenerator64::global()->generate();
+        initialBoard = generateMap(config.mapWidth, config.mapHeight,
+                                   numPlayers, seed, config.modifiers.cityState,
+                                   map.placeSwamp, map.placeLookout,
+                                   map.placeObservatory, map.mountainDensity);
     } else {
         QString errMsg;
         MapDocument mapDoc = openMap_v6(config.mapFilePath, errMsg);
@@ -117,7 +120,7 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
     replayMeta.appVersion = QStringLiteral(APP_VERSION_STRING);
     replayMeta.recordedAt = QDateTime::currentDateTimeUtc();
     replayMeta.mapTitle = config.mapTitle.trimmed().isEmpty()
-                              ? QStringLiteral("Standard")
+                              ? QStringLiteral("Random")
                               : config.mapTitle.trimmed();
     replayMeta.mapAuthor = config.mapAuthor.trimmed();
     replayMeta.initialSpeed =

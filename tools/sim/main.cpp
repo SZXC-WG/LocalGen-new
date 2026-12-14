@@ -155,7 +155,7 @@ struct MatchOptions {
     QString mapPath, saveReplayDir;
     Modifiers modifiers{};
     Board customBoard;
-    QString customMapTitle = QStringLiteral("Standard"), customMapAuthor;
+    QString customMapTitle = QStringLiteral("Random"), customMapAuthor;
     std::vector<std::string> bots;
 };
 
@@ -920,8 +920,8 @@ int parseMatchOptions(const QStringList& args, MatchOptions& options) {
     return -1;
 }
 
-/// Loads custom map, checks bot names, and creates replay output directory.
-/// Returns 0 on success or CLI exit code (2/3/4) on failure.
+/// Loads custom map, validates bots, and creates replay output directory.
+/// Returns 0 on success or CLI exit code (1/2/3/4) on failure.
 int prepareMatchOptions(MatchOptions& options) {
     if (!options.mapPath.isEmpty()) {
         if (options.modifiers.cityState) {
@@ -936,13 +936,22 @@ int prepareMatchOptions(MatchOptions& options) {
         }
     }
 
+    const auto& factory = BotFactory::instance();
+    const int playerCount = static_cast<int>(options.bots.size());
     for (const std::string& botName : options.bots) {
-        if (!BotFactory::instance().contains(botName)) {
+        if (!factory.contains(botName)) {
             std::cerr << "Unknown bot: " << botName << "\nAvailable bots:";
             for (const std::string& name : sortedBotNames())
                 std::cerr << " \"" << name << '"';
             std::cerr << '\n';
             return 3;
+        }
+        if (const int maxPlayers = factory.maxPlayers(botName);
+            playerCount > maxPlayers) {
+            std::cerr << "Error: Bot '" << botName << "' supports at most "
+                      << maxPlayers << " players (got " << playerCount
+                      << ").\n";
+            return 1;
         }
     }
 
@@ -988,9 +997,17 @@ int runListCommand(const QStringList& args) {
         "List all registered built-in bots and supported game modifiers.");
     if (const int rc = p.parse(args); rc >= 0) return rc;
 
+    const auto& factory = BotFactory::instance();
     const std::vector<std::string> bots = sortedBotNames();
     std::cout << "Registered Bots (" << bots.size() << "):\n";
-    for (const std::string& name : bots) std::cout << "  " << name << '\n';
+    for (const std::string& name : bots) {
+        std::cout << "  " << name;
+        if (const int max = factory.maxPlayers(name);
+            max < BotFactory::kDefaultMaxPlayers) {
+            std::cout << " (max " << max << " players)";
+        }
+        std::cout << '\n';
+    }
 
     const auto modCount =
         std::ranges::count_if(MODIFIER_DESCRIPTORS, isCliModifierSupported);

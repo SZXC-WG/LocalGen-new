@@ -79,7 +79,7 @@ Runs multi-threaded matches for **2 to 16** registered bots (passed as positiona
 | Code | Meaning |
 | :---: | --- |
 | `0` | Success (or `--help` / `--version`) |
-| `1` | Invalid CLI arguments or invalid modifier combination |
+| `1` | Invalid CLI arguments, modifier combination, or unsupported player count for a selected bot |
 | `2` | Failed to load or validate `--map` (must be a valid v6 `.lgmp` file) |
 | `3` | Unknown bot name |
 | `4` | Runtime simulation error or replay save failure |

@@ -13,6 +13,7 @@
 #include <QFont>
 #include <QFontMetrics>
 #include <QFrame>
+#include <QHelpEvent>
 #include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
@@ -27,6 +28,7 @@
 #include <QString>
 #include <QStyle>
 #include <QStyledItemDelegate>
+#include <QToolTip>
 #include <QWidget>
 #include <algorithm>
 #include <cmath>
@@ -55,6 +57,7 @@ inline constexpr QColor kTealHover(0, 152, 152);
 inline constexpr QColor kTealPressed(0, 108, 108);
 inline constexpr QColor kTealFocus(0, 168, 168);
 inline constexpr QColor kTealBorder(0, 178, 178);
+inline constexpr QColor kFocusBright(220, 250, 250);
 
 inline constexpr QColor kTextPrimary(240, 244, 248);
 inline constexpr QColor kTextMuted(240, 244, 248, 175);
@@ -66,6 +69,26 @@ inline void setLabelColor(QLabel* label, const QColor& color) {
     QPalette pal = label->palette();
     pal.setColor(QPalette::WindowText, color);
     label->setPalette(pal);
+}
+
+inline void drawRoundedFrame(QPainter& painter, const QRect& rect,
+                             const QBrush& fill, const QColor& border,
+                             qreal radius = 5.0, qreal borderWidth = 1.0) {
+    const qreal inset = borderWidth * 0.5;
+    painter.setPen(QPen(border, borderWidth));
+    painter.setBrush(fill);
+    painter.drawRoundedRect(QRectF(rect).adjusted(inset, inset, -inset, -inset),
+                            radius, radius);
+}
+
+inline bool showElidedToolTip(QWidget* widget, QEvent* event,
+                              const QString& text, int availableWidth) {
+    if (event->type() != QEvent::ToolTip ||
+        widget->fontMetrics().horizontalAdvance(text) <= availableWidth)
+        return false;
+    QToolTip::showText(static_cast<QHelpEvent*>(event)->globalPos(), text,
+                       widget);
+    return true;
 }
 
 /// Draw a crisp 3-point vector checkmark inside `box`.
@@ -189,23 +212,16 @@ class HudButton : public QPushButton {
 
     QSize sizeHint() const override {
         const int padX = primary_ ? 12 : 10;
-        const int padY = 5;
         const QFontMetrics fm(font());
         const bool hasText = !text().isEmpty();
         const bool hasIcon = !icon().isNull();
-        const QSize iconSz = hasIcon ? iconSize() : QSize(0, 0);
-        int contentW = 0;
-        int contentH = 0;
-        if (hasIcon) {
-            contentW += iconSz.width();
-            contentH = std::max(contentH, iconSz.height());
-        }
-        if (hasText) {
-            if (hasIcon) contentW += 6;
-            contentW += fm.horizontalAdvance(text());
-            contentH = std::max(contentH, fm.height());
-        }
-        return QSize(contentW + padX * 2 + 2, contentH + padY * 2 + 2);
+        const QSize iconSz = hasIcon ? iconSize() : QSize{};
+        const int contentW = iconSz.width() + (hasIcon && hasText ? 6 : 0) +
+                             (hasText ? fm.horizontalAdvance(text()) : 0);
+        const int contentH =
+            std::max(iconSz.height(), hasText ? fm.height() : 0);
+        return QSize(contentW + padX * 2 + 2, contentH + 12)
+            .grownBy(contentsMargins());
     }
 
     QSize minimumSizeHint() const override { return sizeHint(); }
@@ -254,38 +270,31 @@ class HudButton : public QPushButton {
             fg = theme::kTextPrimary;
         }
 
-        const QRectF frame = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        painter.setPen(QPen(border, 1.0));
-        painter.setBrush(bg);
-        painter.drawRoundedRect(frame, 5.0, 5.0);
+        drawRoundedFrame(painter, rect(), bg, border);
 
         const bool hasIcon = !icon().isNull();
         const bool hasText = !text().isEmpty();
-        const QIcon::Mode iconMode = enabled ? QIcon::Normal : QIcon::Disabled;
-
-        if (hasIcon && !hasText) {
-            const QSize sz = iconSize();
-            const QRect iconRect((width() - sz.width()) / 2,
-                                 (height() - sz.height()) / 2, sz.width(),
-                                 sz.height());
-            icon().paint(&painter, iconRect, Qt::AlignCenter, iconMode);
-        } else if (hasText && !hasIcon) {
+        const QRect inner = contentsRect();
+        const QSize sz = hasIcon ? iconSize() : QSize{};
+        const int textW =
+            hasText ? QFontMetrics(font()).horizontalAdvance(text()) : 0;
+        const int gap = (hasIcon && hasText) ? 6 : 0;
+        int x = inner.x() + (inner.width() - sz.width() - gap - textW) / 2;
+        if (hasIcon) {
+            icon().paint(
+                &painter,
+                QRect(x, inner.y() + (inner.height() - sz.height()) / 2,
+                      sz.width(), sz.height()),
+                Qt::AlignCenter, enabled ? QIcon::Normal : QIcon::Disabled);
+            x += sz.width() + gap;
+        }
+        if (hasText) {
             painter.setPen(fg);
             painter.setFont(font());
-            painter.drawText(rect(), Qt::AlignCenter, text());
-        } else if (hasIcon && hasText) {
-            const QSize sz = iconSize();
-            const QFontMetrics fm(font());
-            const int textW = fm.horizontalAdvance(text());
-            const int totalW = sz.width() + 6 + textW;
-            const int startX = (width() - totalW) / 2;
-            const QRect iconRect(startX, (height() - sz.height()) / 2,
-                                 sz.width(), sz.height());
-            icon().paint(&painter, iconRect, Qt::AlignCenter, iconMode);
-            painter.setPen(fg);
-            painter.setFont(font());
-            painter.drawText(QRect(startX + sz.width() + 6, 0, textW, height()),
-                             Qt::AlignVCenter | Qt::AlignLeft, text());
+            painter.drawText(
+                hasIcon ? QRect(x, inner.y(), textW, inner.height()) : inner,
+                hasIcon ? (Qt::AlignVCenter | Qt::AlignLeft) : Qt::AlignCenter,
+                text());
         }
     }
 
@@ -353,10 +362,10 @@ class SegmentedSwitch : public QAbstractButton {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
 
-        const QRectF outer = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        painter.setPen(QPen(theme::kBorderSubtle, 1.0));
-        painter.setBrush(theme::kControlFill);
-        painter.drawRoundedRect(outer, 5.0, 5.0);
+        const bool focused = isEnabled() && hasFocus();
+        drawRoundedFrame(painter, rect(), theme::kControlFill,
+                         focused ? theme::kTealFocus : theme::kBorderSubtle,
+                         5.0, focused ? 1.5 : 1.0);
 
         const qreal inset = 2.5;
         const qreal halfW = (width() - inset * 2.0) * 0.5;
@@ -417,6 +426,10 @@ class DarkComboItemDelegate : public QStyledItemDelegate {
     QSize sizeHint(const QStyleOptionViewItem& option,
                    const QModelIndex& index) const override {
         QSize sz = QStyledItemDelegate::sizeHint(option, index);
+        const int textW = option.fontMetrics.horizontalAdvance(
+                              index.data(Qt::DisplayRole).toString()) +
+                          24;
+        sz.setWidth(std::max(sz.width(), textW));
         sz.setHeight(std::max(sz.height(), option.fontMetrics.height() + 10));
         return sz;
     }
@@ -463,6 +476,13 @@ class DarkComboBox : public QComboBox {
     }
 
    protected:
+    bool event(QEvent* e) override {
+        if (toolTip().isEmpty() &&
+            showElidedToolTip(this, e, currentText(), width() - 31))
+            return true;
+        return QComboBox::event(e);
+    }
+
     void enterEvent(QEnterEvent* event) override {
         hovered_ = true;
         update();
@@ -479,19 +499,20 @@ class DarkComboBox : public QComboBox {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
 
-        const bool active = isEnabled() && (hovered_ || popupVisible_);
-        const QColor border =
-            active ? theme::kTealFocus : QColor(255, 255, 255, 42);
-        painter.setPen(QPen(border, 1.0));
-        painter.setBrush(QColor(255, 255, 255, 18));
-        painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
-                                5.0, 5.0);
+        const bool focused = isEnabled() && hasFocus();
+        const bool active =
+            isEnabled() && (hovered_ || popupVisible_ || focused);
+        drawRoundedFrame(painter, rect(), QColor(255, 255, 255, 18),
+                         active ? theme::kTealFocus : QColor(255, 255, 255, 42),
+                         5.0, focused ? 1.5 : 1.0);
 
         painter.setFont(font());
         painter.setPen(isEnabled() ? theme::kTextPrimary
                                    : theme::kTextDisabled);
-        painter.drawText(rect().adjusted(9, 0, -22, 0),
-                         Qt::AlignVCenter | Qt::AlignLeft, currentText());
+        const QRect textRect = rect().adjusted(9, 0, -22, 0);
+        painter.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft,
+                         fontMetrics().elidedText(currentText(), Qt::ElideRight,
+                                                  textRect.width()));
 
         const qreal cx = width() - 12.0;
         const qreal cy = height() * 0.5;
@@ -551,16 +572,22 @@ class DarkLineEdit : public QLineEdit {
     }
 
    protected:
+    virtual QColor borderColor() const {
+        if (!isEnabled()) return theme::kBorderDisabled;
+        return hasFocus() ? theme::kTealFocus : theme::kBorderControl;
+    }
+
     void paintEvent(QPaintEvent* event) override {
         {
             QPainter painter(this);
             painter.setRenderHint(QPainter::Antialiasing, true);
-            const QColor border =
-                hasFocus() ? theme::kTealFocus : theme::kBorderControl;
-            painter.setPen(QPen(border, 1.0));
-            painter.setBrush(theme::kControlFill);
-            painter.drawRoundedRect(
-                QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 5.0, 5.0);
+            const QColor border = borderColor();
+            const bool emphasized =
+                isEnabled() && (hasFocus() || border != theme::kBorderControl);
+            drawRoundedFrame(
+                painter, rect(),
+                isEnabled() ? theme::kControlFill : theme::kControlDisabled,
+                border, 5.0, emphasized ? 1.5 : 1.0);
         }
         QLineEdit::paintEvent(event);
     }
@@ -569,6 +596,9 @@ class DarkLineEdit : public QLineEdit {
 /// Native dark-theme checkbox with crisp vector checkmark.
 class DarkCheckBox : public QCheckBox {
    public:
+    explicit DarkCheckBox(QWidget* parent = nullptr)
+        : DarkCheckBox({}, parent) {}
+
     explicit DarkCheckBox(const QString& text, QWidget* parent = nullptr)
         : QCheckBox(text, parent) {
         setAttribute(Qt::WA_Hover, true);
@@ -607,6 +637,7 @@ class DarkCheckBox : public QCheckBox {
         const bool enabled = isEnabled();
         const bool checked = isChecked();
         const bool hover = enabled && hovered_;
+        const bool focused = enabled && hasFocus();
 
         const qreal boxY = std::floor((height() - kBoxSize) * 0.5) + 0.5;
         const QRectF boxRect(0.5, boxY, kBoxSize, kBoxSize);
@@ -618,13 +649,15 @@ class DarkCheckBox : public QCheckBox {
             border = QColor(255, 255, 255, 36);
         } else if (checked) {
             fill = hover ? theme::kTealHover : theme::kTeal;
-            border = theme::kTealBorder;
+            border = focused ? theme::kFocusBright : theme::kTealBorder;
         } else {
-            fill = hover ? theme::kControlHover : theme::kControlFill;
-            border = hover ? theme::kTealFocus : QColor(255, 255, 255, 80);
+            fill =
+                (hover || focused) ? theme::kControlHover : theme::kControlFill;
+            border = (hover || focused) ? theme::kTealFocus
+                                        : QColor(255, 255, 255, 80);
         }
 
-        painter.setPen(QPen(border, 1.0));
+        painter.setPen(QPen(border, focused ? 1.5 : 1.0));
         painter.setBrush(fill);
         painter.drawRoundedRect(boxRect, 3.0, 3.0);
 

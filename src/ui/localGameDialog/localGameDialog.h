@@ -28,7 +28,7 @@ struct RandomMapOptions {
 
 struct LocalGameConfig {
     int gameSpeed = 1;
-    bool enableSounds = false, showAnalysis = false;
+    bool showAnalysis = false;
     QString mapFilePath;
     QString mapTitle;
     QString mapAuthor;

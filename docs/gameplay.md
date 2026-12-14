@@ -21,7 +21,6 @@ Select **Start Game** to play against a random opponent right away. Change **Pla
 | --- | --- | --- |
 | **Game speed** | `1` – `1000` | Half-turn interval is `500 / speed` ms. Speed `1` equals 2 half-turns (1 full turn) per second. |
 | **Show analysis** | Checkbox | Displays the live Army/Land trend chart in the bottom-right corner. Automatically disabled when **Silent War** is enabled. |
-| **Enable sounds** | *(Disabled)* | Sound effects are not yet wired up in v6. |
 | **Game map** | `Random` or any `.lgmp` file in `maps/` | [Customize Random](#customizing-random) or choose a saved map to see its layout, dimensions, and player limit (when under 16). Switching back to Random keeps your edits while the dialog is open. |
 | **Modifiers** | 9 active checkboxes | Click any [modifier](#modifiers) to turn it on or off. |
 | **Players** | `2` – `16` (default `2`) | **Play** includes you in the total. **Spectate** fills every seat with a bot and shows the full map. |

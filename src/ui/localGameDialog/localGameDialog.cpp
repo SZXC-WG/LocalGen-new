@@ -4,6 +4,7 @@
 #include "localGameDialog.h"
 
 #include <QAbstractItemView>
+#include <QAbstractSpinBox>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -77,6 +78,8 @@ LocalGameDialog::LocalGameDialog(QWidget* parent)
     }
     ui->spinBox_gameSpeed->setSizePolicy(QSizePolicy::Fixed,
                                          QSizePolicy::Fixed);
+    ui->spinBox_gameSpeed->setStepType(
+        QAbstractSpinBox::AdaptiveDecimalStepType);
 
     playerSelector_ = new PlayerSelector(ui->playerLineup, ui->botPool, this);
     connect(ui->modeSwitch, &QAbstractButton::toggled, playerSelector_,
@@ -129,7 +132,7 @@ void LocalGameDialog::setupTabOrder() {
     for (auto* box : ui->groupBox_modifiers->findChildren<QCheckBox*>())
         chain.append(box);
     chain.append({ui->spinBox_gameSpeed, ui->checkBox_showAnalysis,
-                  ui->checkBox_enableSounds, ui->btnCancel, ui->btnStartGame});
+                  ui->btnCancel, ui->btnStartGame});
     for (qsizetype i = 1; i < chain.size(); ++i)
         setTabOrder(chain[i - 1], chain[i]);
 }
@@ -196,7 +199,6 @@ LocalGameConfig LocalGameDialog::config() const {
 
     return {
         .gameSpeed = ui->spinBox_gameSpeed->value(),
-        .enableSounds = ui->checkBox_enableSounds->isChecked(),
         .showAnalysis =
             ui->checkBox_showAnalysis->isChecked() && !modifiers.silentWar,
         .mapFilePath = mapFilePath,

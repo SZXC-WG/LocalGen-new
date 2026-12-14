@@ -141,10 +141,12 @@ void PlayerSelector::setupBotPool(QWidget* pane, const QStringList& names) {
     auto* area = new QScrollArea(pane);
     area->setFocusPolicy(Qt::NoFocus);
     auto* contents = new QWidget();
-    auto* grid = new QGridLayout(contents);
+    auto* contentsBox = new QVBoxLayout(contents);
+    contentsBox->setContentsMargins(0, 0, 0, 0);
+    contentsBox->setSpacing(0);
+    auto* grid = new QGridLayout();
     grid->setContentsMargins(0, 0, 0, 0);
     grid->setSpacing(kGap);
-    grid->setSizeConstraint(QLayout::SetMinimumSize);
     const int minHeight = pane->fontMetrics().height() + 6;
     for (int i = 0; i < names.size(); ++i) {
         const QString name = names.at(i);
@@ -161,6 +163,8 @@ void PlayerSelector::setupBotPool(QWidget* pane, const QStringList& names) {
         choices_.append(button);
     }
     for (int col = 0; col < kBotColumns; ++col) grid->setColumnStretch(col, 1);
+    contentsBox->addLayout(grid, 1000);
+    contentsBox->addStretch(1);
 
     // Reserve enough space for the built-in bots. Extra rows can scroll.
     area->setFrameShape(QFrame::NoFrame);
@@ -200,8 +204,8 @@ void PlayerSelector::createSeats(const QStringList& names) {
         auto* cell = new QGridLayout(seat.cell);
         cell->setContentsMargins(0, 0, 0, 0);
         if (i == 0) {
-            human_ = new dark_ui::SurfaceFrame(QColor(0, 128, 128, 60),
-                                               dark_ui::theme::kTeal, 5);
+            human_ = new dark_ui::SurfaceFrame(QColor(255, 255, 255, 26),
+                                               QColor(255, 255, 255, 76), 5);
             auto* humanRow = new QHBoxLayout(human_);
             humanRow->setContentsMargins(kNameMargin, 0, kSeatPad, 0);
             auto* you = new QLabel(tr("You"));
@@ -254,8 +258,11 @@ void PlayerSelector::layoutSeats() {
     }
 
     const int widthPerSeat = (width + kGap) / columns - kGap;
-    const int limit = std::clamp(widthPerSeat / 3, 52, 80);
+    const int limit = std::clamp(widthPerSeat / 4, 44, 62);
     for (int i = 0; i < count; ++i) seats_[i].cell->setMaximumHeight(limit);
+    lineup_->setMaximumHeight(rows * limit + (rows - 1) * kGap);
+    auto* pane = lineup_->parentWidget();
+    pane->setMaximumHeight(pane->layout()->maximumSize().height());
 }
 
 bool PlayerSelector::eventFilter(QObject* watched, QEvent* event) {

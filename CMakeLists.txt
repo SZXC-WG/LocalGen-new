@@ -115,6 +115,7 @@ if(LOCALGEN_BUILD_GUI)
             "${LOCALGEN_RC_FILE}"
             @ONLY
         )
+        set_property(SOURCE "${LOCALGEN_RC_FILE}" APPEND PROPERTY OBJECT_DEPENDS "${LOCALGEN_WIN_ICON}")
 
         list(APPEND LOCALGEN_PLATFORM_RESOURCES
             ${LOCALGEN_RC_FILE}
@@ -177,6 +178,7 @@ if(LOCALGEN_BUILD_GUI)
         src/ui/replayWindow/replayTimelineSlider.h
         src/ui/replayWindow/replayWindow.cpp
         src/ui/replayWindow/replayWindow.h
+        src/ui/utils/appLogo.hpp
         src/ui/utils/darkModalDialog.hpp
         src/ui/utils/darkWidgets.hpp
         src/ui/utils/gameDisplay.hpp
@@ -187,6 +189,7 @@ if(LOCALGEN_BUILD_GUI)
     set_source_files_properties(
         src/main.cpp
         src/ui/localGameDialog/localGameWidgets.hpp
+        src/ui/utils/appLogo.hpp
         src/ui/utils/darkModalDialog.hpp
         src/ui/utils/darkWidgets.hpp
         src/ui/utils/gameDisplay.hpp

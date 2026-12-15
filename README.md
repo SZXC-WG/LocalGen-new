@@ -1,6 +1,6 @@
 <div align="center">
 
-<img alt="LocalGen Icon" src="https://github.com/SZXC-WG/LocalGen-new/blob/master/res/img/favicon.png?raw=true" height="128" />
+<img alt="LocalGen Icon" src="res/icons/icon.svg" height="128" />
 
 <h1>Local Generals.io (LocalGen)</h1>
 

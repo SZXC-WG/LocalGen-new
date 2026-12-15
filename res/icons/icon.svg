@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>LocalGen</title>
+  <defs>
+    <linearGradient id="localgenJade" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#009384"/>
+      <stop offset="1" stop-color="#00565b"/>
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="128" r="124" fill="url(#localgenJade)"/>
+  <path fill="#9affed" fill-opacity="0.145" d="M53 29.25A124 124 0 0 1 203 29.25V53H153V103H103V53H53ZM6.55 103A124 124 0 0 1 29.25 53H53V103ZM249.45 103A124 124 0 0 0 226.75 53H203V103Z"/>
+  <path fill="#4fffe1" fill-opacity="0.098" d="M103 6.55A124 124 0 0 1 153 6.55V53H103ZM53 53H103V103H53ZM153 53H203V103H153ZM6.55 103H53V153H6.55A124 124 0 0 1 6.55 103ZM249.45 103H203V153H249.45A124 124 0 0 0 249.45 103Z"/>
+  <path fill="#02293a" fill-opacity="0.210" d="M53 203H103V153H153V203H203V226.75A124 124 0 0 1 53 226.75Z"/>
+  <path fill="#02293a" fill-opacity="0.125" d="M103 203H153V249.45A124 124 0 0 1 103 249.45Z M53 153H103V203H53ZM153 153H203V203H153Z"/>
+  <g fill="#ffffff" transform="translate(0 7)">
+    <path d="M45 94 85 111Q90 113 93 109L128 61 163 109Q166 113 171 111L211 94L191 158H186L154 116 128 148 102 116 70 158H65Z"/>
+    <path fill="#9effe8" d="M62 171H77L102 138 120 162 104 200H68Q62 200 62 194Z M194 171H179L154 138 136 162 152 200H188Q194 200 194 194Z"/>
+    <circle cx="47" cy="94" r="12"/>
+    <circle cx="209" cy="94" r="12"/>
+    <path d="M121 82V42H135V82Z"/>
+    <path fill="#9effe8" d="M121 39H75L87 52 75 65H121Z M135 39H181L169 52 181 65H135Z"/>
+    <circle cx="128" cy="41" r="14"/>
+  </g>
+</svg>

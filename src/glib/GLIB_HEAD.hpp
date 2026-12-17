@@ -105,8 +105,9 @@ constexpr double pi = 3.14159265358979323846;
 /**
  * @brief Build a rounded-rectangle outline as a flat list of point pairs.
  *
- * EGE 24.04's ege_fillroundrect() ignores the fill colour and its ellipse
- * support is incomplete, so rounded shapes are drawn as polygons.
+ * The polygon is drawn through EGE's anti-aliased ege_* API.  The plain
+ * fillpoly() family bypasses ege_enable_aa() and produces hard, stepped
+ * corners.
  */
 inline void roundRectPath(int x, int y, int w, int h, int r,
                           std::vector<int>& pts) {
@@ -117,7 +118,7 @@ inline void roundRectPath(int x, int y, int w, int h, int r,
         pts = {x, y, x + w, y, x + w, y + h, x, y + h, x, y};
         return;
     }
-    const int steps = std::max(5, std::min(r, 24));
+    const int steps = std::max(6, std::min(r * 2, 32));
     const int cx[4] = {x + r, x + w - r, x + w - r, x + r};
     const int cy[4] = {y + r, y + r, y + h - r, y + h - r};
     const int a0[4] = {180, 270, 0, 90};
@@ -139,8 +140,13 @@ inline void fillRoundRect(int x, int y, int w, int h, int r,
     if (w <= 0 || h <= 0) return;
     std::vector<int> pts;
     roundRectPath(x, y, w, h, r, pts);
+    std::vector<ege::ege_point> epts;
+    epts.reserve(pts.size() / 2);
+    for (size_t i = 0; i + 1 < pts.size(); i += 2)
+        epts.push_back(ege::ege_point{static_cast<float>(pts[i]),
+                                      static_cast<float>(pts[i + 1])});
     ege::setfillcolor(color, pimg);
-    ege::fillpoly(static_cast<int>(pts.size() / 2), pts.data(), pimg);
+    ege::ege_fillpoly(static_cast<int>(epts.size()), epts.data(), pimg);
 }
 
 /// Stroke a rounded rectangle with the given colour and width.
@@ -150,9 +156,14 @@ inline void strokeRoundRect(int x, int y, int w, int h, int r,
     if (w <= 0 || h <= 0 || width <= 0) return;
     std::vector<int> pts;
     roundRectPath(x, y, w, h, r, pts);
+    std::vector<ege::ege_point> epts;
+    epts.reserve(pts.size() / 2);
+    for (size_t i = 0; i + 1 < pts.size(); i += 2)
+        epts.push_back(ege::ege_point{static_cast<float>(pts[i]),
+                                      static_cast<float>(pts[i + 1])});
     ege::setcolor(color, pimg);
     ege::setlinewidth(width, pimg);
-    ege::polyline(static_cast<int>(pts.size() / 2), pts.data(), pimg);
+    ege::ege_drawpoly(static_cast<int>(epts.size()), epts.data(), pimg);
 }
 
 /// Fill a circle; (cx, cy) is the centre and r its radius.
@@ -160,7 +171,8 @@ inline void fillCircle(int cx, int cy, int r, ege::color_t color,
                        ege::PIMAGE pimg = nullptr) {
     if (r <= 0) return;
     ege::setfillcolor(color, pimg);
-    ege::fillellipse(cx, cy, r, r, pimg);
+    ege::ege_fillcircle(static_cast<float>(cx), static_cast<float>(cy),
+                        static_cast<float>(r), pimg);
 }
 
 /// Stroke a circle; (cx, cy) is the centre and r its radius.
@@ -169,7 +181,8 @@ inline void strokeCircle(int cx, int cy, int r, ege::color_t color,
     if (r <= 0 || width <= 0) return;
     ege::setcolor(color, pimg);
     ege::setlinewidth(width, pimg);
-    ege::ellipse(cx, cy, 0, 360, r, r, pimg);
+    ege::ege_ellipse(static_cast<float>(cx - r), static_cast<float>(cy - r),
+                     static_cast<float>(r * 2), static_cast<float>(r * 2), pimg);
 }
 
 /// A small filled capsule used as a section marker.

@@ -589,7 +589,7 @@ void webOptions();
 void createMapPage();
 void replayPage();
 void doMapSelect();
-void importGameSettings();
+void importGameSettings(bool hasPreview = false);
 void inputMapData(int a, int b, int c, int d);
 int select = 0;
 void initWindowSize();

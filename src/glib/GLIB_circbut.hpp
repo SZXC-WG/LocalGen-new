@@ -93,6 +93,7 @@ inline Circ& Circ::draw() {
     ege::ege_enable_aa(buttonImage);
     ege::setbkcolor(theme::bg, buttonImage);
     ege::setbkcolor_f(theme::bg, buttonImage);
+    ege::cleardevice(buttonImage);
     ege::setbkmode(TRANSPARENT, buttonImage);
 
     if (shadow) {

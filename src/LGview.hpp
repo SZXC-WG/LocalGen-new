@@ -293,7 +293,12 @@ inline void drawHudBar(const HudBar& hud) {
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }
 /**
- * @brief Draw the three analysis graphs (land / army / city).
+ * @brief Draw the three analysis graphs: land, army and income.
+ *
+ * Land is gtot() (every owned tile).  Army is the total army count.  Income
+ * is city + plain / plainRate[gameMode] -- the city-equivalent growth used
+ * by the ranking "INC" column before swamp drain is subtracted.  It is not
+ * a plain city count.
  *
  * Incremental: each call draws only the segment added since the previous
  * call, using function-local state that is never reset.
@@ -314,6 +319,9 @@ inline void printAnalysis() {
                                    200 * LGGraphics::windowData.zoomY),
                   cityI = newimage(600 * LGGraphics::windowData.zoomX,
                                    200 * LGGraphics::windowData.zoomY);
+    ege::ege_enable_aa(true, landI);
+    ege::ege_enable_aa(true, armyI);
+    ege::ege_enable_aa(true, cityI);
     setbkcolor(theme::panel, landI);
     setbkcolor(theme::panel, armyI);
     setbkcolor(theme::panel, cityI);
@@ -363,7 +371,7 @@ inline void printAnalysis() {
                 double ny =
                     _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxLand);
                 if (nx - cx <= 1 && !(ny == 0 && cy != 0)) continue;
-                line(0 + cx, graphRDY - cy, 0 + nx, graphRDY - ny, landI);
+                ege::ege_line(0 + cx, graphRDY - cy, 0 + nx, graphRDY - ny, landI);
                 cx = nx, cy = ny;
             }
             landX[i] = cx, landY[i] = cy;
@@ -387,7 +395,7 @@ inline void printAnalysis() {
                 double ny =
                     _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxArmy);
                 if (nx - cx <= 1 && !(ny == 0 && cy != 0)) continue;
-                line(0 + cx, graphRDY - cy, 0 + nx, graphRDY - ny, armyI);
+                ege::ege_line(0 + cx, graphRDY - cy, 0 + nx, graphRDY - ny, armyI);
                 cx = nx, cy = ny;
             }
             armyX[i] = cx, armyY[i] = cy;
@@ -412,7 +420,7 @@ inline void printAnalysis() {
                 double ny =
                     _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxCity);
                 if (nx - cx <= 1 && !(ny == 0 && cy != 0)) continue;
-                line(0 + cx, graphRDY - cy, 0 + nx, graphRDY - ny, cityI);
+                ege::ege_line(0 + cx, graphRDY - cy, 0 + nx, graphRDY - ny, cityI);
                 cx = nx, cy = ny;
             }
             cityX[i] = cx, cityY[i] = cy;
@@ -449,7 +457,7 @@ inline void printAnalysis() {
             cx = _log(lB, ct) * (graphRDX - 0) * 1.0 / _log(lB, XTurn);
             cy = _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxLand);
             if (cx - landX[i] <= 1 && !(cy == 0 && landY[i] != 0)) continue;
-            line(0 + landX[i], graphRDY - landY[i], 0 + cx, graphRDY - cy,
+            ege::ege_line(0 + landX[i], graphRDY - landY[i], 0 + cx, graphRDY - cy,
                  landI);
             landX[i] = cx, landY[i] = cy;
         }
@@ -466,7 +474,7 @@ inline void printAnalysis() {
             cx = _log(lB, ct) * (graphRDX - 0) * 1.0 / _log(lB, XTurn);
             cy = _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxArmy);
             if (cx - armyX[i] <= 1 && !(cy == 0 && armyY[i] != 0)) continue;
-            line(0 + armyX[i], graphRDY - armyY[i], 0 + cx, graphRDY - cy,
+            ege::ege_line(0 + armyX[i], graphRDY - armyY[i], 0 + cx, graphRDY - cy,
                  armyI);
             armyX[i] = cx, armyY[i] = cy;
         }
@@ -484,7 +492,7 @@ inline void printAnalysis() {
             cx = _log(lB, ct) * (graphRDX - 0) * 1.0 / _log(lB, XTurn);
             cy = _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxCity);
             if (cx - cityX[i] <= 1 && !(cy == 0 && cityY[i] != 0)) continue;
-            line(0 + cityX[i], graphRDY - cityY[i], 0 + cx, graphRDY - cy,
+            ege::ege_line(0 + cityX[i], graphRDY - cityY[i], 0 + cx, graphRDY - cy,
                  cityI);
             cityX[i] = cx, cityY[i] = cy;
         }
@@ -508,7 +516,8 @@ inline void printAnalysis() {
         xyprintf(gx + int(14 * LGGraphics::windowData.zoomX),
                  int(508 * LGGraphics::windowData.zoomY), L"ARMY");
         xyprintf(gx + int(14 * LGGraphics::windowData.zoomX),
-                 int(708 * LGGraphics::windowData.zoomY), L"CITY");
+                 int(708 * LGGraphics::windowData.zoomY),
+                 L"INCOME  (city + plain / rate)");
         setbkcolor(LGGraphics::bgColor);
         setbkcolor_f(LGGraphics::bgColor);
     }

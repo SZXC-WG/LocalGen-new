@@ -42,6 +42,7 @@ inline Rect& Rect::draw() {
     ege::ege_enable_aa(boxImage);
     ege::setbkcolor(theme::bg, boxImage);
     ege::setbkcolor_f(theme::bg, boxImage);
+    ege::cleardevice(boxImage);
     ege::setbkmode(TRANSPARENT, boxImage);
     const int r = std::max(2, std::min(boxWidth, boxHeight) / 4);
     const int inset = std::min(boxWidth, boxHeight) / 10;
@@ -187,6 +188,7 @@ inline RectWithText& RectWithText::draw() {
     textImage = ege::newimage(totW, totH);
     ege::setbkcolor(bgColor, textImage);
     ege::setbkcolor_f(bgColor, textImage);
+    ege::cleardevice(textImage);
     ege::setbkmode(TRANSPARENT, textImage);
     ege::settextjustify(ege::LEFT_TEXT, ege::TOP_TEXT, textImage);
     checkBox.move(0, totH / 2 - checkBox.gheight() / 2);

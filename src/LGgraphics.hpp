@@ -1069,7 +1069,7 @@ void webOptions() {
     if (mapSelected)
         doMapSelect();
     else
-        importGameSettings();
+        importGameSettings(true);
 
     LGgame::init(cheatCode, plCnt, stDel);
     ret = LGserver::GAME();
@@ -1736,7 +1736,7 @@ void doMapSelect() {
                          "Army values are used for every city on this map.");
             else
                 xyprintf(int(770 * zx), int(455 * zy),
-                         "The map will be generated when the match starts.");
+                         "This map will be generated from your settings.");
             if (!error.empty()) {
                 setcolor(theme::danger);
                 setfont(-int(19 * zy), 0, LGset::mainFontName.c_str());
@@ -1752,28 +1752,39 @@ void doMapSelect() {
         amxinput.visible(false);
         settextjustify(LEFT_TEXT, TOP_TEXT);
 
-        importGameSettings();
-        switch (mapSelected) {
-            case MAP_RANDOM_ID:   createRandomMap(height, width); break;
-            case MAP_STANDARD_ID: createStandardMap(height, width); break;
-            case MAP_SP_MAZE_ID:  createMazeMap(height, width, 0, 0); break;
-            case MAP_MR_MAZE_ID:  createMazeMap(height, width, 2, 0); break;
-            case MAP_SP_SMAZE_ID: createMazeMap(height, width, 0, 1); break;
-            case MAP_MR_SMAZE_ID: createMazeMap(height, width, 2, 1); break;
-            case MAP_CITY_ID:
-                createFullCityMap(height, width, armymin, armymax, plCnt);
-                break;
-            case MAP_PLAIN_ID: createFullPlainMap(height, width, plCnt); break;
-        }
+        auto generateMap = [&]() {
+            switch (mapSelected) {
+                case MAP_RANDOM_ID:   createRandomMap(height, width); break;
+                case MAP_STANDARD_ID: createStandardMap(height, width); break;
+                case MAP_SP_MAZE_ID:  createMazeMap(height, width, 0, 0); break;
+                case MAP_MR_MAZE_ID:  createMazeMap(height, width, 2, 0); break;
+                case MAP_SP_SMAZE_ID: createMazeMap(height, width, 0, 1); break;
+                case MAP_MR_SMAZE_ID: createMazeMap(height, width, 2, 1); break;
+                case MAP_CITY_ID:
+                    createFullCityMap(height, width, armymin, armymax, plCnt);
+                    break;
+                case MAP_PLAIN_ID:
+                    createFullPlainMap(height, width, plCnt);
+                    break;
+            }
+        };
+        // Generate before opening the setup screen so it can show a real
+        // preview.  The two player-count dependent generators are run again
+        // once the count has been chosen.
+        plCnt = LGset::defaultPlayerNum;
+        generateMap();
+        importGameSettings(true);
+        if (mapSelected == MAP_CITY_ID || mapSelected == MAP_PLAIN_ID)
+            generateMap();
         return;
     }
 
-    importGameSettings();
     readMap(mapSelected);
+    importGameSettings(true);
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }
 
-void importGameSettings() {
+void importGameSettings(bool hasPreview) {
     sys_edit speedBox;
     button::Rect speedSubmit;
     button::Rect plCntBox[20]; /* 2~16 */
@@ -1787,6 +1798,72 @@ void importGameSettings() {
     const double zx = windowData.zoomX, zy = windowData.zoomY;
     const double z = min(zx, zy);
     const int chipW = int(68 * zx), chipH = int(46 * zy);
+
+    int tileCount[8] = {};
+    if (hasPreview) {
+        for (int i = 1; i <= mapH; ++i)
+            for (int j = 1; j <= mapW; ++j) {
+                const int t = int(gameMap[i][j].type);
+                if (t >= 0 && t < 8) ++tileCount[t];
+            }
+    }
+    const bool importedMap = hasPreview && mapSelected == 0;
+    const wstring mapName =
+        importedMap ? wstring(L"Imported map")
+                    : mapInfo[mapSelected].chiname;
+    const wstring mapEng =
+        importedMap ? wstring(L"Custom map") : mapInfo[mapSelected].engname;
+    const wstring mapAuth =
+        importedMap ? wstring(L"") : mapInfo[mapSelected].auth;
+    const int shownH = hasPreview ? mapH : mapInfo[mapSelected].height;
+    const int shownW = hasPreview ? mapW : mapInfo[mapSelected].width;
+    int maxPlayers =
+        mapInfo[mapSelected].generalcnt + mapInfo[mapSelected].plaincnt;
+    if (importedMap) maxPlayers = tileCount[3] + tileCount[0];
+
+    PIMAGE previewImg = nullptr;
+    const int thumbW = int(128 * zx), thumbH = int(128 * zy);
+    if (hasPreview && mapH > 0 && mapW > 0) {
+        previewImg = ege::newimage(thumbW, thumbH);
+        ege::setbkcolor(theme::bg, previewImg);
+        ege::cleardevice(previewImg);
+        const double sx = double(thumbW) / mapW;
+        const double sy = double(thumbH) / mapH;
+        for (int i = 1; i <= mapH; ++i) {
+            const int y0 = int((i - 1) * sy);
+            int y1 = int(i * sy);
+            if (y1 <= y0) y1 = y0 + 1;
+            if (y1 > thumbH) y1 = thumbH;
+            for (int j = 1; j <= mapW; ++j) {
+                const int x0 = int((j - 1) * sx);
+                int x1 = int(j * sx);
+                if (x1 <= x0) x1 = x0 + 1;
+                if (x1 > thumbW) x1 = thumbW;
+                const Block& cell = gameMap[i][j];
+                color_t c;
+                if (cell.player > 0)
+                    c = playerInfo[cell.player].color;
+                else {
+                    switch (int(cell.type)) {
+                        case 0: c = theme::mix(theme::panel, theme::text, 62);
+                            break;
+                        case 1: c = theme::mix(theme::panel, theme::success, 150);
+                            break;
+                        case 2: c = theme::textMuted; break;
+                        case 3: c = theme::primary; break;
+                        case 4: c = theme::warning; break;
+                        case 5: c = theme::mix(theme::warning, theme::panel, 110);
+                            break;
+                        case 6: c = theme::primaryHi; break;
+                        case 7: c = theme::primaryLo; break;
+                        default: c = theme::border; break;
+                    }
+                }
+                ege::setfillcolor(c, previewImg);
+                ege::bar(x0, y0, x1 - 1, y1 - 1, previewImg);
+            }
+        }
+    }
     for (int i = 2; i <= 16; ++i) {
         int rowNum = (i - 2) / 8;
         int colNum = (i - 2) % 8;
@@ -1880,8 +1957,7 @@ void importGameSettings() {
                     plCntBox[i].status = 1;
                 }
             }
-            plCnt = min(plCnt, mapInfo[mapSelected].generalcnt +
-                                   mapInfo[mapSelected].plaincnt);
+            plCnt = min(plCnt, maxPlayers);
             for (int i = 1; i <= plCnt; ++i) {
                 if (checkBox[i].status == 2) {
                     cheatCode &= (((1 << plCnt) - 1) << 1);
@@ -1907,8 +1983,7 @@ void importGameSettings() {
             }
             if (gameBox.status == 2) return;
         }
-        plCnt = min(plCnt, mapInfo[mapSelected].generalcnt +
-                               mapInfo[mapSelected].plaincnt);
+        plCnt = min(plCnt, maxPlayers);
 
         cleardevice();
         // Section outlines.  Text is drawn directly on the window, so the
@@ -1917,6 +1992,59 @@ void importGameSettings() {
                               int(416 * zy), int(22 * z), theme::border, 1);
         draw::strokeRoundRect(int(790 * zx), int(112 * zy), int(760 * zx),
                               int(466 * zy), int(22 * z), theme::border, 1);
+        draw::strokeRoundRect(int(40 * zx), int(590 * zy), int(1510 * zx),
+                              int(184 * zy), int(22 * z), theme::border, 1);
+
+        // Map metadata and thumbnail.
+        const int thumbX = int(62 * zx), thumbY = int(632 * zy);
+        setcolor(theme::primary);
+        setfont(-int(18 * zy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(62 * zx), int(602 * zy), "MAP");
+        if (previewImg) {
+            draw::fillRoundRect(thumbX - int(4 * zx), thumbY - int(4 * zy),
+                                thumbW + int(8 * zx), thumbH + int(8 * zy),
+                                int(9 * z), theme::bg, nullptr);
+            ege::putimage(nullptr, thumbX, thumbY, previewImg);
+            draw::strokeRoundRect(thumbX - int(3 * zx),
+                                  thumbY - int(3 * zy),
+                                  thumbW + int(6 * zx),
+                                  thumbH + int(6 * zy), int(8 * z), theme::border,
+                                  1);
+        } else {
+            draw::fillRoundRect(thumbX, thumbY, thumbW, thumbH, int(8 * z),
+                                theme::panel, nullptr);
+            settextjustify(CENTER_TEXT, CENTER_TEXT);
+            setcolor(theme::textMuted);
+            setfont(-int(16 * zy), 0, LGset::mainFontName.c_str());
+            xyprintf(thumbX + thumbW / 2, thumbY + thumbH / 2,
+                     "No preview available");
+            settextjustify(LEFT_TEXT, TOP_TEXT);
+        }
+
+        settextjustify(LEFT_TEXT, TOP_TEXT);
+        setcolor(theme::text);
+        setfont(-int(30 * zy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(216 * zx), int(597 * zy), L"%ls", mapName.c_str());
+        wstring subline = mapEng;
+        if (!mapAuth.empty()) subline += L"  ·  " + mapAuth;
+        setcolor(theme::textMuted);
+        setfont(-int(18 * zy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(217 * zx), int(638 * zy), L"%ls", subline.c_str());
+        setcolor(theme::text);
+        setfont(-int(20 * zy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(217 * zx), int(683 * zy),
+                 L"General %d   Plain %d   City %d   Mountain %d",
+                 tileCount[3], tileCount[0], tileCount[4], tileCount[2]);
+        xyprintf(int(217 * zx), int(717 * zy),
+                 L"Swamp %d   Desert %d   Lookout %d   Observatory %d   Size %d × %d",
+                 tileCount[1], tileCount[5], tileCount[6], tileCount[7], shownH,
+                 shownW);
+        setcolor(theme::textMuted);
+        setfont(-int(15 * zy), 0, LGset::mainFontName.c_str());
+        if (mapSelected > 0 && mapSelected < 9)
+            xyprintf(int(217 * zx), int(748 * zy),
+                     "Procedural map preview, generated from your settings.");
+
         draw::accentBar(int(62 * zx), int(36 * zy), int(5 * zx),
                         int(36 * zy), theme::primary);
         settextjustify(LEFT_TEXT, TOP_TEXT);

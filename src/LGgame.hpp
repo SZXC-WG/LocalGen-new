@@ -406,7 +406,11 @@ int GAME() {
         .fontname(LGset::mainFontName)
         .fontsize(20 * LGGraphics::windowData.zoomY, 0)
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .bgcolor(0xffffffff)
+        .bgcolor(theme::panel)
+        .textcolor(theme::text)
+        .radius(max(3, int(7 * min(LGGraphics::windowData.zoomX,
+                                    LGGraphics::windowData.zoomY))))
+        .frame(1)
         .enableTextShadow = false;
     speedUpBut.enableButtonShadow = false;
     speedUpBut.event([]() { LGgame::gameSpeed += 1; });
@@ -416,7 +420,11 @@ int GAME() {
         .fontname(LGset::mainFontName)
         .fontsize(20 * LGGraphics::windowData.zoomY, 0)
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .bgcolor(0xffffffff)
+        .bgcolor(theme::panel)
+        .textcolor(theme::text)
+        .radius(max(3, int(7 * min(LGGraphics::windowData.zoomX,
+                                    LGGraphics::windowData.zoomY))))
+        .frame(1)
         .enableTextShadow = false;
     speedDownBut.enableButtonShadow = false;
     speedDownBut.event(

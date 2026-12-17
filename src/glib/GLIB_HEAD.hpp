@@ -43,6 +43,143 @@ inline __attribute__((always_inline)) bool windowIsVisible() {
 _GLIB_NAMESPACE_HEAD
 
 /**
+ * @brief Shared palette for the game's screens and widgets.
+ *
+ * The interface is deliberately flat: a deep blue-black canvas, soft slate
+ * panels, and one teal accent that is also used for hints and focus states.
+ */
+namespace theme {
+constexpr ege::color_t bg = 0xff0f1a24;
+constexpr ege::color_t bgDeep = 0xff0a131b;
+constexpr ege::color_t panel = 0xff162733;
+constexpr ege::color_t panelHi = 0xff1d3341;
+constexpr ege::color_t border = 0xff2b4657;
+constexpr ege::color_t primary = 0xff2ec9b8;
+constexpr ege::color_t primaryHi = 0xff74e7d9;
+constexpr ege::color_t primaryLo = 0xff168e85;
+constexpr ege::color_t text = 0xffedf6f7;
+constexpr ege::color_t textMuted = 0xff8ba2b0;
+constexpr ege::color_t shadow = 0xff050b11;
+constexpr ege::color_t warning = 0xfff3bd61;
+constexpr ege::color_t danger = 0xffff7e7e;
+constexpr ege::color_t success = 0xff6fd9a9;
+constexpr int radius = 12;
+constexpr int shadowLayers = 3;
+constexpr int shadowOffset = 3;
+
+constexpr int channel(ege::color_t c, int shift) {
+    return static_cast<int>((c >> shift) & 0xffu);
+}
+/**
+ * @brief Blend two colours, keeping the opacity of the first one.
+ *
+ * @param t 0 keeps x, 256 returns y
+ */
+constexpr ege::color_t mix(ege::color_t x, ege::color_t y, int t) {
+    t = t < 0 ? 0 : (t > 256 ? 256 : t);
+    return (ege::color_t)(
+        (0xffu << 24) |
+        ((channel(x, 16) + (channel(y, 16) - channel(x, 16)) * t / 256) << 16) |
+        ((channel(x, 8) + (channel(y, 8) - channel(x, 8)) * t / 256) << 8) |
+        (channel(x, 0) + (channel(y, 0) - channel(x, 0)) * t / 256));
+}
+constexpr ege::color_t lighten(ege::color_t c, int t) {
+    return mix(c, 0xffffffff, t);
+}
+constexpr ege::color_t darken(ege::color_t c, int t) {
+    return mix(c, 0xff000000, t);
+}
+/// Perceived brightness in 0..255.
+constexpr int luma(ege::color_t c) {
+    return (channel(c, 16) * 54 + channel(c, 8) * 183 + channel(c, 0) * 19) >> 8;
+}
+/// A readable foreground colour for the given background.
+constexpr ege::color_t onColor(ege::color_t background) {
+    return luma(background) > 150 ? bg : text;
+}
+}  // namespace theme
+
+namespace draw {
+constexpr double pi = 3.14159265358979323846;
+
+/**
+ * @brief Build a rounded-rectangle outline as a flat list of point pairs.
+ *
+ * EGE 24.04's ege_fillroundrect() ignores the fill colour and its ellipse
+ * support is incomplete, so rounded shapes are drawn as polygons.
+ */
+inline void roundRectPath(int x, int y, int w, int h, int r,
+                          std::vector<int>& pts) {
+    pts.clear();
+    if (w <= 0 || h <= 0) return;
+    r = std::max(0, std::min(r, std::min(w, h) / 2));
+    if (r == 0) {
+        pts = {x, y, x + w, y, x + w, y + h, x, y + h, x, y};
+        return;
+    }
+    const int steps = std::max(5, std::min(r, 24));
+    const int cx[4] = {x + r, x + w - r, x + w - r, x + r};
+    const int cy[4] = {y + r, y + r, y + h - r, y + h - r};
+    const int a0[4] = {180, 270, 0, 90};
+    for (int k = 0; k < 4; ++k)
+        for (int i = 0; i <= steps; ++i) {
+            const double a = (a0[k] + 90.0 * i / steps) * (pi / 180.0);
+            pts.push_back(
+                static_cast<int>(std::lround(cx[k] + r * std::cos(a))));
+            pts.push_back(
+                static_cast<int>(std::lround(cy[k] + r * std::sin(a))));
+        }
+    pts.push_back(pts[0]);
+    pts.push_back(pts[1]);
+}
+
+/// Fill a rounded rectangle, without touching the caller's pen state.
+inline void fillRoundRect(int x, int y, int w, int h, int r,
+                          ege::color_t color, ege::PIMAGE pimg = nullptr) {
+    if (w <= 0 || h <= 0) return;
+    std::vector<int> pts;
+    roundRectPath(x, y, w, h, r, pts);
+    ege::setfillcolor(color, pimg);
+    ege::fillpoly(static_cast<int>(pts.size() / 2), pts.data(), pimg);
+}
+
+/// Stroke a rounded rectangle with the given colour and width.
+inline void strokeRoundRect(int x, int y, int w, int h, int r,
+                            ege::color_t color, int width = 1,
+                            ege::PIMAGE pimg = nullptr) {
+    if (w <= 0 || h <= 0 || width <= 0) return;
+    std::vector<int> pts;
+    roundRectPath(x, y, w, h, r, pts);
+    ege::setcolor(color, pimg);
+    ege::setlinewidth(width, pimg);
+    ege::polyline(static_cast<int>(pts.size() / 2), pts.data(), pimg);
+}
+
+/// Fill a circle; (cx, cy) is the centre and r its radius.
+inline void fillCircle(int cx, int cy, int r, ege::color_t color,
+                       ege::PIMAGE pimg = nullptr) {
+    if (r <= 0) return;
+    ege::setfillcolor(color, pimg);
+    ege::fillellipse(cx, cy, r, r, pimg);
+}
+
+/// Stroke a circle; (cx, cy) is the centre and r its radius.
+inline void strokeCircle(int cx, int cy, int r, ege::color_t color,
+                         int width = 1, ege::PIMAGE pimg = nullptr) {
+    if (r <= 0 || width <= 0) return;
+    ege::setcolor(color, pimg);
+    ege::setlinewidth(width, pimg);
+    ege::ellipse(cx, cy, 0, 360, r, r, pimg);
+}
+
+/// A small filled capsule used as a section marker.
+inline void accentBar(int x, int y, int w, int h, ege::color_t color,
+                      ege::PIMAGE pimg = nullptr) {
+    fillRoundRect(x, y, w, h, std::min(w, h) / 2, color, pimg);
+}
+}  // namespace draw
+
+/**
  * @brief Namespace for operations on images.
  */
 namespace images {
@@ -103,6 +240,7 @@ struct Single {
     void print(int _X, int _Y, ege::PIMAGE _pimg = nullptr) {
         ege::setcolor(color, _pimg);
         ege::setfont(fontHeight, fontWidth, font.c_str(), _pimg);
+        ege::setbkmode(TRANSPARENT, _pimg);
         ege::outtextxy(_X, _Y, text.c_str(), _pimg);
     }
 };
@@ -143,6 +281,7 @@ struct VarInt {
     void print(int _X, int _Y, ege::PIMAGE _pimg = nullptr) {
         setcolor(color, _pimg);
         setfont(fontHeight, fontWidth, font.c_str(), _pimg);
+        ege::setbkmode(TRANSPARENT, _pimg);
         outtextxy(_X, _Y, (sbText + std::to_wstring(*var)).c_str(), _pimg);
     }
 };
@@ -207,6 +346,7 @@ class Rect {
     ege::color_t frameColor;
     int walign, halign;        // align method
     int locationX, locationY;  // location on screen
+    int cornerRadius;          // < 0: derive a radius from the height
    public:
     bool enableTextShadow;
     int textShadowWeight;
@@ -238,6 +378,8 @@ class Rect {
     inline Rect& bgimage(ege::PIMAGE _img);
     inline Rect& bgsize(int _width, int _height);
     inline Rect& delbgimage();
+    inline Rect& radius(int _radius);
+    inline Rect& operator=(const Rect& but);
     SZXC_DEPRECATED inline Rect& detect();
     inline bool detect(ege::mouse_msg _mouse);
 };
@@ -289,6 +431,7 @@ class Circ {
     inline Circ& bgimage(ege::PIMAGE _img);
     inline Circ& bgsize(int _width, int _height);
     inline Circ& delbgimage();
+    inline Circ& operator=(const Circ& but);
     SZXC_DEPRECATED inline Circ& detect();
     inline bool detect(ege::mouse_msg _mouse);
 };

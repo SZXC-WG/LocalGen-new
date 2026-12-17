@@ -24,61 +24,118 @@ namespace button {
 Rect::Rect() {
     buttonImage = ege::newimage();
     backgroundImage = nullptr;
+    backgroundImageWidth = backgroundImageHeight = 0;
     buttonWidth = buttonHeight = 1;
-    walign = ege::LEFT_TEXT, halign = ege::TOP_TEXT;
+    backgroundColor = theme::panel;
+    textColor = theme::text;
+    fontName = L"Quicksand";
+    fontHeight = 20;
+    fontWidth = 0;
     frameWidth = 1;
-    status = 0;
     enableAutoFrameColor = true;
-    enableTextShadow = true;
+    frameColor = theme::border;
+    walign = ege::LEFT_TEXT, halign = ege::TOP_TEXT;
+    locationX = locationY = 0;
+    cornerRadius = -1;
+    enableTextShadow = false;
     textShadowWeight = 1;
     enableShadow = 1;
     enableButtonShadow = 1;
+    status = 0;
 }
 Rect::~Rect() {
-    delimage(buttonImage);
-    delimage(backgroundImage);
+    if (buttonImage) ege::delimage(buttonImage);
+    if (backgroundImage) ege::delimage(backgroundImage);
 }
-Rect::Rect(int _width, int _height) {
-    Rect();
+Rect::Rect(int _width, int _height) : Rect() {
     buttonHeight = _height, buttonWidth = _width;
 }
-Rect::Rect(Rect&& but) {
-    delimage(buttonImage);
-    buttonImage = but.buttonImage;
-    buttonHeight = but.buttonHeight, buttonWidth = but.buttonWidth;
-    backgroundColor = but.backgroundColor, textColor = but.textColor;
-    text = but.text;
-}
-Rect::Rect(const Rect& but) {
-    delimage(buttonImage);
-    buttonImage = but.buttonImage;
-    buttonHeight = but.buttonHeight, buttonWidth = but.buttonWidth;
-    backgroundColor = but.backgroundColor, textColor = but.textColor;
-    text = but.text;
-}
-inline Rect& Rect::draw() {
-    delimage(buttonImage);
-    if (enableShadow && enableButtonShadow)
-        buttonImage = ege::newimage(buttonWidth + 3, buttonHeight + 3);
-    else
-        buttonImage = ege::newimage(buttonWidth, buttonHeight);
-    ege::ege_enable_aa(buttonImage);
-    ege::setbkcolor(0xff222222, buttonImage);
-    ege::setbkcolor_f(0xff222222, buttonImage);
-    ege::setbkmode(TRANSPARENT, buttonImage);
-    if ((status == 1 || status == 2) && enableShadow && enableButtonShadow) {
-        ege::setfillcolor(0xff008080, buttonImage);
-        bar(3, 3, buttonWidth + 3, buttonHeight + 3, buttonImage);
+Rect::Rect(Rect&& but) : Rect() { *this = but; }
+Rect::Rect(const Rect& but) : Rect() { *this = but; }
+
+inline Rect& Rect::operator=(const Rect& but) {
+    if (this == &but) return *this;
+
+    if (buttonImage) ege::delimage(buttonImage);
+    buttonImage = ege::newimage();
+    if (backgroundImage) ege::delimage(backgroundImage);
+    backgroundImage = nullptr;
+    if (but.backgroundImage != nullptr) {
+        backgroundImage = ege::newimage();
+        ege::getimage(backgroundImage, but.backgroundImage, 0, 0,
+                      ege::getwidth(but.backgroundImage),
+                      ege::getheight(but.backgroundImage));
     }
-    ege::setfillcolor(backgroundColor, buttonImage);
-    bar(0, 0, buttonWidth, buttonHeight, buttonImage);
+    backgroundImageWidth = but.backgroundImageWidth;
+    backgroundImageHeight = but.backgroundImageHeight;
+    buttonWidth = but.buttonWidth, buttonHeight = but.buttonHeight;
+    backgroundColor = but.backgroundColor, textColor = but.textColor;
+    text = but.text;
+    fontName = but.fontName;
+    fontHeight = but.fontHeight, fontWidth = but.fontWidth;
+    frameWidth = but.frameWidth;
+    enableAutoFrameColor = but.enableAutoFrameColor;
+    frameColor = but.frameColor;
+    walign = but.walign, halign = but.halign;
+    locationX = but.locationX, locationY = but.locationY;
+    cornerRadius = but.cornerRadius;
+    enableTextShadow = but.enableTextShadow;
+    textShadowWeight = but.textShadowWeight;
+    enableShadow = but.enableShadow;
+    enableButtonShadow = but.enableButtonShadow;
+    status = but.status;
+    clickEvent = but.clickEvent;
+    return *this;
+}
+
+inline Rect& Rect::draw() {
+    const bool shadow = enableShadow && enableButtonShadow;
+    const int margin = shadow ? theme::shadowOffset : 0;
+    ege::delimage(buttonImage);
+    buttonImage =
+        ege::newimage(buttonWidth + margin + (shadow ? 1 : 0),
+                      buttonHeight + margin + (shadow ? 1 : 0));
+    ege::ege_enable_aa(buttonImage);
+    ege::setbkcolor(theme::bg, buttonImage);
+    ege::setbkcolor_f(theme::bg, buttonImage);
+    ege::setbkmode(TRANSPARENT, buttonImage);
+
+    const int r = cornerRadius >= 0
+                      ? std::max(0, std::min(cornerRadius,
+                                             std::min(buttonWidth, buttonHeight) / 2))
+                      : std::min(buttonHeight / 3, theme::radius);
+
+    if (shadow) {
+        for (int k = theme::shadowLayers; k >= 1; --k) {
+            const ege::color_t shade =
+                theme::mix(theme::bg, theme::shadow, 180 - (k - 1) * 45);
+            draw::fillRoundRect(k, k, buttonWidth, buttonHeight, r, shade,
+                                buttonImage);
+        }
+    }
+
+    ege::color_t fill = backgroundColor;
+    if (status == 1)
+        fill = theme::luma(backgroundColor) > 170
+                   ? theme::darken(backgroundColor, 20)
+                   : theme::lighten(backgroundColor, 24);
+    else if (status == 2)
+        fill = theme::luma(backgroundColor) > 170
+                   ? theme::darken(backgroundColor, 42)
+                   : theme::darken(backgroundColor, 18);
+
+    draw::fillRoundRect(0, 0, buttonWidth, buttonHeight, r, fill, buttonImage);
     if (backgroundImage != nullptr) {
         if (ege::getwidth(backgroundImage) != backgroundImageWidth ||
             ege::getheight(backgroundImage) != backgroundImageHeight)
             images::zoom(backgroundImage, backgroundImageWidth,
                          backgroundImageHeight);
-        putimage_withalpha(buttonImage, backgroundImage, 0, 0);
+        ege::putimage_withalpha(
+            buttonImage, backgroundImage,
+            (buttonWidth - backgroundImageWidth) / 2,
+            (buttonHeight - backgroundImageHeight) / 2);
     }
+
     ege::setfont(-fontHeight, fontWidth, fontName.c_str(), buttonImage);
     ege::settextjustify(walign, halign, buttonImage);
     int ox, oy;
@@ -91,12 +148,12 @@ inline Rect& Rect::draw() {
     if (halign == ege::TOP_TEXT)
         oy = 0;
     else if (halign == ege::CENTER_TEXT)
-        oy = (buttonHeight - fontHeight * (text.size() - 1)) / 2;
+        oy = (buttonHeight - fontHeight * (static_cast<int>(text.size()) - 1)) / 2;
     else
-        oy = buttonHeight - fontHeight * (text.size() - 1) - 1;
+        oy = buttonHeight - fontHeight * (static_cast<int>(text.size()) - 1) - 1;
     for (const auto& s : text) {
-        if (enableShadow && enableTextShadow) {
-            ege::setcolor(0xff008080, buttonImage);
+        if (enableTextShadow) {
+            ege::setcolor(theme::darken(fill, 130), buttonImage);
             ege::outtextxy(ox + textShadowWeight, oy + textShadowWeight,
                            s.c_str(), buttonImage);
         }
@@ -104,19 +161,15 @@ inline Rect& Rect::draw() {
         ege::outtextxy(ox, oy, s.c_str(), buttonImage);
         oy += fontHeight;
     }
-    if (!enableShadow) {
-        if (enableAutoFrameColor)
-            ege::setcolor(0xff000000 | ~backgroundColor, buttonImage);
-        else
-            ege::setcolor(frameColor, buttonImage);
-        setlinewidth(frameWidth, buttonImage);
-        if (status == 1 || status == 2)
-            ege::rectangle(1, 1, buttonWidth, buttonHeight, buttonImage);
-    } else {
-        if (status == 1 || status == 2) {
-            ege::setfillcolor(0x80808080, buttonImage);
-            ege::ege_fillrect(0, 0, buttonWidth, buttonHeight, buttonImage);
-        }
+
+    if (frameWidth > 0) {
+        ege::color_t border = enableAutoFrameColor ? theme::border : frameColor;
+        if (status == 1)
+            border = theme::primaryHi;
+        else if (status == 2)
+            border = theme::primary;
+        draw::strokeRoundRect(0, 0, buttonWidth, buttonHeight, r, border,
+                              frameWidth, buttonImage);
     }
     return *this;
 }
@@ -192,7 +245,12 @@ inline Rect& Rect::bgsize(int _width, int _height) {
     return *this;
 }
 inline Rect& Rect::delbgimage() {
+    if (backgroundImage) ege::delimage(backgroundImage);
     backgroundImage = nullptr;
+    return *this;
+}
+inline Rect& Rect::radius(int _radius) {
+    cornerRadius = _radius;
     return *this;
 }
 inline Rect& Rect::detect() {

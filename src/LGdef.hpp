@@ -536,9 +536,9 @@ bool FullScreen(HWND hwnd, int fullscreenWidth = GetSystemMetrics(SM_CXSCREEN),
  * @brief Namespace for EGE graphics (except image operations)
  */
 namespace LGGraphics {
-constexpr color_t bgColor = 0xff222222;     // background color
-constexpr color_t mainColor = 0xff008080;   // main color
-constexpr color_t errorColor = 0xfffbbbbb;  // error color
+constexpr color_t bgColor = theme::bg;         // background color
+constexpr color_t mainColor = theme::primary;  // main color
+constexpr color_t errorColor = 0xfffbbbbb;    // error color
 PIMAGE iconImg;                             // favicon image
 string fileName;                            // ???
 SZXC_DEPRECATED int stDel = 1;  // temporary variable for speed (deprecated)

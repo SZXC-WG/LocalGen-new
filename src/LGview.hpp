@@ -17,6 +17,9 @@
 #include "LGbot.hpp"
 #include "LGdef.hpp"
 
+#include <iomanip>
+#include <sstream>
+
 /**
  * @brief EGE rendering of the in-game overlays.
  */
@@ -61,111 +64,153 @@ inline void computeRanking(RankRow* rows) {
  * @param printAIH whether to show the AIH (army in hand) column
  */
 inline void drawRanking(const RankRow* rklst, bool printBot, bool printAIH) {
-    static int nlen = -10, alen = -10, plen = -10, clen = -10, tlen = -10,
-               inclen = -10, aihlen = -10, botlen = -10;
-    nlen = textwidth(L"PLAYER");
-    if (!LGset::modifier::SilentWar) alen = textwidth(L"ARMY");
-    if (!LGset::modifier::SilentWar) plen = textwidth(L"PLAIN");
-    if (!LGset::modifier::SilentWar) clen = textwidth(L"CITY");
-    if (!LGset::modifier::SilentWar) tlen = textwidth(L"TOT");
-    if (!LGset::modifier::SilentWar) inclen = textwidth(L"INC");
-    if (!LGset::modifier::SilentWar && printAIH) aihlen = textwidth(L"AIH");
-    if (printBot) botlen = textwidth(L"BOT NAME");
+    const double zx = LGGraphics::windowData.zoomX;
+    const double zy = LGGraphics::windowData.zoomY;
+    const int fontH = max(10, int(20 * zy));
+    const int rowH = max(1, int(23 * zy));
+    const int hpad = max(4, int(10 * zx));
+    const int gap = max(2, int(8 * zx));
+    const bool stats = !LGset::modifier::SilentWar;
+
+    setfont(fontH, 0, LGset::mainFontName.c_str());
+    int nlen = textwidth(L"PLAYER");
+    int alen = 0, plen = 0, clen = 0, tlen = 0, inclen = 0, aihlen = 0,
+        botlen = 0;
     for (int i = 1; i <= LGgame::playerCnt; ++i) {
         nlen = max(nlen, textwidth(playerInfo[rklst[i].id].name.c_str()));
-        if (!LGset::modifier::SilentWar)
+        if (stats) {
             alen = max(alen, textwidth(to_string(rklst[i].army).c_str()));
-        if (!LGset::modifier::SilentWar)
             plen = max(plen, textwidth(to_string(rklst[i].plain).c_str()));
-        if (!LGset::modifier::SilentWar)
             clen = max(clen, textwidth(to_string(rklst[i].city).c_str()));
-        if (!LGset::modifier::SilentWar)
             tlen = max(tlen, textwidth(to_string(rklst[i].tot).c_str()));
-        if (!LGset::modifier::SilentWar)
             inclen = max(inclen, textwidth(to_string(rklst[i].inc).c_str()));
-        if (!LGset::modifier::SilentWar && printAIH)
-            aihlen =
-                max(aihlen, textwidth(to_string(rklst[i].armyInHand).c_str()));
+            if (printAIH)
+                aihlen = max(
+                    aihlen,
+                    textwidth(to_string(rklst[i].armyInHand).c_str()));
+        }
         if (printBot)
             botlen = max(
                 botlen,
                 textwidth(
                     botName[LGgame::robotId[rklst[i].id] / 100 + 1].c_str()));
     }
-    int ed = 1600 * LGGraphics::windowData.zoomX;
-    int s8 = ed - botlen - 10;
-    int s7 = s8 - aihlen - 10;
-    int s6 = s7 - inclen - 10;
-    int s5 = s6 - tlen - 10;
-    int s4 = s5 - clen - 10;
-    int s3 = s4 - plen - 10;
-    int s2 = s3 - alen - 10;
-    int s1 = s2 - nlen - 10;
-    int prhei = 20 * LGGraphics::windowData.zoomY;
-    setcolor(WHITE);
-    settextjustify(CENTER_TEXT, TOP_TEXT);
-    setfillcolor(LGGraphics::bgColor);
-    setlinewidth(1);
-    bar(s1, prhei * 1, ed, prhei * 2);
-    rectangle(s1, prhei, s2, prhei + prhei);
-    rectangle(s2, prhei, s3, prhei + prhei);
-    rectangle(s3, prhei, s4, prhei + prhei);
-    rectangle(s4, prhei, s5, prhei + prhei);
-    rectangle(s5, prhei, s6, prhei + prhei);
-    rectangle(s6, prhei, s7, prhei + prhei);
-    rectangle(s7, prhei, s8, prhei + prhei);
-    rectangle(s8, prhei, ed, prhei + prhei);
-    xyprintf((s1 + s2) / 2, prhei, L"PLAYER");
-    if (!LGset::modifier::SilentWar) xyprintf((s2 + s3) / 2, prhei, L"ARMY");
-    if (!LGset::modifier::SilentWar) xyprintf((s3 + s4) / 2, prhei, L"PLAIN");
-    if (!LGset::modifier::SilentWar) xyprintf((s4 + s5) / 2, prhei, L"CITY");
-    if (!LGset::modifier::SilentWar) xyprintf((s5 + s6) / 2, prhei, L"TOT");
-    if (!LGset::modifier::SilentWar) xyprintf((s6 + s7) / 2, prhei, L"INC");
-    if (!LGset::modifier::SilentWar && printAIH)
-        xyprintf((s7 + s8) / 2, prhei, L"AIH");
-    if (printBot) xyprintf((s8 + ed) / 2, prhei, L"BOT NAME");
-    for (int i = 1; i <= LGgame::playerCnt; i++) {
-        setfillcolor(playerInfo[rklst[i].id].color);
-        if (!LGgame::isAlive[rklst[i].id]) setfillcolor(0xff808080);
-        bar(s1, prhei * (i + 1), ed, prhei * (i + 2));
-        rectangle(s1, prhei * (i + 1), s2, prhei * (i + 2));
-        if (!LGset::modifier::SilentWar)
-            rectangle(s2, prhei * (i + 1), s3, prhei * (i + 2));
-        if (!LGset::modifier::SilentWar)
-            rectangle(s3, prhei * (i + 1), s4, prhei * (i + 2));
-        if (!LGset::modifier::SilentWar)
-            rectangle(s4, prhei * (i + 1), s5, prhei * (i + 2));
-        if (!LGset::modifier::SilentWar)
-            rectangle(s5, prhei * (i + 1), s6, prhei * (i + 2));
-        if (!LGset::modifier::SilentWar)
-            rectangle(s6, prhei * (i + 1), s7, prhei * (i + 2));
-        if (!LGset::modifier::SilentWar && printAIH)
-            rectangle(s7, prhei * (i + 1), s8, prhei * (i + 2));
-        if (printBot) rectangle(s8, prhei * (i + 1), ed, prhei * (i + 2));
-        xyprintf((s1 + s2) / 2, prhei * (i + 1),
-                 playerInfo[rklst[i].id].name.c_str());
-        if (!LGset::modifier::SilentWar)
-            xyprintf((s2 + s3) / 2, prhei * (i + 1),
-                     to_string(rklst[i].army).c_str());
-        if (!LGset::modifier::SilentWar)
-            xyprintf((s3 + s4) / 2, prhei * (i + 1),
-                     to_string(rklst[i].plain).c_str());
-        if (!LGset::modifier::SilentWar)
-            xyprintf((s4 + s5) / 2, prhei * (i + 1),
-                     to_string(rklst[i].city).c_str());
-        if (!LGset::modifier::SilentWar)
-            xyprintf((s5 + s6) / 2, prhei * (i + 1),
-                     to_string(rklst[i].tot).c_str());
-        if (!LGset::modifier::SilentWar)
-            xyprintf((s6 + s7) / 2, prhei * (i + 1),
-                     to_string(rklst[i].inc).c_str());
-        if (!LGset::modifier::SilentWar && printAIH)
-            xyprintf((s7 + s8) / 2, prhei * (i + 1),
-                     to_string(rklst[i].armyInHand).c_str());
-        if (printBot)
-            xyprintf((s8 + ed) / 2, prhei * (i + 1),
-                     botName[LGgame::robotId[rklst[i].id] / 100 + 1].c_str());
+    if (stats) {
+        alen = max(alen, textwidth(L"ARMY"));
+        plen = max(plen, textwidth(L"PLAIN"));
+        clen = max(clen, textwidth(L"CITY"));
+        tlen = max(tlen, textwidth(L"TOT"));
+        inclen = max(inclen, textwidth(L"INC"));
+        if (printAIH) aihlen = max(aihlen, textwidth(L"AIH"));
     }
+    if (printBot) botlen = max(botlen, textwidth(L"BOT NAME"));
+
+    enum Kind { NAME, ARMY, PLAIN, CITY, TOT, INC, AIH, BOT };
+    int kinds[8], wds[8], nc = 0;
+    auto addCol = [&](int kind, int textW) {
+        kinds[nc] = kind;
+        wds[nc] = textW + hpad;
+        ++nc;
+    };
+    addCol(NAME, nlen);
+    if (stats) {
+        addCol(ARMY, alen);
+        addCol(PLAIN, plen);
+        addCol(CITY, clen);
+        addCol(TOT, tlen);
+        addCol(INC, inclen);
+        if (printAIH) addCol(AIH, aihlen);
+    }
+    if (printBot) addCol(BOT, botlen);
+
+    int totalW = 2 * hpad;
+    for (int j = 0; j < nc; ++j) totalW += wds[j] + (j ? gap : 0);
+    const int right = int(1600 * zx) - int(8 * zx);
+    const int left = right - totalW;
+    const int top = int(24 * zy);
+    const int totalH = rowH * (LGgame::playerCnt + 1);
+    const int radius = max(2, int(10 * min(zx, zy)));
+
+    int cx[8], run = left + hpad;
+    for (int j = 0; j < nc; ++j) {
+        cx[j] = run + wds[j] / 2;
+        run += wds[j] + gap;
+    }
+
+    draw::fillRoundRect(left, top, totalW, totalH, radius, theme::panel);
+    draw::fillRoundRect(left, top, totalW, rowH, radius, theme::panelHi);
+    ege::setfillcolor(theme::panelHi);
+    ege::bar(left, top + rowH - radius, left + totalW, top + rowH);
+
+    const wchar_t* titles[8] = {L"PLAYER", L"ARMY",   L"PLAIN", L"CITY",
+                                L"TOT",    L"INC",    L"AIH",   L"BOT NAME"};
+    settextjustify(CENTER_TEXT, CENTER_TEXT);
+    setcolor(theme::textMuted);
+    for (int j = 0; j < nc; ++j)
+        xyprintf(cx[j], top + rowH / 2, L"%ls", titles[kinds[j]]);
+
+    for (int i = 1; i <= LGgame::playerCnt; ++i) {
+        const int y = top + rowH * i;
+        const int id = rklst[i].id;
+        const bool alive = LGgame::isAlive[id];
+        if (i % 2 == 0)
+            draw::fillRoundRect(left + 1, y, totalW - 2, rowH - 1, 0,
+                                theme::lighten(theme::panel, 16));
+        const int barW = max(2, int(4 * zx));
+        const int barH = max(2, rowH - 8);
+        draw::accentBar(left + 4, y + (rowH - barH) / 2, barW, barH,
+                        alive ? playerInfo[id].color : theme::border);
+
+        setcolor(alive ? theme::text : theme::textMuted);
+        for (int j = 0; j < nc; ++j) {
+            const int my = y + rowH / 2;
+            switch (kinds[j]) {
+                case NAME:
+                    xyprintf(cx[j], my, L"%ls", playerInfo[id].name.c_str());
+                    break;
+                case ARMY: {
+                    const string s = to_string(rklst[i].army);
+                    xyprintf(cx[j], my, "%s", s.c_str());
+                    break;
+                }
+                case PLAIN: {
+                    const string s = to_string(rklst[i].plain);
+                    xyprintf(cx[j], my, "%s", s.c_str());
+                    break;
+                }
+                case CITY: {
+                    const string s = to_string(rklst[i].city);
+                    xyprintf(cx[j], my, "%s", s.c_str());
+                    break;
+                }
+                case TOT: {
+                    const string s = to_string(rklst[i].tot);
+                    xyprintf(cx[j], my, "%s", s.c_str());
+                    break;
+                }
+                case INC: {
+                    const string s = to_string(rklst[i].inc);
+                    xyprintf(cx[j], my, "%s", s.c_str());
+                    break;
+                }
+                case AIH: {
+                    const string s = to_string(rklst[i].armyInHand);
+                    xyprintf(cx[j], my, "%s", s.c_str());
+                    break;
+                }
+                case BOT:
+                    xyprintf(cx[j], my, "%s",
+                             botName[LGgame::robotId[id] / 100 + 1].c_str());
+                    break;
+            }
+        }
+    }
+
+    ege::setcolor(theme::border);
+    ege::setlinewidth(1);
+    ege::line(left, top + rowH, left + totalW, top + rowH);
+    draw::strokeRoundRect(left, top, totalW, totalH, radius, theme::border, 1);
+    settextjustify(LEFT_TEXT, TOP_TEXT);
 }
 
 /**
@@ -187,8 +232,6 @@ inline void ranklist(bool print) {
               [](const RankRow& a, const RankRow& b) { return a.army > b.army; });
     drawRanking(rklst, printBot, printAIH);
 }
-
-
 /**
  * @brief Parameters of the status bar.
  */
@@ -205,60 +248,50 @@ struct HudBar {
  * @brief Draw the FPS / turn / real-speed status bar.
  */
 inline void drawHudBar(const HudBar& hud) {
-    static int fpslen, turnlen, rspeedlen;
-    const int right = 1600 * LGGraphics::windowData.zoomX;
-    const int h = 20 * LGGraphics::windowData.zoomY;
-    const int sp = hud.showSpeed ? rspeedlen + 10 : 0;
+    const double zx = LGGraphics::windowData.zoomX;
+    const double zy = LGGraphics::windowData.zoomY;
+    const int h = max(12, int(20 * zy));
+    const int right = int(1600 * zx) - int(8 * zx);
+    const int gap = max(4, int(10 * zx));
+    const int pad = max(4, int(10 * zx));
 
-    setfillcolor(LGGraphics::bgColor);
-    bar(right - sp - fpslen - 10 - turnlen - 10, 0, right, h);
     setfont(h, 0, LGset::mainFontName.c_str());
-
-    if (hud.wide) {
-        fpslen = textwidth((L"FPS: " + to_wstring(getfps())).c_str());
-        turnlen = textwidth((L"Turn " + to_wstring(hud.turn) + L".").c_str());
-        if (hud.showSpeed)
-            rspeedlen =
-                textwidth((L"Real Speed: " + to_wstring(hud.speedWidth)).c_str());
-    } else {
-        fpslen = textwidth(("FPS: " + to_string(getfps())).c_str());
-        turnlen = textwidth(("Turn " + to_string(hud.turn) + ".").c_str());
-        if (hud.showSpeed)
-            rspeedlen =
-                textwidth(("Real Speed: " + to_string(hud.speedWidth)).c_str());
-    }
-
+    wstring turnText = L"Turn " + to_wstring(hud.turn);
+    if (hud.turnSuffix) turnText += hud.turnSuffix;
+    wstring fpsText = L"FPS " + to_wstring(int(getfps() + 0.5f));
+    wstring speedText;
     if (hud.showSpeed) {
-        setfillcolor(GREEN);
-        bar(right - sp, 0, right, h);
-        rectangle(right - sp, 0, right, h);
+        std::wostringstream os;
+        os << std::fixed << std::setprecision(2) << L"Speed " << hud.speedShown;
+        speedText = os.str();
     }
-    setfillcolor(RED);
-    bar(right - sp - fpslen - 10, 0, right - sp, h);
-    rectangle(right - sp - fpslen - 10, 0, right - sp, h);
-    setfillcolor(BLUE);
-    bar(right - sp - fpslen - 10 - turnlen - 10, 0, right - sp - fpslen - 10, h);
-    rectangle(right - sp - fpslen - 10 - turnlen - 10, 0,
-              right - sp - fpslen - 10, h);
 
-    settextjustify(CENTER_TEXT, TOP_TEXT);
-    if (hud.wide) {
-        if (hud.showSpeed)
-            xyprintf(right - rspeedlen / 2 - 5, 0, L"Real Speed: %Lf",
-                     hud.speedShown);
-        xyprintf(right - sp - fpslen / 2 - 5, 0, L"FPS: %f", getfps());
-        xyprintf(right - sp - fpslen - 10 - turnlen / 2 - 5, 0, L"Turn %d%c",
-                 hud.turn, hud.turnSuffix);
-    } else {
-        if (hud.showSpeed)
-            xyprintf(right - rspeedlen / 2 - 5, 0, "Real Speed: %Lf",
-                     hud.speedShown);
-        xyprintf(right - sp - fpslen / 2 - 5, 0, "FPS: %f", getfps());
-        xyprintf(right - sp - fpslen - 10 - turnlen / 2 - 5, 0, "Turn %d%c",
-                 hud.turn, hud.turnSuffix);
+    const int wTurn = textwidth(turnText.c_str());
+    const int wFps = textwidth(fpsText.c_str());
+    const int wSpeed = hud.showSpeed ? textwidth(speedText.c_str()) : 0;
+    const int totalW = pad + wTurn + gap + wFps +
+                       (hud.showSpeed ? gap + wSpeed : 0) + pad;
+    const int left = right - totalW;
+
+    draw::fillRoundRect(left, 0, totalW, h, h / 2, theme::panelHi);
+    draw::strokeRoundRect(left, 0, totalW, h, h / 2, theme::border, 1);
+
+    int x = left + pad;
+    const int cy = h / 2;
+    settextjustify(LEFT_TEXT, CENTER_TEXT);
+    setcolor(theme::text);
+    xyprintf(x, cy, L"%ls", turnText.c_str());
+    x += wTurn + gap;
+    setcolor(theme::textMuted);
+    xyprintf(x, cy, L"%ls", fpsText.c_str());
+    x += wFps;
+    if (hud.showSpeed) {
+        x += gap;
+        setcolor(theme::success);
+        xyprintf(x, cy, L"%ls", speedText.c_str());
     }
+    settextjustify(LEFT_TEXT, TOP_TEXT);
 }
-
 /**
  * @brief Draw the three analysis graphs (land / army / city).
  *
@@ -281,12 +314,12 @@ inline void printAnalysis() {
                                    200 * LGGraphics::windowData.zoomY),
                   cityI = newimage(600 * LGGraphics::windowData.zoomX,
                                    200 * LGGraphics::windowData.zoomY);
-    setbkcolor(LGGraphics::bgColor, landI);
-    setbkcolor(LGGraphics::bgColor, armyI);
-    setbkcolor(LGGraphics::bgColor, cityI);
-    setbkcolor_f(LGGraphics::bgColor, landI);
-    setbkcolor_f(LGGraphics::bgColor, armyI);
-    setbkcolor_f(LGGraphics::bgColor, cityI);
+    setbkcolor(theme::panel, landI);
+    setbkcolor(theme::panel, armyI);
+    setbkcolor(theme::panel, cityI);
+    setbkcolor_f(theme::panel, landI);
+    setbkcolor_f(theme::panel, armyI);
+    setbkcolor_f(theme::panel, cityI);
     const int graphRDX = 600 * LGGraphics::windowData.zoomX,
               graphRDY = 200 * LGGraphics::windowData.zoomY;
     static const auto ulLand = [&]() -> long long {
@@ -315,7 +348,7 @@ inline void printAnalysis() {
     static const auto redrawLand = [&]() -> void {
         cleardevice(landI);
         setlinewidth(2, landI);
-        setcolor(0xffffffff, landI);
+        setcolor(theme::border, landI);
         rectangle(0, 0, graphRDX, graphRDY, landI);
         setlinewidth(1, landI);
         for (int i = LGgame::playerCnt; i >= 1; --i) {
@@ -339,7 +372,7 @@ inline void printAnalysis() {
     static const auto redrawArmy = [&]() -> void {
         cleardevice(armyI);
         setlinewidth(2, armyI);
-        setcolor(0xffffffff, armyI);
+        setcolor(theme::border, armyI);
         rectangle(0, 0, graphRDX, graphRDY, armyI);
         setlinewidth(1, armyI);
         for (int i = LGgame::playerCnt; i >= 1; --i) {
@@ -363,7 +396,7 @@ inline void printAnalysis() {
     static auto redrawCity = [&]() -> void {
         cleardevice(cityI);
         setlinewidth(2, cityI);
-        setcolor(0xffffffff, cityI);
+        setcolor(theme::border, cityI);
         rectangle(0, 0, graphRDX, graphRDY, cityI);
         setlinewidth(1, cityI);
         for (int i = LGgame::playerCnt; i >= 1; --i) {
@@ -462,6 +495,23 @@ inline void printAnalysis() {
              500 * LGGraphics::windowData.zoomY, armyI);
     putimage(1000 * LGGraphics::windowData.zoomX,
              700 * LGGraphics::windowData.zoomY, cityI);
+    {
+        const int gx = int(1000 * LGGraphics::windowData.zoomX);
+        setbkcolor(theme::panel);
+        setbkmode(TRANSPARENT);
+        settextjustify(LEFT_TEXT, TOP_TEXT);
+        setfont(-int(17 * LGGraphics::windowData.zoomY), 0,
+                LGset::mainFontName.c_str());
+        setcolor(theme::textMuted);
+        xyprintf(gx + int(14 * LGGraphics::windowData.zoomX),
+                 int(308 * LGGraphics::windowData.zoomY), L"LAND");
+        xyprintf(gx + int(14 * LGGraphics::windowData.zoomX),
+                 int(508 * LGGraphics::windowData.zoomY), L"ARMY");
+        xyprintf(gx + int(14 * LGGraphics::windowData.zoomX),
+                 int(708 * LGGraphics::windowData.zoomY), L"CITY");
+        setbkcolor(LGGraphics::bgColor);
+        setbkcolor_f(LGGraphics::bgColor);
+    }
 #undef _log
 }
 

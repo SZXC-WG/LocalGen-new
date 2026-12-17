@@ -414,7 +414,7 @@ void printMap(int Code, coordS coo) {
 
 void createOptions(int type, int h) {
     static const color_t col = 0xffdcdcdc, plcol = 0xff3c3c3c,
-                         selcol = 0xff008080;
+                         selcol = theme::primary;
     PIMAGE npimg[15];
     for (int i = 1; i <= 13; ++i) {
         npimg[i] = newimage();

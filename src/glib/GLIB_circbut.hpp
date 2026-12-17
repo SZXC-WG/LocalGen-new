@@ -1,4 +1,4 @@
-/* This is GLIB_circbut.hpp file of SZXC-WG graphics lib.                */
+/* This is GLIB_circbut.hpp file of SZXC-WG EGE graphics lib.            */
 /* Thanks to EGE: http://xege.org/                                       */
 /* Copyright (c) 2024 SZXC Work Group; All rights reserved.              */
 /* Developers: http://github.com/SZXC-WG                                 */
@@ -24,55 +24,112 @@ namespace button {
 Circ::Circ() {
     buttonImage = ege::newimage();
     backgroundImage = nullptr;
+    backgroundImageWidth = backgroundImageHeight = 0;
     buttonRadius = 1;
-    walign = ege::LEFT_TEXT, halign = ege::TOP_TEXT;
+    backgroundColor = theme::panel;
+    textColor = theme::text;
+    fontName = L"Quicksand";
+    fontHeight = 20;
+    fontWidth = 0;
     frameWidth = 1;
-    status = 0;
     enableAutoFrameColor = true;
-    enableTextShadow = true;
+    frameColor = theme::border;
+    walign = ege::LEFT_TEXT, halign = ege::TOP_TEXT;
+    locationX = locationY = 0;
+    enableTextShadow = false;
     textShadowWeight = 1;
     enableShadow = true;
     enableButtonShadow = true;
+    status = 0;
 }
 Circ::~Circ() {
-    ege::delimage(buttonImage);
-    ege::delimage(backgroundImage);
+    if (buttonImage) ege::delimage(buttonImage);
+    if (backgroundImage) ege::delimage(backgroundImage);
 }
-Circ::Circ(int _radius) {
-    Circ();
-    buttonRadius = _radius;
-}
-Circ::Circ(Circ&& but) {
-    ege::delimage(buttonImage);
-    buttonImage = but.buttonImage;
-    buttonRadius = but.buttonRadius;
-    backgroundColor = but.backgroundColor, textColor = but.textColor;
-    text = but.text;
-}
-Circ::Circ(const Circ& but) {
-    ege::delimage(buttonImage);
-    buttonImage = but.buttonImage;
-    buttonRadius = but.buttonRadius;
-    backgroundColor = but.backgroundColor, textColor = but.textColor;
-    text = but.text;
-}
-inline Circ& Circ::draw() {
-    ege::delimage(buttonImage);
-    if (enableShadow && enableButtonShadow)
-        buttonImage = ege::newimage(buttonRadius * 2 + 3, buttonRadius * 2 + 3);
-    else
-        buttonImage = ege::newimage(buttonRadius * 2, buttonRadius * 2);
-    ege::ege_enable_aa(buttonImage);
-    ege::setbkcolor(0xff222222, buttonImage);
-    ege::setbkcolor_f(0xff222222, buttonImage);
-    ege::setbkmode(TRANSPARENT, buttonImage);
-    if ((status == 1 || status == 2) && enableShadow && enableButtonShadow) {
-        ege::setfillcolor(0xff008080, buttonImage);
-        ege::fillellipse(buttonRadius + 3, buttonRadius + 3, buttonRadius,
-                         buttonRadius, buttonImage);
+Circ::Circ(int _radius) : Circ() { buttonRadius = _radius; }
+Circ::Circ(Circ&& but) : Circ() { *this = but; }
+Circ::Circ(const Circ& but) : Circ() { *this = but; }
+
+inline Circ& Circ::operator=(const Circ& but) {
+    if (this == &but) return *this;
+
+    if (buttonImage) ege::delimage(buttonImage);
+    buttonImage = ege::newimage();
+    if (backgroundImage) ege::delimage(backgroundImage);
+    backgroundImage = nullptr;
+    if (but.backgroundImage != nullptr) {
+        backgroundImage = ege::newimage();
+        ege::getimage(backgroundImage, but.backgroundImage, 0, 0,
+                      ege::getwidth(but.backgroundImage),
+                      ege::getheight(but.backgroundImage));
     }
-    ege::setfillcolor(backgroundColor, buttonImage);
-    ege::ege_fillellipse(0, 0, 2 * buttonRadius, 2 * buttonRadius, buttonImage);
+    backgroundImageWidth = but.backgroundImageWidth;
+    backgroundImageHeight = but.backgroundImageHeight;
+    buttonRadius = but.buttonRadius;
+    backgroundColor = but.backgroundColor, textColor = but.textColor;
+    text = but.text;
+    fontName = but.fontName;
+    fontHeight = but.fontHeight, fontWidth = but.fontWidth;
+    frameWidth = but.frameWidth;
+    enableAutoFrameColor = but.enableAutoFrameColor;
+    frameColor = but.frameColor;
+    walign = but.walign, halign = but.halign;
+    locationX = but.locationX, locationY = but.locationY;
+    enableTextShadow = but.enableTextShadow;
+    textShadowWeight = but.textShadowWeight;
+    enableShadow = but.enableShadow;
+    enableButtonShadow = but.enableButtonShadow;
+    status = but.status;
+    clickEvent = but.clickEvent;
+    return *this;
+}
+
+inline Circ& Circ::draw() {
+    const bool shadow = enableShadow && enableButtonShadow;
+    const int margin = shadow ? theme::shadowOffset : 0;
+    const int side = buttonRadius * 2 + margin + (shadow ? 1 : 0);
+    ege::delimage(buttonImage);
+    buttonImage = ege::newimage(side, side);
+    ege::ege_enable_aa(buttonImage);
+    ege::setbkcolor(theme::bg, buttonImage);
+    ege::setbkcolor_f(theme::bg, buttonImage);
+    ege::setbkmode(TRANSPARENT, buttonImage);
+
+    if (shadow) {
+        for (int k = theme::shadowLayers; k >= 1; --k) {
+            const ege::color_t shade =
+                theme::mix(theme::bg, theme::shadow, 180 - (k - 1) * 45);
+            draw::fillCircle(buttonRadius + k, buttonRadius + k, buttonRadius,
+                             shade, buttonImage);
+        }
+    }
+
+    ege::color_t fill = backgroundColor;
+    if (status == 1)
+        fill = theme::luma(backgroundColor) > 170
+                   ? theme::darken(backgroundColor, 20)
+                   : theme::lighten(backgroundColor, 24);
+    else if (status == 2)
+        fill = theme::luma(backgroundColor) > 170
+                   ? theme::darken(backgroundColor, 42)
+                   : theme::darken(backgroundColor, 18);
+
+    if (frameWidth > 0) {
+        ege::color_t border = enableAutoFrameColor ? theme::border : frameColor;
+        if (status == 1)
+            border = theme::primaryHi;
+        else if (status == 2)
+            border = theme::primary;
+        draw::fillCircle(buttonRadius, buttonRadius, buttonRadius, border,
+                         buttonImage);
+        draw::fillCircle(buttonRadius, buttonRadius,
+                         std::max(0, buttonRadius - frameWidth), fill,
+                         buttonImage);
+    } else {
+        draw::fillCircle(buttonRadius, buttonRadius, buttonRadius, fill,
+                         buttonImage);
+    }
+
     if (backgroundImage != nullptr) {
         if (ege::getwidth(backgroundImage) != backgroundImageWidth ||
             ege::getheight(backgroundImage) != backgroundImageHeight)
@@ -82,6 +139,7 @@ inline Circ& Circ::draw() {
                                 buttonRadius - backgroundImageWidth / 2,
                                 buttonRadius - backgroundImageHeight / 2);
     }
+
     ege::setfont(-fontHeight, fontWidth, fontName.c_str(), buttonImage);
     ege::settextjustify(walign, halign, buttonImage);
     int ox, oy;
@@ -94,12 +152,14 @@ inline Circ& Circ::draw() {
     if (halign == ege::TOP_TEXT)
         oy = 0;
     else if (halign == ege::CENTER_TEXT)
-        oy = (buttonRadius * 2 - fontHeight * (text.size() - 1)) / 2;
+        oy = (buttonRadius * 2 -
+              fontHeight * (static_cast<int>(text.size()) - 1)) / 2;
     else
-        oy = buttonRadius * 2 - fontHeight * (text.size() - 1) - 1;
+        oy = buttonRadius * 2 -
+             fontHeight * (static_cast<int>(text.size()) - 1) - 1;
     for (const auto& s : text) {
-        if (enableShadow && enableTextShadow) {
-            ege::setcolor(0xff008080, buttonImage);
+        if (enableTextShadow) {
+            ege::setcolor(theme::darken(fill, 130), buttonImage);
             ege::outtextxy(ox + textShadowWeight, oy + textShadowWeight,
                            s.c_str(), buttonImage);
         }
@@ -107,28 +167,12 @@ inline Circ& Circ::draw() {
         ege::outtextxy(ox, oy, s.c_str(), buttonImage);
         oy += fontHeight;
     }
-    if (!enableShadow) {
-        if (enableAutoFrameColor)
-            ege::setcolor(0xff000000 | ~backgroundColor, buttonImage);
-        else
-            ege::setcolor(frameColor, buttonImage);
-        ege::setlinewidth(frameWidth, buttonImage);
-        if (status == 1 || status == 2)
-            ege::ellipse(buttonRadius, buttonRadius, 0, 360, buttonRadius,
-                         buttonRadius, buttonImage);
-    } else {
-        if (status == 1 || status == 2) {
-            ege::setfillcolor(0x80808080, buttonImage);
-            ege::ege_fillellipse(0, 0, buttonRadius * 2, buttonRadius * 2,
-                                 buttonImage);
-        }
-    }
     return *this;
 }
 inline Circ& Circ::display(ege::PIMAGE pimg) {
     draw();
-    ege::putimage_withalpha(pimg, buttonImage, locationX - buttonRadius,
-                            locationY - buttonRadius);
+    ege::putimage(pimg, locationX - buttonRadius, locationY - buttonRadius,
+                  buttonImage);
     return *this;
 }
 inline Circ& Circ::radius(int _radius) {
@@ -197,6 +241,7 @@ inline Circ& Circ::bgsize(int _width, int _height) {
     return *this;
 }
 inline Circ& Circ::delbgimage() {
+    if (backgroundImage) ege::delimage(backgroundImage);
     backgroundImage = nullptr;
     return *this;
 }

@@ -194,9 +194,10 @@ inline Page& Page::draw() {
     // printf("IN DRAW FUNCTION.\n");
     delimage(pageImage);
     pageImage = ege::newimage(sizeX, sizeY);
-    cleardevice(pageImage);
     setbkcolor(bgColor, pageImage);
     setbkcolor_f(bgColor, pageImage);
+    setbkmode(TRANSPARENT, pageImage);
+    cleardevice(pageImage);
     for (auto& it : content) {
         switch (it.iType) {
             case ItemType::SUBIMAGE: {

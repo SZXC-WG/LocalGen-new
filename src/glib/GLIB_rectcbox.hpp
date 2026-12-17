@@ -24,31 +24,53 @@ namespace checkbox {
 Rect::Rect() {
     boxImage = ege::newimage();
     boxWidth = boxHeight = 1;
-    frameColor = fillColor = 0xffffffff;
+    locationX = locationY = 0;
+    backgroundColor = theme::panel;
+    frameColor = theme::border;
+    frameWidth = 1;
+    fillColor = theme::primary;
     status = 0;
     pressed = 0;
     varPtr = nullptr;
 };
-Rect::~Rect() { ege::delimage(boxImage); }
+Rect::~Rect() {
+    if (boxImage) ege::delimage(boxImage);
+}
 inline Rect& Rect::draw() {
     ege::delimage(boxImage);
     boxImage = ege::newimage(boxWidth, boxHeight);
-    setfillcolor(backgroundColor, boxImage);
-    bar(0, 0, boxWidth, boxHeight, boxImage);
-    setcolor(frameColor, boxImage);
-    setlinewidth(frameWidth, boxImage);
-    rectangle(1, 1, boxWidth, boxHeight, boxImage);
+    ege::ege_enable_aa(boxImage);
+    ege::setbkcolor(theme::bg, boxImage);
+    ege::setbkcolor_f(theme::bg, boxImage);
+    ege::setbkmode(TRANSPARENT, boxImage);
+    const int r = std::max(2, std::min(boxWidth, boxHeight) / 4);
+    const int inset = std::min(boxWidth, boxHeight) / 10;
+
     if (pressed) {
-        setfillcolor(fillColor, boxImage);
-        bar(frameWidth - 1, frameWidth - 1, boxWidth - frameWidth + 1,
-            boxHeight - frameWidth + 1, boxImage);
-    }
-    if (status == 1 || status == 2) {
-        setfillcolor(0x80808080, boxImage);
-        // ege_fillrect(frameWidth - 1, frameWidth - 1,
-        //              boxWidth - 2 * frameWidth + 1, boxHeight - 2 *
-        //              frameWidth + 1, boxImage);
-        ege_fillrect(0, 0, boxWidth, boxHeight, boxImage);
+        draw::fillRoundRect(0, 0, boxWidth, boxHeight, r, fillColor, boxImage);
+        if (status == 1) {
+            ege::setcolor(theme::primaryHi, boxImage);
+            ege::setlinewidth(1, boxImage);
+            draw::strokeRoundRect(0, 0, boxWidth, boxHeight, r, theme::primaryHi,
+                                  1, boxImage);
+        }
+        const int thick = std::max(2, std::min(boxWidth, boxHeight) / 9);
+        int pts[] = {boxWidth * 24 / 100, boxHeight * 55 / 100,
+                     boxWidth * 43 / 100, boxHeight * 72 / 100,
+                     boxWidth * 78 / 100, boxHeight * 30 / 100};
+        ege::setcolor(theme::darken(fillColor, 190), boxImage);
+        ege::setlinewidth(thick, boxImage);
+        ege::polyline(3, pts, boxImage);
+    } else {
+        const ege::color_t fill =
+            status == 1 ? theme::panelHi : backgroundColor;
+        draw::fillRoundRect(0, 0, boxWidth, boxHeight, r, fill, boxImage);
+        const ege::color_t edge =
+            status == 1 ? theme::primaryHi : frameColor;
+        draw::strokeRoundRect(inset / 2, inset / 2,
+                              boxWidth - std::max(1, inset),
+                              boxHeight - std::max(1, inset), r, edge,
+                              std::max(1, frameWidth), boxImage);
     }
     return *this;
 }
@@ -135,9 +157,13 @@ inline Rect& Rect::changeState() {
 
 inline RectWithText::RectWithText() {
     textImage = ege::newimage();
+    locX = locY = 0;
+    bgColor = theme::bg;
     blankWidth = 0;
 }
-inline RectWithText::~RectWithText() { ege::delimage(textImage); }
+inline RectWithText::~RectWithText() {
+    if (textImage) ege::delimage(textImage);
+}
 inline RectWithText& RectWithText::move(int _X, int _Y) {
     locX = _X;
     locY = _Y;
@@ -153,17 +179,20 @@ inline bool RectWithText::detect(ege::mouse_msg _mouse) {
     return checkBox.detect(_mouse);
 }
 inline RectWithText& RectWithText::draw() {
-    int totW = boxText.width(textImage) + blankWidth + checkBox.gwidth();
-    int totH = std::max(boxText.height(textImage), checkBox.gheight());
+    const int textW = boxText.width(textImage);
+    const int textH = boxText.height(textImage);
+    const int totW = textW + blankWidth + checkBox.gwidth();
+    const int totH = std::max(textH, checkBox.gheight());
     ege::delimage(textImage);
     textImage = ege::newimage(totW, totH);
     ege::setbkcolor(bgColor, textImage);
     ege::setbkcolor_f(bgColor, textImage);
-    ege::settextjustify(ege::LEFT_TEXT, ege::TOP_TEXT);
+    ege::setbkmode(TRANSPARENT, textImage);
+    ege::settextjustify(ege::LEFT_TEXT, ege::TOP_TEXT, textImage);
     checkBox.move(0, totH / 2 - checkBox.gheight() / 2);
     checkBox.display(textImage);
     boxText.print(checkBox.gwidth() + blankWidth,
-                  totH / 2 - boxText.height(textImage) / 2, textImage);
+                  totH / 2 - textH / 2, textImage);
     return *this;
 }
 inline RectWithText& RectWithText::display(int _X, int _Y, ege::PIMAGE pimg) {

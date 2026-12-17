@@ -464,6 +464,7 @@ class Rect {
 
    public:
     bool pressed;
+    bool enabled;
     int status; /* button status: free(0) / cursor-on(1) / clicked(2) */
     bool* varPtr;
     std::function<void()> clickEvent;

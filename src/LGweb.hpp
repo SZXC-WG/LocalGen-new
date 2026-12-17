@@ -559,7 +559,7 @@ int LGclient::GAME() {
         .textcolor(theme::bg)
         .addtext(L"Connect")
         .status = 0;
-    IPbox.create(true);
+    IPbox.create(false);
     IPbox.move(int(520 * czx), int(260 * czy));
     IPbox.size(int(600 * czx), int(60 * czy));
     IPbox.setbgcolor(theme::panelHi);

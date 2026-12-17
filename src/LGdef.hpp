@@ -589,7 +589,8 @@ void webOptions();
 void createMapPage();
 void replayPage();
 void doMapSelect();
-void importGameSettings(bool hasPreview = false);
+void importGameSettings(bool hasPreview = false,
+                        std::function<void()> refreshPreview = nullptr);
 void inputMapData(int a, int b, int c, int d);
 int select = 0;
 void initWindowSize();

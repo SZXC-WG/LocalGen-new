@@ -29,6 +29,7 @@ Rect::Rect() {
     frameColor = theme::border;
     frameWidth = 1;
     fillColor = theme::primary;
+    enabled = true;
     status = 0;
     pressed = 0;
     varPtr = nullptr;
@@ -114,6 +115,7 @@ inline Rect& Rect::fillcolor(ege::color_t _color) {
     return *this;
 }
 inline Rect& Rect::detect() {
+    if (!enabled) return status = 0, *this;
     POINT mousePos;
     GetCursorPos(&mousePos);
     ScreenToClient(ege::getHWnd(), &mousePos);
@@ -134,6 +136,7 @@ inline Rect& Rect::detect() {
     return status = 1, *this;
 }
 inline bool Rect::detect(ege::mouse_msg _mouse) {
+    if (!enabled) return status = 0, false;
     _mouse.x -= locationX;
     _mouse.y -= locationY;
     if (_mouse.x < 0 || _mouse.x > boxWidth - 1 || _mouse.y < 0 ||

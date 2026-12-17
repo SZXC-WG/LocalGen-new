@@ -1027,7 +1027,7 @@ void replayPage() {
     const double zx = windowData.zoomX, zy = windowData.zoomY;
     const double z = min(zx, zy);
     button::Rect jumpbut;
-    sys_edit jumpbox;
+    ThemedEdit jumpbox;
     button::Rect jumpsmbut;
     button::Rect prevBut, nextBut;
     button::Rect hintBar;
@@ -1050,6 +1050,7 @@ void replayPage() {
     jumpbox.setbgcolor(theme::panelHi);
     jumpbox.setcolor(theme::text);
     jumpbox.visible(true);
+    jumpbox.useThemeBorder(int(8 * z));
     jumpsmbut.textalign(CENTER_TEXT, CENTER_TEXT)
         .bgcolor(theme::primary)
         .textcolor(theme::bg)
@@ -1155,6 +1156,7 @@ void replayPage() {
         prevBut.display();
         nextBut.display();
         hintBar.display();
+        jumpbox.drawThemeBorder();
         delay_ms(0);
     }
 }
@@ -1165,26 +1167,32 @@ void createMapPage() {
     setrendermode(RENDER_MANUAL);
     settextjustify(LEFT_TEXT, TOP_TEXT);
     int scrw = windowData.zoomX * 1600, scrh = windowData.zoomY * 900;
-    sys_edit citynumBox, plainnumBox, savenameBox;
+    ThemedEdit citynumBox, plainnumBox, savenameBox;
     button::Rect saveButton, cancelButton, loadButton;
     citynumBox.create();
     citynumBox.size(zoomX(80), zoomY(30));
-    citynumBox.move(scrw / 2 + zoomX(5), scrh - zoomY(110));
+    citynumBox.move(scrw / 2 + zoomX(30), scrh - zoomY(110));
     citynumBox.setfont(zoomY(20), 0, LGset::mainFontName.c_str());
-    citynumBox.setcolor(mainColor);
+    citynumBox.setbgcolor(theme::panelHi);
+    citynumBox.setcolor(theme::text);
     citynumBox.settext("40");
+    citynumBox.useThemeBorder(int(8 * windowData.zoomY));
     plainnumBox.create();
     plainnumBox.size(zoomX(80), zoomY(30));
-    plainnumBox.move(scrw / 2 + zoomX(35), scrh - zoomY(110));
+    plainnumBox.move(scrw / 2 + zoomX(60), scrh - zoomY(110));
     plainnumBox.setfont(zoomY(20), 0, LGset::mainFontName.c_str());
-    plainnumBox.setcolor(mainColor);
+    plainnumBox.setbgcolor(theme::panelHi);
+    plainnumBox.setcolor(theme::text);
     plainnumBox.settext("40");
+    plainnumBox.useThemeBorder(int(8 * windowData.zoomY));
     savenameBox.create();
     savenameBox.size(zoomX(100), zoomY(40));
     savenameBox.move(scrw / 2 + zoomX(20), scrh / 2 - zoomY(20));
     savenameBox.setfont(zoomY(30), 0, LGset::mainFontName.c_str());
-    savenameBox.setcolor(mainColor);
+    savenameBox.setbgcolor(theme::panelHi);
+    savenameBox.setcolor(theme::text);
     savenameBox.settext("map");
+    savenameBox.useThemeBorder(int(8 * windowData.zoomY));
     saveButton.size(zoomX(90), zoomY(40))
         .move(scrw / 2 - zoomX(100), scrh / 2 + zoomY(30))
         .fontname(LGset::mainFontName.c_str())
@@ -1264,6 +1272,7 @@ void createMapPage() {
                             xyprintf(scrw / 2 - zoomX(55), scrh / 2,
                                      "Map name:");
                             savenameBox.visible(true);
+                            savenameBox.drawThemeBorder();
                             setfillcolor(mainColor);
                             saveButton.display();
                             cancelButton.display();
@@ -1302,6 +1311,7 @@ void createMapPage() {
                             xyprintf(scrw / 2 - zoomX(55), scrh / 2,
                                      "Map name:");
                             savenameBox.visible(true);
+                            savenameBox.drawThemeBorder();
                             setfillcolor(mainColor);
                             loadButton.display();
                             cancelButton.display();
@@ -1499,27 +1509,48 @@ void createMapPage() {
             sscanf(s, "%d", &plainnum);
         } else
             plainnumBox.visible(false);
-        setfillcolor(theme::panel);
+        citynumBox.drawThemeBorder();
+        plainnumBox.drawThemeBorder();
         setcolor(theme::text);
         setfont(zoomY(30), 0, LGset::mainFontName.c_str());
-        bar(scrw / 2 - zoomX(200), zoomY(10), scrw / 2 - zoomX(20), zoomY(40));
+        const int mcRadius = int(9 * windowData.zoomY);
+        const int hx = scrw / 2 - int(zoomX(200)), hy = int(zoomY(10));
+        const int hw = int(zoomX(180)), hh = int(zoomY(30));
+        draw::fillRoundRect(hx, hy, hw, hh, mcRadius, theme::panel);
+        draw::strokeRoundRect(hx, hy, hw, hh, mcRadius, theme::border, 1);
+        setcolor(theme::text);
         xyprintf(scrw / 2 - zoomX(110), zoomY(25), "Height: %d", mapH);
         xyprintf(scrw / 2 - zoomX(185), zoomY(25), "-");
         xyprintf(scrw / 2 - zoomX(35), zoomY(25), "+");
-        bar(scrw / 2 + zoomX(20), zoomY(10), scrw / 2 + zoomX(200), zoomY(40));
+        const int wx = scrw / 2 + int(zoomX(20));
+        draw::fillRoundRect(wx, hy, hw, hh, mcRadius, theme::panel);
+        draw::strokeRoundRect(wx, hy, hw, hh, mcRadius, theme::border, 1);
+        setcolor(theme::text);
         xyprintf(scrw / 2 + zoomX(110), zoomY(25), "Width: %d", mapW);
         xyprintf(scrw / 2 + zoomX(35), zoomY(25), "-");
         xyprintf(scrw / 2 + zoomX(185), zoomY(25), "+");
-        bar(scrw / 2 - zoomX(155), scrh - zoomY(70), scrw / 2 + zoomX(155),
-            scrh - zoomY(10));
-        setfillcolor(mainColor);
-        setcolor(WHITE);
+        const int footerX = scrw / 2 - int(zoomX(155));
+        const int footerY = scrh - int(zoomY(70));
+        draw::fillRoundRect(footerX, footerY, int(zoomX(310)),
+                            int(zoomY(60)), mcRadius, theme::panel);
+        draw::strokeRoundRect(footerX, footerY, int(zoomX(310)),
+                              int(zoomY(60)), mcRadius, theme::border, 1);
+        setcolor(theme::bg);
         setfont(zoomY(40), 0, LGset::mainFontName.c_str());
-        bar(scrw / 2 - zoomX(145), scrh - zoomY(60), scrw / 2 - zoomX(5),
-            scrh - zoomY(20));
+        const int saveX = scrw / 2 - int(zoomX(145));
+        const int buttonY = scrh - int(zoomY(60));
+        draw::fillRoundRect(saveX, buttonY, int(zoomX(140)),
+                            int(zoomY(40)), mcRadius, theme::primary);
+        draw::strokeRoundRect(saveX, buttonY, int(zoomX(140)),
+                              int(zoomY(40)), mcRadius, theme::border, 1);
+        setcolor(theme::bg);
         xyprintf(scrw / 2 - zoomX(75), scrh - zoomY(40), "Save map");
-        bar(scrw / 2 + zoomX(5), scrh - zoomY(60), scrw / 2 + zoomX(145),
-            scrh - zoomY(20));
+        const int loadX = scrw / 2 + int(zoomX(5));
+        draw::fillRoundRect(loadX, buttonY, int(zoomX(140)),
+                            int(zoomY(40)), mcRadius, theme::primary);
+        draw::strokeRoundRect(loadX, buttonY, int(zoomX(140)),
+                              int(zoomY(40)), mcRadius, theme::border, 1);
+        setcolor(theme::bg);
         xyprintf(scrw / 2 + zoomX(75), scrh - zoomY(40), "Load map");
         settextjustify(LEFT_TEXT, TOP_TEXT);
     }
@@ -1535,12 +1566,12 @@ void doMapSelect() {
         int height = max(1, mapInfo[mapSelected].height);
         int width = max(1, mapInfo[mapSelected].width);
         int armymin = 1, armymax = 100;
-        sys_edit heiinput, widinput, amninput, amxinput;
+        ThemedEdit heiinput, widinput, amninput, amxinput;
         button::Rect nextButton;
 
         const int fieldX = int(1180 * zx);
         const int fieldW = int(300 * zx), fieldH = int(50 * zy);
-        auto setupField = [&](sys_edit& box, int y) {
+        auto setupField = [&](ThemedEdit& box, int y) {
             box.create();
             box.move(fieldX, int(y * zy));
             box.size(fieldW, fieldH);
@@ -1548,6 +1579,7 @@ void doMapSelect() {
             box.setcolor(theme::text);
             box.setfont(int(30 * zy), 0, LGset::mainFontName.c_str());
             box.visible(true);
+            box.useThemeBorder(int(8 * z));
         };
         setupField(heiinput, 170);
         setupField(widinput, 240);
@@ -1694,6 +1726,12 @@ void doMapSelect() {
                          error.c_str());
             }
             nextButton.display();
+            heiinput.drawThemeBorder();
+            widinput.drawThemeBorder();
+            if (mapSelected == MAP_CITY_ID) {
+                amninput.drawThemeBorder();
+                amxinput.drawThemeBorder();
+            }
         }
 
         heiinput.visible(false);
@@ -1781,7 +1819,7 @@ void paintMapPreview(PIMAGE img, int w, int h, int counts[8]) {
 }
 
 void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
-    sys_edit speedBox;
+    ThemedEdit speedBox;
     button::Rect speedSubmit;
     button::Rect plCntBox[20]; /* 2~16 */
     button::Rect checkBox[20]; /* 1~16 */
@@ -1860,6 +1898,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
     speedBox.setfont(int(30 * zy), 0, LGset::mainFontName.c_str());
     speedBox.visible(true);
     speedBox.settext(to_string(stDel).c_str());
+    speedBox.useThemeBorder(int(8 * z));
 
     for (int i = 1; i <= 16; ++i) {
         int rowNum = (i - 1) / 4;
@@ -1952,6 +1991,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
             }
         }
         cleardevice();
+        speedBox.drawThemeBorder();
         // Section outlines.  Text is drawn directly on the window, so the
         // panels stay unfilled to keep the opaque text backdrop invisible.
         draw::strokeRoundRect(int(40 * zx), int(112 * zy), int(730 * zx),
@@ -2152,9 +2192,9 @@ void initPages() {
         ege::setbkcolor(LGGraphics::bgColor, bg);
         ege::setbkcolor_f(LGGraphics::bgColor, bg);
         ege::cleardevice(bg);
-        draw::strokeRoundRect(zoomX(70), zoomY(98), zoomX(640), zoomY(330),
+        draw::strokeRoundRect(zoomX(70), zoomY(108), zoomX(640), zoomY(330),
                               zoomX(22), theme::border, 1, bg);
-        draw::strokeRoundRect(zoomX(740), zoomY(98), zoomX(820), zoomY(392),
+        draw::strokeRoundRect(zoomX(740), zoomY(108), zoomX(820), zoomY(392),
                               zoomX(22), theme::border, 1, bg);
         page::Item backgroundItem;
         backgroundItem.iType = page::ItemType::SUBIMAGE;

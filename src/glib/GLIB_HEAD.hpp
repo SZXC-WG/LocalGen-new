@@ -26,6 +26,7 @@
 #define _GLIB_NAMESPACE_TAIL }
 
 #include <ege.h>
+#include <ege/sys_edit.h>
 
 #include <algorithm>
 #include <cmath>
@@ -191,6 +192,51 @@ inline void accentBar(int x, int y, int w, int h, ege::color_t color,
     fillRoundRect(x, y, w, h, std::min(w, h) / 2, color, pimg);
 }
 }  // namespace draw
+
+/**
+ * @brief Text input with the native 3D frame removed.
+ *
+ * EGE's sys_edit always creates a WS_BORDER | WS_EX_CLIENTEDGE window.  That
+ * square white frame clashes with the rounded dark controls around it.  This
+ * subclass drops the native frame, adds sensible text padding, and lets each
+ * screen draw the same rounded outline as the other controls.
+ */
+class ThemedEdit : public ege::sys_edit {
+   private:
+    int themeRadius = 8;
+    ege::color_t themeEdge = theme::border;
+
+   public:
+    void useThemeBorder(int radius) {
+        themeRadius = std::max(0, radius);
+        if (!m_hwnd) return;
+        LONG_PTR style = ::GetWindowLongPtrW(m_hwnd, GWL_STYLE);
+        style &= ~WS_BORDER;
+        ::SetWindowLongPtrW(m_hwnd, GWL_STYLE, style);
+        LONG_PTR exStyle = ::GetWindowLongPtrW(m_hwnd, GWL_EXSTYLE);
+        exStyle &= ~WS_EX_CLIENTEDGE;
+        ::SetWindowLongPtrW(m_hwnd, GWL_EXSTYLE, exStyle);
+        ::SetWindowPos(m_hwnd, nullptr, 0, 0, 0, 0,
+                       SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                           SWP_FRAMECHANGED);
+        ::SendMessageW(m_hwnd, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
+                       MAKELPARAM(8, 8));
+        ::SetWindowRgn(
+            m_hwnd,
+            ::CreateRoundRectRgn(0, 0, getw() + 1, geth() + 1,
+                                 themeRadius * 2, themeRadius * 2),
+            TRUE);
+    }
+
+    /// Repaint the outline outside the edit rectangle (call after cleardevice).
+    void drawThemeBorder(ege::color_t edge = theme::border) {
+        if (!m_hwnd || !isvisible()) return;
+        if (::GetFocus() == m_hwnd) edge = theme::primary;
+        themeEdge = edge;
+        draw::strokeRoundRect(getx() - 1, gety() - 1, getw() + 2, geth() + 2,
+                              themeRadius + 1, themeEdge, 2);
+    }
+};  // class ThemedEdit
 
 /**
  * @brief Namespace for operations on images.

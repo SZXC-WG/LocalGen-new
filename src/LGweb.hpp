@@ -527,7 +527,7 @@ int LGclient::GAME() {
     std::mt19937 mtrd(
         std::chrono::system_clock::now().time_since_epoch().count());
     button::Rect quitBox, IPfin;
-    sys_edit IPbox;
+    ThemedEdit IPbox;
     int plCnt;
     lisCon = true;
 
@@ -566,6 +566,7 @@ int LGclient::GAME() {
     IPbox.setcolor(theme::text);
     IPbox.setfont(int(28 * czy), 0, LGset::mainFontName.c_str());
     IPbox.visible(true);
+    IPbox.useThemeBorder(int(8 * cz));
 
     cleardevice();
     setbkmode(TRANSPARENT);
@@ -590,6 +591,7 @@ int LGclient::GAME() {
              "The host must be running a game on the same network.");
     IPfin.display();
     quitBox.display();
+    IPbox.drawThemeBorder();
 
     int joinAction = 0;
     for (; is_run(); delay_fps(60)) {

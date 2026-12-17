@@ -169,8 +169,14 @@ inline Rect& Rect::draw() {
             border = theme::primaryHi;
         else if (status == 2)
             border = theme::primary;
-        draw::strokeRoundRect(0, 0, buttonWidth, buttonHeight, r, border,
-                              frameWidth, buttonImage);
+        // The stroke is centred on the path.  Stroking along the bitmap edge
+        // clips the top/left half of the line while the bottom/right half
+        // remains visible, so inset the path by its half-width first.
+        const int inset = std::max(1, (frameWidth + 1) / 2);
+        draw::strokeRoundRect(inset, inset, buttonWidth - inset * 2,
+                              buttonHeight - inset * 2,
+                              std::max(0, r - inset), border, frameWidth,
+                              buttonImage);
     }
     return *this;
 }

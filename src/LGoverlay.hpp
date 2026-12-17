@@ -67,8 +67,9 @@ inline vector<wstring> splitLines(const wstring& text) {
 }
 
 inline void drawLines(const vector<wstring>& lines, int x, int y, int lineH,
-                      ege::color_t color, int fontHeight) {
-    settextjustify(LEFT_TEXT, TOP_TEXT);
+                      ege::color_t color, int fontHeight,
+                      bool centered = false) {
+    settextjustify(centered ? CENTER_TEXT : LEFT_TEXT, TOP_TEXT);
     setcolor(color);
     setfont(-fontHeight, 0, LGset::mainFontName.c_str());
     for (size_t i = 0; i < lines.size(); ++i)
@@ -105,7 +106,7 @@ inline void paint() {
     const double zx = LGGraphics::windowData.zoomX;
     const double zy = LGGraphics::windowData.zoomY;
     const int W = getwidth();
-    const int tw = min(W - 24, int(780 * zx));
+    const int tw = min(W - 24, int(600 * zx));
     const int x = (W - tw) / 2;
     const int gap = int(6 * zy);
     int y = int(12 * zy);
@@ -126,14 +127,14 @@ inline void paint() {
 
         int ty = y + int(7 * zy);
         if (!item.title.empty()) {
-            settextjustify(LEFT_TEXT, TOP_TEXT);
+            settextjustify(CENTER_TEXT, TOP_TEXT);
             setcolor(tone);
             setfont(-int(15 * zy), 0, LGset::mainFontName.c_str());
-            xyprintf(x + int(28 * zx), ty, L"%ls", item.title.c_str());
+            xyprintf(x + tw / 2, ty, L"%ls", item.title.c_str());
             ty += int(18 * zy);
         }
-        detail::drawLines(lines, x + int(28 * zx), ty, lineH, theme::text,
-                          int(17 * zy));
+        detail::drawLines(lines, x + tw / 2, ty, lineH, theme::text,
+                          int(17 * zy), true);
         y += h + gap;
     }
 }
@@ -156,7 +157,7 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
     ege::setfillcolor(theme::bgDeep, scrim);
     ege::bar(0, 0, W, H, scrim);
 
-    const int dw = int(700 * zx), dh = int(246 * zy);
+    const int dw = int(420 * zx), dh = int(246 * zy);
     const int dx = (W - dw) / 2, dy = (H - dh) / 2;
     const int buttonY = dy + int(164 * zy);
     const int buttonW = int(150 * zx), buttonH = int(42 * zy);
@@ -262,16 +263,16 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
                             int(16 * z), theme::shadow);
         draw::fillRoundRect(dx, dy, dw, dh, int(16 * z), theme::panelHi);
         draw::strokeRoundRect(dx, dy, dw, dh, int(16 * z), theme::border, 1);
-        draw::accentBar(dx + int(24 * zx), dy + int(22 * zy), int(4 * zx),
-                        int(26 * zy), theme::primary);
+        draw::accentBar(dx + dw / 2 - int(20 * zx), dy + int(13 * zy),
+                        int(40 * zx), int(3 * zy), theme::primary);
 
-        settextjustify(LEFT_TEXT, TOP_TEXT);
+        settextjustify(CENTER_TEXT, TOP_TEXT);
         setcolor(theme::primary);
         setfont(-int(25 * zy), 0, LGset::mainFontName.c_str());
-        xyprintf(dx + int(38 * zx), dy + int(20 * zy), L"%ls", title.c_str());
-        detail::drawLines(detail::splitLines(body), dx + int(38 * zx),
+        xyprintf(dx + dw / 2, dy + int(20 * zy), L"%ls", title.c_str());
+        detail::drawLines(detail::splitLines(body), dx + dw / 2,
                           dy + int(62 * zy), int(22 * zy), theme::text,
-                          int(17 * zy));
+                          int(17 * zy), true);
 
         if (ask) {
             noButton.display();

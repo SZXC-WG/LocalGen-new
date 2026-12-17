@@ -232,8 +232,8 @@ void RReplay::initReplay(string Fname) {
     }
     seekPos = 0;
     fseek(file, 0, SEEK_SET);
-    fread(readBuf, 1, 7, file);
-    seekPos += 7;
+    fread(readBuf, 1, 8, file);
+    seekPos += 8;
     if (ston(readBuf, 1) != REPLAY_VERSION) {
         MessageBoxW(nullptr, L"Unsupported replay version!", L"Local Generals.io",
                     MB_OK);
@@ -244,7 +244,7 @@ void RReplay::initReplay(string Fname) {
     LGgame::playerCnt = ston(readBuf + 1, 1);
     mapH = ston(readBuf + 2, 2);
     mapW = ston(readBuf + 4, 2);
-    setModifierBits(ston(readBuf + 6, 1));
+    setModifierBits(ston(readBuf + 6, 2));
     if (LGgame::playerCnt < 1 || LGgame::playerCnt > MAX_PLAYERS ||
         mapH < 1 || mapH > MAX_MAP_SIZE || mapW < 1 || mapW > MAX_MAP_SIZE) {
         MessageBoxW(nullptr, L"Corrupted replay file!", L"Local Generals.io",
@@ -262,8 +262,6 @@ void RReplay::initReplay(string Fname) {
         for (int j = 1; j <= mapW; ++j)
             if (gameMap[i][j].type == 3)
                 LGgame::genCoo[gameMap[i][j].player] = coordS(i, j);
-    fseek(file, 1, SEEK_CUR);
-    ++seekPos;
     totTurn = 0;
     curTurn = 0;
     midStates.clear();

@@ -202,22 +202,21 @@ int LGserver::GAME() {
     lisCon = true;
 
     LGgame::initGenerals(LGgame::playerCoo);
-    settextjustify(CENTER_TEXT, CENTER_TEXT);
-    setfont(50 * LGGraphics::windowData.zoomY, 0, LGset::mainFontName.c_str());
-
+    const double szx = LGGraphics::windowData.zoomX;
+    const double szy = LGGraphics::windowData.zoomY;
+    const double sz = min(szx, szy);
     startBox
-        .size(200 * LGGraphics::windowData.zoomX,
-              100 * LGGraphics::windowData.zoomY)
-        .move(400 * LGGraphics::windowData.zoomX,
-              350 * LGGraphics::windowData.zoomY)
+        .size(int(240 * szx), int(64 * szy))
+        .move(int(680 * szx), int(470 * szy))
         .textalign(CENTER_TEXT, CENTER_TEXT)
         .fontname(LGset::mainFontName.c_str())
-        .fontsize(50 * LGGraphics::windowData.zoomY, 0)
-        .bgcolor(WHITE)
-        .textcolor(LGGraphics::mainColor)
+        .fontsize(int(30 * szy), 0)
+        .radius(int(16 * sz))
+        .frame(1)
+        .bgcolor(theme::primary)
+        .textcolor(theme::bg)
         .addtext(L"Start game")
         .status = 0;
-    startBox.display();
 
     for (; is_run() && lisCon; delay_fps(60)) {
         {
@@ -227,26 +226,44 @@ int LGserver::GAME() {
 
         rbCnt = LGgame::playerCnt - plCnt;
         cleardevice();
+        setbkmode(TRANSPARENT);
+        draw::accentBar(int(60 * szx), int(36 * szy), int(5 * szx),
+                        int(36 * szy), theme::primary);
+        settextjustify(LEFT_TEXT, TOP_TEXT);
+        setcolor(theme::text);
+        setfont(-int(37 * szy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(80 * szx), int(24 * szy), "Hosting a game");
+        setcolor(theme::textMuted);
+        setfont(-int(17 * szy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(81 * szx), int(68 * szy),
+                 "Share this computer's address with the players, then start.");
+        draw::strokeRoundRect(int(470 * szx), int(180 * szy),
+                              int(660 * szx), int(370 * szy), int(22 * sz),
+                              theme::border, 1);
+        settextjustify(CENTER_TEXT, CENTER_TEXT);
+        setcolor(theme::primary);
+        setfont(-int(22 * szy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(800 * szx), int(230 * szy), "WAITING FOR PLAYERS");
+        setcolor(theme::text);
+        setfont(-int(58 * szy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(800 * szx), int(310 * szy), "%d / %d", plCnt,
+                 LGgame::playerCnt);
+        setcolor(theme::textMuted);
+        setfont(-int(18 * szy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(800 * szx), int(390 * szy),
+                 "connected players / total seats");
+        xyprintf(int(800 * szx), int(420 * szy),
+                 "Empty seats are filled by bots when you start.");
         startBox.display();
-        xyprintf(800 * LGGraphics::windowData.zoomX,
-                 400 * LGGraphics::windowData.zoomY, "Player Number : %d",
-                 plCnt);
+        settextjustify(LEFT_TEXT, TOP_TEXT);
         sockCollect();
 
         while (mousemsg()) {
-            startBox.status = 0;
             mouse_msg msg = getmouse();
-
-            if (msg.x >= 400 * LGGraphics::windowData.zoomX &&
-                msg.x <= 600 * LGGraphics::windowData.zoomY &&
-                msg.y >= 350 * LGGraphics::windowData.zoomY &&
-                msg.y <= 450 * LGGraphics::windowData.zoomY) {
-                startBox.status = 1;
-
-                if (msg.is_left()) {
-                    lisCon = false;
-                    break;
-                }
+            startBox.detect(msg);
+            if (startBox.status == 2) {
+                lisCon = false;
+                break;
             }
         }
     }
@@ -514,89 +531,87 @@ int LGclient::GAME() {
     int plCnt;
     lisCon = true;
 
-    settextjustify(CENTER_TEXT, CENTER_TEXT);
-    setfont(50 * LGGraphics::windowData.zoomY, 0, LGset::mainFontName.c_str());
+    const double czx = LGGraphics::windowData.zoomX;
+    const double czy = LGGraphics::windowData.zoomY;
+    const double cz = min(czx, czy);
 
     quitBox
-        .size(200 * LGGraphics::windowData.zoomX,
-              100 * LGGraphics::windowData.zoomY)
-        .move(400 * LGGraphics::windowData.zoomX,
-              350 * LGGraphics::windowData.zoomY)
+        .size(int(220 * czx), int(60 * czy))
+        .move(int(520 * czx), int(400 * czy))
         .textalign(CENTER_TEXT, CENTER_TEXT)
         .fontname(LGset::mainFontName.c_str())
-        .fontsize(50 * LGGraphics::windowData.zoomY, 0)
-        .bgcolor(WHITE)
-        .textcolor(LGGraphics::mainColor)
+        .fontsize(int(26 * czy), 0)
+        .radius(int(12 * cz))
+        .frame(1)
+        .bgcolor(theme::panel)
+        .textcolor(theme::text)
         .addtext(L"Quit game")
         .status = 0;
-    quitBox.display();
-
     IPfin
-        .size(200 * LGGraphics::windowData.zoomX,
-              100 * LGGraphics::windowData.zoomY)
-        .move(100 * LGGraphics::windowData.zoomX,
-              350 * LGGraphics::windowData.zoomY)
+        .size(int(220 * czx), int(60 * czy))
+        .move(int(760 * czx), int(400 * czy))
         .textalign(CENTER_TEXT, CENTER_TEXT)
         .fontname(LGset::mainFontName.c_str())
-        .fontsize(50 * LGGraphics::windowData.zoomY, 0)
-        .bgcolor(WHITE)
-        .textcolor(LGGraphics::mainColor)
+        .fontsize(int(26 * czy), 0)
+        .radius(int(12 * cz))
+        .frame(1)
+        .bgcolor(theme::primary)
+        .textcolor(theme::bg)
         .addtext(L"Connect")
         .status = 0;
-    IPfin.display();
-
     IPbox.create(true);
-    IPbox.move(800 * LGGraphics::windowData.zoomX,
-               350 * LGGraphics::windowData.zoomY);
-    IPbox.size(400 * LGGraphics::windowData.zoomX,
-               100 * LGGraphics::windowData.zoomY);
-    IPbox.setbgcolor(WHITE);
-    IPbox.setcolor(LGGraphics::mainColor);
-    IPbox.setfont(50 * LGGraphics::windowData.zoomY, 0,
-                  LGset::mainFontName.c_str());
+    IPbox.move(int(520 * czx), int(260 * czy));
+    IPbox.size(int(600 * czx), int(60 * czy));
+    IPbox.setbgcolor(theme::panelHi);
+    IPbox.setcolor(theme::text);
+    IPbox.setfont(int(28 * czy), 0, LGset::mainFontName.c_str());
     IPbox.visible(true);
 
+    cleardevice();
+    setbkmode(TRANSPARENT);
+    draw::accentBar(int(60 * czx), int(36 * czy), int(5 * czx),
+                    int(36 * czy), theme::primary);
+    settextjustify(LEFT_TEXT, TOP_TEXT);
+    setcolor(theme::text);
+    setfont(-int(37 * czy), 0, LGset::mainFontName.c_str());
+    xyprintf(int(80 * czx), int(24 * czy), "Join a game");
+    setcolor(theme::textMuted);
+    setfont(-int(17 * czy), 0, LGset::mainFontName.c_str());
+    xyprintf(int(81 * czx), int(68 * czy),
+             "Enter the host's address, then connect.");
+    draw::strokeRoundRect(int(470 * czx), int(180 * czy), int(700 * czx),
+                          int(330 * czy), int(22 * cz), theme::border, 1);
+    setcolor(theme::primary);
+    setfont(-int(18 * czy), 0, LGset::mainFontName.c_str());
+    xyprintf(int(520 * czx), int(215 * czy), "HOST ADDRESS");
+    setcolor(theme::textMuted);
+    setfont(-int(16 * czy), 0, LGset::mainFontName.c_str());
+    xyprintf(int(520 * czx), int(333 * czy),
+             "The host must be running a game on the same network.");
+    IPfin.display();
+    quitBox.display();
+
+    int joinAction = 0;
     for (; is_run(); delay_fps(60)) {
+        while (mousemsg()) {
+            mouse_msg msg = getmouse();
+            quitBox.detect(msg);
+            IPfin.detect(msg);
+            if (quitBox.status == 2) {
+                closegraph();
+                return 0;
+            }
+            if (IPfin.status == 2) {
+                joinAction = 1;
+                break;
+            }
+        }
+        if (joinAction) break;
         quitBox.display();
         IPfin.display();
-
-        while (mousemsg()) {
-            quitBox.status = 0;
-            IPfin.status = 0;
-            mouse_msg msg = getmouse();
-
-            if (msg.x >= 400 * LGGraphics::windowData.zoomX &&
-                msg.x <= 600 * LGGraphics::windowData.zoomY &&
-                msg.y >= 350 * LGGraphics::windowData.zoomY &&
-                msg.y <= 450 * LGGraphics::windowData.zoomY) {
-                quitBox.status = 1;
-
-                if (msg.is_left()) {
-                    closegraph();
-                    return 0;
-                }
-                continue;
-            }
-
-            if (msg.x >= 100 * LGGraphics::windowData.zoomX &&
-                msg.x <= 300 * LGGraphics::windowData.zoomY &&
-                msg.y >= 350 * LGGraphics::windowData.zoomY &&
-                msg.y <= 450 * LGGraphics::windowData.zoomY) {
-                IPfin.status = 1;
-
-                if (msg.is_left()) {
-                    IPfin.status = 2;
-                    break;
-                }
-                continue;
-            }
-        }
-
-        if (IPfin.status == 2) {
-            IPbox.gettext(25, IP);
-            break;
-        }
     }
+    if (!is_run()) return 0;
+    IPbox.gettext(25, IP);
 
     sockConnect();
     IPbox.visible(false);
@@ -608,27 +623,43 @@ int LGclient::GAME() {
 
     for (; is_run() && lisCon; delay_fps(60)) {
         cleardevice();
+        setbkmode(TRANSPARENT);
+        draw::accentBar(int(60 * czx), int(36 * czy), int(5 * czx),
+                        int(36 * czy), theme::primary);
+        settextjustify(LEFT_TEXT, TOP_TEXT);
+        setcolor(theme::text);
+        setfont(-int(37 * czy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(80 * czx), int(24 * czy), "Connected");
+        setcolor(theme::textMuted);
+        setfont(-int(17 * czy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(81 * czx), int(68 * czy),
+                 "Waiting for the host to start the game.");
+        draw::strokeRoundRect(int(470 * czx), int(180 * czy),
+                              int(700 * czx), int(330 * czy),
+                              int(22 * cz), theme::border, 1);
+        settextjustify(CENTER_TEXT, CENTER_TEXT);
+        setcolor(theme::textMuted);
+        setfont(-int(20 * czy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(820 * czx), int(245 * czy),
+                 "YOU HAVE JOINED THE MATCH");
+        setcolor(theme::primary);
+        setfont(-int(54 * czy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(820 * czx), int(315 * czy), "Player %d", playerNumber);
+        setcolor(theme::textMuted);
+        setfont(-int(16 * czy), 0, LGset::mainFontName.c_str());
+        xyprintf(int(820 * czx), int(370 * czy),
+                 "The game starts when the host presses Start.");
+        settextjustify(LEFT_TEXT, TOP_TEXT);
         quitBox.display();
-        xyprintf(1000 * LGGraphics::windowData.zoomX,
-                 400 * LGGraphics::windowData.zoomY, "Player Number : %d",
-                 playerNumber);
         sockCollect();
 
         while (mousemsg()) {
-            quitBox.status = 0;
             mouse_msg msg = getmouse();
-
-            if (msg.x >= 400 * LGGraphics::windowData.zoomX &&
-                msg.x <= 600 * LGGraphics::windowData.zoomY &&
-                msg.y >= 350 * LGGraphics::windowData.zoomY &&
-                msg.y <= 450 * LGGraphics::windowData.zoomY) {
-                quitBox.status = 1;
-
-                if (msg.is_left()) {
-                    quitGame();
-                    closegraph();
-                    return 0;
-                }
+            quitBox.detect(msg);
+            if (quitBox.status == 2) {
+                quitGame();
+                closegraph();
+                return 0;
             }
         }
     }

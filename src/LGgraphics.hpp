@@ -455,32 +455,12 @@ void settingsPage() {
     for (auto& it : p_settings.gContent())
         if (it.iType == page::ItemType::BUTTON_CIRC && modeCount < 3)
             modes[modeCount++] = it.info.cButton;
-    for (; is_run(); delay_fps(120)) {
-        while (kbmsg()) {
-            key_msg msg = getkey();
-            if (msg.key == 27) {
-                LGset::write();
-                return;
-            }
-        }
-        while (mousemsg()) {
-            mouse_msg msg = getmouse();
-            p_settings.detect(msg);
-            // printf("mouse msg:\n");
-            // #define TF(v) ((v)?("TRUE"):("FALSE"))
-            // printf("is_left(): %s\n", TF(msg.is_left()));
-            // printf("is_down(): %s\n", TF(msg.is_down()));
-            // fflush(stdout);
-        }
-        cleardevice();
-        p_settings.display(nullptr);
+    auto applyClicks = [&]() {
         for (const auto& it : p_settings.gContent()) {
             switch (it.iType) {
                 case page::ItemType::SUBPAGE: {
                     it.info.subPage;
                 } break;
-                // case TEXT_LINE: { it.info.lText; } break;
-                // case TEXT_COND: { it.info.cdtnText->print(); } break;
                 case page::ItemType::BUTTON_RECT: {
                     if (it.info.rButton->status == 2) {
                         it.info.rButton->clickEvent();
@@ -507,6 +487,29 @@ void settingsPage() {
                 } break;
             }
         }
+    };
+    for (; is_run(); delay_fps(120)) {
+        while (kbmsg()) {
+            key_msg msg = getkey();
+            if (msg.key == 27) {
+                LGset::write();
+                return;
+            }
+        }
+        while (mousemsg()) {
+            mouse_msg msg = getmouse();
+            p_settings.detect(msg);
+            // Apply the click immediately: a down and its matching up can
+            // both already be in the queue in one frame.
+            applyClicks();
+            // printf("mouse msg:\n");
+            // #define TF(v) ((v)?("TRUE"):("FALSE"))
+            // printf("is_left(): %s\n", TF(msg.is_left()));
+            // printf("is_down(): %s\n", TF(msg.is_down()));
+            // fflush(stdout);
+        }
+        cleardevice();
+        p_settings.display(nullptr);
         for (int i = 0; i < modeCount; ++i) {
             const bool selected = LGset::game::gameMode == i;
             modes[i]
@@ -1065,6 +1068,7 @@ void webOptions() {
     }
     flushmouse();
     flushkey();
+    impbox.visible(false);
 
     if (mapSelected)
         doMapSelect();

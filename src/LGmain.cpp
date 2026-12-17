@@ -40,6 +40,7 @@ use the C++17 standard.
 #include "LGencoding.hpp"
 #include "LGgame.hpp"
 #include "LGgraphics.hpp"
+#include "LGoverlay.hpp"
 #include "LGmaps.hpp"
 #include "LGreplay.hpp"
 #include "LGset.hpp"

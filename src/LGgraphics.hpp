@@ -406,6 +406,7 @@ WelcomePageStartLabel:;
         donate.display();
         settings.display();
         repo.display();
+        LGnotice::paint();
         if (action == 1) {
             flushmouse();
             localOptions();
@@ -518,6 +519,7 @@ void settingsPage() {
                 .framecolor(false, selected ? theme::primaryHi : theme::border)
                 .frame(selected ? max(1, int(2 * windowData.zoomY)) : 1);
         }
+        LGnotice::paint();
     }
 }
 
@@ -791,6 +793,7 @@ void localOptions() {
         setlinewidth(max(1, int(1 * zy)));
         line(int(50 * zx), int(97 * zy), int(1550 * zx), int(97 * zy));
         settextjustify(LEFT_TEXT, TOP_TEXT);
+        LGnotice::paint();
     }
     flushmouse();
     flushkey();
@@ -872,6 +875,7 @@ void webOptions() {
                  "JOIN  -  connect to a host's server");
         serverBox.display();
         clientBox.display();
+        LGnotice::paint();
 
         if (action) break;
     }
@@ -1004,6 +1008,7 @@ void webOptions() {
         setlinewidth(max(1, int(1 * zy)));
         line(int(50 * zx), int(97 * zy), int(1550 * zx), int(97 * zy));
         settextjustify(LEFT_TEXT, TOP_TEXT);
+        LGnotice::paint();
     }
     flushmouse();
     flushkey();
@@ -1157,6 +1162,7 @@ void replayPage() {
         nextBut.display();
         hintBar.display();
         jumpbox.drawThemeBorder();
+        LGnotice::paint();
         delay_ms(0);
     }
 }
@@ -1327,8 +1333,10 @@ void createMapPage() {
                                     file = fopen(("maps/" + ss + ".lg").c_str(),
                                                  "r");
                                     if (!file) {
-                                        MessageBoxA(nullptr, "Map not found!",
-                                                    "Local Generals", MB_OK);
+                                        LGnotice::toast(
+                                            L"MAP NOT FOUND",
+                                            L"Map not found!", 3);
+                                        LGnotice::paint();
                                         continue;
                                     }
                                     fread(strdeZip, 1, LEN_ZIP, file);
@@ -1336,6 +1344,7 @@ void createMapPage() {
                                     break;
                                 }
                                 if (cancelButton.status == 2) break;
+                                LGnotice::paint();
                             }
                             savenameBox.visible(false);
                         } else if (msg.x >= scrw / 2 - zoomX(200) &&
@@ -1553,6 +1562,7 @@ void createMapPage() {
         setcolor(theme::bg);
         xyprintf(scrw / 2 + zoomX(75), scrh - zoomY(40), "Load map");
         settextjustify(LEFT_TEXT, TOP_TEXT);
+        LGnotice::paint();
     }
 }
 
@@ -1732,6 +1742,7 @@ void doMapSelect() {
                 amninput.drawThemeBorder();
                 amxinput.drawThemeBorder();
             }
+            LGnotice::paint();
         }
 
         heiinput.visible(false);
@@ -2124,6 +2135,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
             .framecolor(false, all ? theme::primaryHi : theme::border);
         checkOA.display();
         gameBox.display();
+        LGnotice::paint();
     }
 }
 

@@ -225,8 +225,7 @@ void RReplay::initReplay(string Fname) {
     Filename = Fname + ".lgr";
     file = fopen(Filename.c_str(), "r");
     if (!file) {
-        MessageBoxW(nullptr, L"No such replay file!", L"Local Generals.io",
-                    MB_OK);
+        LGnotice::alert(L"REPLAY ERROR", L"No such replay file!");
         closegraph();
         exit(0);
     }
@@ -235,8 +234,7 @@ void RReplay::initReplay(string Fname) {
     fread(readBuf, 1, 8, file);
     seekPos += 8;
     if (ston(readBuf, 1) != REPLAY_VERSION) {
-        MessageBoxW(nullptr, L"Unsupported replay version!", L"Local Generals.io",
-                    MB_OK);
+        LGnotice::alert(L"REPLAY ERROR", L"Unsupported replay version!");
         fclose(file);
         closegraph();
         exit(0);
@@ -247,8 +245,7 @@ void RReplay::initReplay(string Fname) {
     setModifierBits(ston(readBuf + 6, 2));
     if (LGgame::playerCnt < 1 || LGgame::playerCnt > MAX_PLAYERS ||
         mapH < 1 || mapH > MAX_MAP_SIZE || mapW < 1 || mapW > MAX_MAP_SIZE) {
-        MessageBoxW(nullptr, L"Corrupted replay file!", L"Local Generals.io",
-                    MB_OK);
+        LGnotice::alert(L"REPLAY ERROR", L"Corrupted replay file!");
         fclose(file);
         closegraph();
         exit(0);

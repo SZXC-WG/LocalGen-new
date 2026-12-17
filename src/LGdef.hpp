@@ -742,6 +742,17 @@ void quitGame();
 int GAME();
 };  // namespace LGclient
 
+namespace LGnotice {
+/// Non-blocking toast. tone: 0 info, 1 success, 2 warning, 3 danger.
+void toast(const wstring& title, const wstring& message, int tone = 0,
+           int durationMs = 3600);
+/// Blocking in-window prompts, reserved for game-over and exit flows.
+void alert(const wstring& title, const wstring& message);
+bool confirm(const wstring& title, const wstring& message);
+/// Draw pending toasts over the current frame.
+void paint();
+}  // namespace LGnotice
+
 /**
  * @brief Main Page Function. This page occurs when entering the program.
  */

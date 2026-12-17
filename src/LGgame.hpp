@@ -25,18 +25,12 @@ inline bool LGgame::unpassable(int t) {
 
 void LGgame::capture(int p1, int p2) {
     if (p2 == 1) {
-        std::chrono::nanoseconds bg =
-            std::chrono::steady_clock::now().time_since_epoch();
-        if ((!inReplay) && (!inServer))
-            MessageBoxW(nullptr,
-                        wstring(L"YOU ARE KILLED BY PLAYER " +
-                                playerInfo[p1].name + L" AT TURN " +
-                                to_wstring((LGgame::curTurn + 1) >> 1) + L".")
-                            .c_str(),
-                        L"", MB_OK | MB_SYSTEMMODAL);
-        std::chrono::nanoseconds ed =
-            std::chrono::steady_clock::now().time_since_epoch();
-        LGgame::beginTime += ed - bg;
+        if ((!inReplay) && (!inServer)) {
+            wstring msg = L"YOU ARE KILLED BY PLAYER " +
+                          playerInfo[p1].name + L" AT TURN " +
+                          to_wstring((LGgame::curTurn + 1) >> 1) + L".";
+            LGnotice::toast(L"ELIMINATED", msg, 3);
+        }
     }
     LGgame::isAlive[p2] = 0;
     for (int i = 1; i <= mapH; ++i) {
@@ -639,9 +633,8 @@ int GAME() {
                     LGgame::playerFocus[1] = LGgame::playerCoo[1];
                 } break;
                 case 27: { /*[ESC]*/
-                    MessageBoxW(getHWnd(),
-                                wstring(L"YOU HAVE QUITTED THE GAME.").c_str(),
-                                L"EXIT", MB_OK | MB_SYSTEMMODAL);
+                    LGnotice::alert(L"EXIT",
+                                    L"YOU HAVE QUITTED THE GAME.");
                     closegraph();
                     return 0;
                 }
@@ -649,14 +642,12 @@ int GAME() {
                     if (!LGgame::isAlive[1]) break;
                     std::chrono::nanoseconds bg =
                         std::chrono::steady_clock::now().time_since_epoch();
-                    int confirmSur = MessageBoxW(
-                        getHWnd(),
-                        wstring(L"ARE YOU SURE TO SURRENDER?").c_str(),
-                        L"CONFIRM SURRENDER", MB_YESNO | MB_SYSTEMMODAL);
+                    const bool confirmSur = LGnotice::confirm(
+                        L"CONFIRM SURRENDER", L"ARE YOU SURE TO SURRENDER?");
                     std::chrono::nanoseconds ed =
                         std::chrono::steady_clock::now().time_since_epoch();
                     LGgame::beginTime += ed - bg;
-                    if (confirmSur == 7) break;
+                    if (!confirmSur) break;
                     LGgame::isAlive[1] = 0;
                     for (int i = 1; i <= mapH; ++i) {
                         for (int j = 1; j <= mapW; ++j) {
@@ -699,16 +690,11 @@ int GAME() {
             }
             if (!alldead) {
                 LGgame::cheatCode = 1048575;
-                std::chrono::nanoseconds bg =
-                    std::chrono::steady_clock::now().time_since_epoch();
-                MessageBoxW(
-                    nullptr,
+                LGnotice::toast(
+                    L"TIP",
                     L"ALL THE PLAYERS YOU SELECTED TO BE SEEN ARE "
                     L"DEAD.\nTHE OVERALL CHEAT MODE WILL BE SWITCHED ON.",
-                    L"TIP", MB_OK | MB_SYSTEMMODAL);
-                std::chrono::nanoseconds ed =
-                    std::chrono::steady_clock::now().time_since_epoch();
-                LGgame::beginTime += ed - bg;
+                    2);
             }
         }
         if (!gameEnd) {
@@ -718,12 +704,11 @@ int GAME() {
             if (__builtin_popcount(ed) == 1) {
                 std::chrono::nanoseconds bg =
                     std::chrono::steady_clock::now().time_since_epoch();
-                MessageBoxW(nullptr,
-                            (L"PLAYER " + playerInfo[std::__lg(ed)].name +
-                             L" WON!" + L"\n" + L"THE GAME WILL CONTINUE." +
-                             L"\n" + L"YOU CAN PRESS [ESC] TO EXIT.")
-                                .c_str(),
-                            L"GAME OVER", MB_OK | MB_SYSTEMMODAL);
+                LGnotice::alert(
+                    L"GAME OVER",
+                    L"PLAYER " + playerInfo[std::__lg(ed)].name + L" WON!\n" +
+                        L"THE GAME WILL CONTINUE.\n" +
+                        L"YOU CAN PRESS [ESC] TO EXIT.");
                 std::chrono::nanoseconds eed =
                     std::chrono::steady_clock::now().time_since_epoch();
                 LGgame::beginTime += eed - bg;
@@ -764,6 +749,7 @@ int GAME() {
                 if (lackTurn <= 0 || gamePaused) toNextTurn = false;
             }
         }
+        LGnotice::paint();
     }
     return 0;
 }

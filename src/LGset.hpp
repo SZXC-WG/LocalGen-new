@@ -80,21 +80,19 @@ inline void read() {
         CreateFileW(settingFile.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
                     OPEN_EXISTING, FILE_ATTRIBUTE_HIDDEN, nullptr);
     if (hFile == INVALID_HANDLE_VALUE)
-        MessageBoxW(
-            getHWnd(),
-            (L"Open File Failed: CODE " + to_wstring(GetLastError())).c_str(),
-            L"ERROR", MB_OK);
+        LGnotice::toast(
+            L"SETTINGS",
+            L"Open File Failed: CODE " + to_wstring(GetLastError()), 3);
     vector<wchar_t> buf(settingLength * 2, 0);
     DWORD dwReadedSize = 0;
     bool f = ReadFile(hFile, buf.data(), settingLength * sizeof(wchar_t),
                       &dwReadedSize, nullptr);
     CloseHandle(hFile);
     if (!f || dwReadedSize < settingLength * sizeof(wchar_t)) {
-        MessageBoxW(
-            getHWnd(),
-            (L"Reading setting file failed: CODE " + to_wstring(GetLastError()))
-                .c_str(),
-            L"ERROR", MB_HELP);
+        LGnotice::toast(
+            L"SETTINGS",
+            L"Reading setting file failed: CODE " + to_wstring(GetLastError()),
+            3);
         return;
     }
     const int n = settingLength;
@@ -146,20 +144,19 @@ inline void write() {
         CreateFileW(settingFile.c_str(), GENERIC_WRITE, FILE_SHARE_WRITE, nullptr,
                     OPEN_ALWAYS, FILE_ATTRIBUTE_HIDDEN, nullptr);
     if (hFile == INVALID_HANDLE_VALUE)
-        MessageBoxW(
-            getHWnd(),
-            (L"Open File Failed: CODE " + to_wstring(GetLastError())).c_str(),
-            L"ERROR", MB_OK);
+        LGnotice::toast(
+            L"SETTINGS",
+            L"Open File Failed: CODE " + to_wstring(GetLastError()), 3);
     SetFilePointer(hFile, 0, 0, FILE_BEGIN);
     DWORD dwWritedDataSize;
     bool f = WriteFile(hFile, buf.data(), buf.size() * sizeof(wchar_t),
                        &dwWritedDataSize, nullptr);
     if (!f) {
-        MessageBoxW(
-            getHWnd(),
-            (L"Writing setting file failed: CODE " + to_wstring(GetLastError()))
-                .c_str(),
-            L"ERROR", MB_HELP);
+        LGnotice::toast(
+            L"SETTINGS",
+            L"Writing setting file failed: CODE " +
+                to_wstring(GetLastError()),
+            3);
     }
     CloseHandle(hFile);
 }

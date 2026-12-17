@@ -330,8 +330,7 @@ int LGserver::GAME() {
 
             if (ch.msg == key_msg_up) continue;
             if (ch.key == 27) {
-                MessageBoxW(getHWnd(), wstring(L"YOU QUIT THE GAME.").c_str(),
-                            L"EXIT", MB_OK | MB_SYSTEMMODAL);
+                LGnotice::alert(L"EXIT", L"YOU QUIT THE GAME.");
                 closegraph();
                 return 0;
             }
@@ -350,20 +349,6 @@ int LGserver::GAME() {
         sockSendMaps();
 
         /* Server doesn't need a game end tip. */
-        // if(!gameEnd) {
-        // 	int ed = 0;
-        // 	for(int i = 1; i <= LGgame::playerCnt; ++i)
-        // 		ed |= (LGgame::isAlive[i] << i);
-        // 	if(__builtin_popcount(ed) == 1) {
-        // 		MessageBoxW(nullptr,
-        // 		            ("PLAYER " + playerInfo[std::__lg(ed)].name + "
-        // WON!" + "\n" + 		             "THE game WILL CONTINUE." + "\n" +
-        // "YOU CAN PRESS [ESC] TO EXIT.") 		            .c_str(), "game
-        // END", MB_OK | MB_SYSTEMMODAL); 		gameEnd = 1;
-        // LGgame::cheatCode = 1048575; 		zipSendBuf();
-        // sockBroadcast();
-        // 	}
-        // }
 
         {
             std::chrono::nanoseconds timePassed =
@@ -394,6 +379,7 @@ int LGserver::GAME() {
                          (timePassed.count() / 1'000'000'000.0L)});
             }
         }
+        LGnotice::paint();
     }
 
     sendBuf[0] = 43;
@@ -760,20 +746,16 @@ int LGclient::GAME() {
                     break;
                 case int('q'): movement.clear(); break;
                 case 27:       {
-                    MessageBoxW(getHWnd(),
-                                wstring(L"YOU QUIT THE GAME.").c_str(), L"EXIT",
-                                MB_OK | MB_SYSTEMMODAL);
+                    LGnotice::alert(L"EXIT", L"YOU QUIT THE GAME.");
                     quitGame();
                     closegraph();
                     return 0;
                 }
                 case int('\b'): {
                     if (!LGgame::isAlive[playerNumber]) break;
-                    int confirmSur = MessageBoxW(
-                        getHWnd(),
-                        wstring(L"ARE YOU SURE TO SURRENDER?").c_str(),
-                        L"CONFIRM SURRENDER", MB_YESNO | MB_SYSTEMMODAL);
-                    if (confirmSur == 7) break;
+                    if (!LGnotice::confirm(L"CONFIRM SURRENDER",
+                                           L"ARE YOU SURE TO SURRENDER?"))
+                        break;
                     LGgame::isAlive[playerNumber] = 0;
                     quitGame();
                     closegraph();
@@ -801,12 +783,11 @@ int LGclient::GAME() {
             for (int i = 1; i <= LGgame::playerCnt; ++i)
                 ed |= (LGgame::isAlive[i] << i);
             if (__builtin_popcount(ed) == 1) {
-                MessageBoxW(nullptr,
-                            (L"PLAYER " + playerInfo[std::__lg(ed)].name +
-                             L" WON!" + L"\n" + L"THE GAME WILL CONTINUE." +
-                             L"\n" + L"YOU CAN PRESS [ESC] TO EXIT.")
-                                .c_str(),
-                            L"GAME END", MB_OK | MB_SYSTEMMODAL);
+                LGnotice::alert(
+                    L"GAME END",
+                    L"PLAYER " + playerInfo[std::__lg(ed)].name + L" WON!\n" +
+                        L"THE GAME WILL CONTINUE.\n" +
+                        L"YOU CAN PRESS [ESC] TO EXIT.");
                 gameEnd = 1;
                 int winnerNum = std::__lg(ed);
                 LGgame::cheatCode = 1048575;
@@ -841,6 +822,7 @@ int LGclient::GAME() {
                          (timePassed.count() / 1'000'000'000.0L)});
             }
         }
+        LGnotice::paint();
     }
     return 0;
 }

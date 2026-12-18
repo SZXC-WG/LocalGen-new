@@ -33,6 +33,7 @@ struct ToastItem {
     wstring body;
     int tone;
     std::chrono::steady_clock::time_point expires;
+    int contentW = 0;
 };
 
 inline vector<ToastItem>& toasts() {
@@ -76,6 +77,11 @@ inline void drawLines(const vector<wstring>& lines, int x, int y, int lineH,
         xyprintf(x, y + static_cast<int>(i) * lineH, L"%ls",
                  lines[i].c_str());
 }
+
+inline int textWidth(const wstring& text, int fontHeight) {
+    setfont(-fontHeight, 0, LGset::mainFontName.c_str());
+    return textwidth(text.c_str());
+}
 }  // namespace detail
 
 inline void toast(const wstring& title, const wstring& message, int tone,
@@ -106,35 +112,50 @@ inline void paint() {
     const double zx = LGGraphics::windowData.zoomX;
     const double zy = LGGraphics::windowData.zoomY;
     const int W = getwidth();
-    const int tw = min(W - 24, int(600 * zx));
-    const int x = (W - tw) / 2;
     const int gap = int(6 * zy);
     int y = int(12 * zy);
 
     setbkmode(TRANSPARENT);
-    for (const auto& item : items) {
+    for (auto& item : items) {
         const auto lines = detail::splitLines(item.body);
+        const int titleFont = int(15 * zy);
+        const int bodyFont = int(17 * zy);
         const int lineH = int(22 * zy);
-        const int h = int((40 + 22 * lines.size()) * zy);
+        const int padX = int(22 * zx), padY = int(10 * zy);
+        const int accentH = int(3 * zy), accentGap = int(4 * zy);
+        if (item.contentW == 0) {
+            for (const auto& line : lines)
+                item.contentW =
+                    max(item.contentW, detail::textWidth(line, bodyFont));
+            if (!item.title.empty())
+                item.contentW = max(item.contentW,
+                                    detail::textWidth(item.title, titleFont));
+        }
+        const int tw = min(W - 24, item.contentW + padX * 2);
+        const int x = (W - tw) / 2;
+        const int titleBlock = item.title.empty() ? 0 : int(18 * zy);
+        const int contentH =
+            accentH + accentGap + titleBlock + int(lines.size()) * lineH;
+        const int h = padY * 2 + contentH;
         const ege::color_t tone = detail::toneColor(item.tone);
 
         draw::fillRoundRect(x + int(2 * zx), y + int(3 * zy), tw, h,
                             int(12 * min(zx, zy)), theme::shadow);
         draw::fillRoundRect(x, y, tw, h, int(12 * min(zx, zy)), theme::panelHi);
         draw::strokeRoundRect(x, y, tw, h, int(12 * min(zx, zy)), tone, 1);
-        draw::accentBar(x + int(14 * zx), y + int(12 * zy), int(4 * zx),
-                        h - int(24 * zy), tone);
+        draw::accentBar(x + tw / 2 - int(14 * zx), y + padY,
+                        int(28 * zx), accentH, tone);
 
-        int ty = y + int(7 * zy);
+        int ty = y + padY + accentH + accentGap;
         if (!item.title.empty()) {
             settextjustify(CENTER_TEXT, TOP_TEXT);
             setcolor(tone);
-            setfont(-int(15 * zy), 0, LGset::mainFontName.c_str());
+            setfont(-titleFont, 0, LGset::mainFontName.c_str());
             xyprintf(x + tw / 2, ty, L"%ls", item.title.c_str());
-            ty += int(18 * zy);
+            ty += titleBlock;
         }
         detail::drawLines(lines, x + tw / 2, ty, lineH, theme::text,
-                          int(17 * zy), true);
+                          bodyFont, true);
         y += h + gap;
     }
 }
@@ -157,10 +178,43 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
     ege::setfillcolor(theme::bgDeep, scrim);
     ege::bar(0, 0, W, H, scrim);
 
-    const int dw = int(420 * zx), dh = int(246 * zy);
-    const int dx = (W - dw) / 2, dy = (H - dh) / 2;
-    const int buttonY = dy + int(164 * zy);
+    const auto lines = detail::splitLines(body);
+    const wstring hint =
+        ask ? L"Enter / Esc  ·  Y / N" : L"Enter / Esc to close";
+    const int titleFont = int(25 * zy), bodyFont = int(17 * zy);
+    const int hintFont = int(13 * zy), lineH = int(22 * zy);
     const int buttonW = int(150 * zx), buttonH = int(42 * zy);
+    const int buttonGap = int(12 * zx);
+    const int buttonTotalW = ask ? buttonW * 2 + buttonGap : buttonW;
+    const int padX = int(26 * zx), padY = int(18 * zy);
+
+    int contentW = max(detail::textWidth(title, titleFont),
+                       detail::textWidth(hint, hintFont));
+    for (const auto& line : lines)
+        contentW = max(contentW, detail::textWidth(line, bodyFont));
+    contentW = max(contentW, buttonTotalW);
+
+    const int accentH = int(3 * zy), accentGap = int(5 * zy);
+    const int titleLineH = int(25 * zy), titleGap = int(14 * zy);
+    const int bodyGap = int(22 * zy), hintGap = int(6 * zy);
+    const int hintLineH = int(15 * zy);
+    const int contentH = accentH + accentGap + titleLineH + titleGap +
+                         int(lines.size()) * lineH + bodyGap + buttonH +
+                         hintGap + hintLineH;
+    const int dw = min(W - 24, contentW + padX * 2);
+    const int dh = min(H - 24, padY * 2 + contentH);
+    const int dx = (W - dw) / 2, dy = (H - dh) / 2;
+
+    int cy = dy + padY;
+    const int accentY = cy;
+    cy += accentH + accentGap;
+    const int titleY = cy;
+    cy += titleLineH + titleGap;
+    const int bodyY = cy;
+    cy += int(lines.size()) * lineH + bodyGap;
+    const int buttonY = cy;
+    cy += buttonH + hintGap;
+    const int hintY = cy;
 
     button::Rect okButton;
     okButton.size(buttonW, buttonH)
@@ -178,7 +232,7 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
 
     button::Rect noButton, yesButton;
     noButton.size(buttonW, buttonH)
-        .move(dx + dw / 2 - buttonW - int(6 * zx), buttonY)
+        .move(dx + dw / 2 - buttonW - buttonGap / 2, buttonY)
         .textalign(CENTER_TEXT, CENTER_TEXT)
         .fontname(LGset::mainFontName.c_str())
         .fontsize(int(20 * zy), 0)
@@ -188,7 +242,7 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
         .textcolor(theme::text)
         .addtext(L"No");
     yesButton.size(buttonW, buttonH)
-        .move(dx + dw / 2 + int(6 * zx), buttonY)
+        .move(dx + dw / 2 + buttonGap / 2, buttonY)
         .textalign(CENTER_TEXT, CENTER_TEXT)
         .fontname(LGset::mainFontName.c_str())
         .fontsize(int(20 * zy), 0)
@@ -263,16 +317,15 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
                             int(16 * z), theme::shadow);
         draw::fillRoundRect(dx, dy, dw, dh, int(16 * z), theme::panelHi);
         draw::strokeRoundRect(dx, dy, dw, dh, int(16 * z), theme::border, 1);
-        draw::accentBar(dx + dw / 2 - int(20 * zx), dy + int(13 * zy),
-                        int(40 * zx), int(3 * zy), theme::primary);
+        draw::accentBar(dx + dw / 2 - int(20 * zx), accentY,
+                        int(40 * zx), accentH, theme::primary);
 
         settextjustify(CENTER_TEXT, TOP_TEXT);
         setcolor(theme::primary);
-        setfont(-int(25 * zy), 0, LGset::mainFontName.c_str());
-        xyprintf(dx + dw / 2, dy + int(20 * zy), L"%ls", title.c_str());
-        detail::drawLines(detail::splitLines(body), dx + dw / 2,
-                          dy + int(62 * zy), int(22 * zy), theme::text,
-                          int(17 * zy), true);
+        setfont(-titleFont, 0, LGset::mainFontName.c_str());
+        xyprintf(dx + dw / 2, titleY, L"%ls", title.c_str());
+        detail::drawLines(lines, dx + dw / 2, bodyY, lineH, theme::text,
+                          bodyFont, true);
 
         if (ask) {
             noButton.display();
@@ -283,14 +336,17 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
 
         settextjustify(CENTER_TEXT, TOP_TEXT);
         setcolor(theme::textMuted);
-        setfont(-int(13 * zy), 0, LGset::mainFontName.c_str());
-        xyprintf(dx + dw / 2, dy + dh - int(30 * zy),
-                 ask ? L"Enter / Esc  ·  Y / N" : L"Enter / Esc to close");
+        setfont(-hintFont, 0, LGset::mainFontName.c_str());
+        xyprintf(dx + dw / 2, hintY, L"%ls", hint.c_str());
         settextjustify(LEFT_TEXT, TOP_TEXT);
 
         delay_fps(60);
     }
 
+    // Restore the frame that was behind the dialog.  A caller may open another
+    // blocking prompt immediately (for example Game Over after surrender), and
+    // that prompt must not capture this dialog as its backdrop.
+    putimage(0, 0, background);
     delimage(background);
     delimage(scrim);
     flushmouse();

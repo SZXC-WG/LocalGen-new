@@ -4,9 +4,9 @@
 # both supported architectures with MinGW-w64.
 #
 # Constraints that shape this workflow:
-#   * ege/ is a submodule pinned to the EGE 24.04 SDK. Its static archives are
-#     built for the msvcrt-based MinGW-w64 ABI, so MSYS2's MINGW32/MINGW64
-#     environments are required; UCRT64/CLANG64 would mix C runtimes.
+#   * ege/ is a submodule pinned to the EGE 25.11 SDK. Its x86_64 archive uses
+#     the UCRT MinGW-w64 ABI (UCRT64); its i386 archive is MSVCRT-based
+#     (MINGW32). CLANG64 is not supported.
 #   * CMake must use "build" as its binary directory, because LocalGen.rc.in
 #     resolves ../img/* relative to it.
 #   * The C++ standard is pinned explicitly: the compiler default may be newer
@@ -49,13 +49,13 @@ jobs:
       matrix:
         include:
           - arch: x86_64
-            msystem: MINGW64
-            msystem_id: mingw64
-            pkg: mingw-w64-x86_64
-            extra_pkgs: mingw-w64-x86_64-make
+            msystem: UCRT64
+            msystem_id: ucrt64
+            pkg: mingw-w64-ucrt-x86_64
+            extra_pkgs: mingw-w64-ucrt-x86_64-make
             generator: MinGW Makefiles
             ptr: 8
-            ege_lib: mingw64/mingw-w64-gcc-8.1.0-x86_64
+            ege_lib: mingw64
             exe_format: pei-x86-64
           - arch: i386
             msystem: MINGW32
@@ -80,7 +80,7 @@ jobs:
 
       # Runs before MSYS2 is installed so a broken submodule state is reported
       # even if the toolchain setup cannot start.
-      - name: Verify EGE SDK (24.04)
+      - name: Verify EGE SDK (25.11)
         shell: bash
         run: |
           set -euo pipefail
@@ -92,15 +92,15 @@ jobs:
           lib="ege/lib/${{ matrix.ege_lib }}/libgraphics.a"
           echo "EGE version: ${version:-<none>}"
           echo "EGE archive: $lib"
-          if [ "$version" != "24.04" ]; then
-            echo "::error title=Unexpected EGE version::This project targets EGE 24.04, but the submodule provides '${version:-<unknown>}'."
+          if [ "$version" != "25.11" ]; then
+            echo "::error title=Unexpected EGE version::This project targets EGE 25.11, but the submodule provides '${version:-<unknown>}'."
             exit 1
           fi
           if [ ! -f "$lib" ]; then
             echo "::error title=EGE library missing::Expected $lib - run 'git submodule update --init --recursive'."
             exit 1
           fi
-          echo "OK: EGE 24.04 headers and the ${{ matrix.arch }} archive are present."
+          echo "OK: EGE 25.11 headers and the ${{ matrix.arch }} archive are present."
 
       - name: Set up MSYS2 (${{ matrix.msystem }})
         uses: msys2/setup-msys2@v2.34.0

@@ -23,7 +23,7 @@ configure_file(LocalGen.rc.in ${VERSIONINFO_OUTPUT_RC})
 set_source_files_properties(${VERSIONINFO_OUTPUT_RC} PROPERTIES LANGUAGE RC)
 
 # EGE (Easy Graphics Engine) is vendored as a git submodule pinned to the
-# 24.04 SDK, which ships prebuilt static libraries per architecture. Refresh
+# 25.11 SDK, which ships prebuilt static libraries per architecture. Refresh
 # it with:
 #   git submodule update --init --recursive
 # The SDK keeps one archive per target ABI, so the directory is chosen from the
@@ -34,7 +34,7 @@ set(EGE_ROOT "${CMAKE_SOURCE_DIR}/ege")
 
 if(NOT DEFINED EGE_LIB_DIR)
     if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-        set(EGE_LIB_DIR "${EGE_ROOT}/lib/mingw64/mingw-w64-gcc-8.1.0-x86_64")
+        set(EGE_LIB_DIR "${EGE_ROOT}/lib/mingw64")
     else()
         set(EGE_LIB_DIR "${EGE_ROOT}/lib/devcpp/32")
     endif()
@@ -50,8 +50,8 @@ endif()
 if(NOT EXISTS "${EGE_LIB_DIR}/libgraphics.a")
     message(FATAL_ERROR
         "EGE static library not found at ${EGE_LIB_DIR}/libgraphics.a.\n"
-        "The 24.04 SDK ships one prebuilt archive per target ABI: MinGW-w64\n"
-        "x86_64 under lib/mingw64/, i686 under lib/devcpp/32/. Check that the\n"
+        "The 25.11 SDK ships one prebuilt archive per target ABI: MinGW-w64\n"
+        "x86_64 (UCRT) under lib/mingw64/, i686 under lib/devcpp/32/. Check that the\n"
         "submodule is initialised, or point EGE_LIB_DIR at the right one:\n"
         "    git submodule update --init --recursive\n"
         "    cmake ... -DEGE_LIB_DIR=<path to the directory holding libgraphics.a>")

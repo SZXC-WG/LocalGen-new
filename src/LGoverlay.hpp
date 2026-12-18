@@ -311,7 +311,11 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
         if (done) break;
 
         putimage(0, 0, background);
-        ege::putimage_alphablend(nullptr, scrim, 0, 0, 128);
+        // EGE 25.11 uses premultiplied pixels by default and changed the final
+        // alphablend parameter to the source color type.  The scrim is an
+        // opaque image filled from theme::bgDeep, so use PRGB32 explicitly.
+        ege::putimage_alphablend(nullptr, scrim, 0, 0, 128,
+                                ege::COLORTYPE_PRGB32);
 
         draw::fillRoundRect(dx + int(2 * zx), dy + int(3 * zy), dw, dh,
                             int(16 * z), theme::shadow);

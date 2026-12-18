@@ -9,7 +9,7 @@
 
 Welcome to Local Generals.io, branch for ver. 5.
 
-This branch contains the source code of LocalGen Version 5. Its GUI is built with the [EGE Graphics library](https://xege.org) (v24.04), and the project builds as C++17 with MinGW-w64.
+This branch contains the source code of LocalGen Version 5. Its GUI is built with the [EGE Graphics library](https://xege.org) (v25.11), and the project builds as C++17 with MinGW-w64.
 
 > [!IMPORTANT]
 > **Version 5 is in maintenance mode.** LocalGen v6 — a cross-platform rewrite built with Qt 6.7+ and C++20 — is under active development on the [`master` branch](https://github.com/SZXC-WG/LocalGen-new/tree/master), with beta builds published on the [releases page](https://github.com/SZXC-WG/LocalGen-new/releases).
@@ -24,7 +24,7 @@ This branch contains the source code of LocalGen Version 5. Its GUI is built wit
 LocalGen v5 targets Windows and is built with [CMake](https://cmake.org/) 3.10+ and a C++17 MinGW-w64 toolchain.
 
 > [!IMPORTANT]
-> The prebuilt EGE static libraries target the MSVCRT-based MinGW-w64 ABI. Use a matching toolchain: with [MSYS2](https://www.msys2.org/), that means the **MINGW64** or **MINGW32** environment — **UCRT64** and **CLANG64** mix C runtimes and usually fail to link.
+> The EGE 25.11 prebuilt libraries use different MinGW-w64 runtimes per architecture: the x86_64 archive targets UCRT, so use the **UCRT64** environment in [MSYS2](https://www.msys2.org/); the i386 archive is the MSVCRT-based TDM-GCC build, so use **MINGW32**. Mixing runtimes (or using CLANG64) usually fails to link.
 
 ### Building through command lines
 
@@ -33,7 +33,7 @@ First, check your [MinGW-w64](https://mingw-w64.org) installation and make sure 
 Assuming you have cloned the project and switched to its directory in the terminal, initialize the EGE submodule:
 
 > [!IMPORTANT]
-> `ege/` is a git submodule pinned to the [EGE 24.04 SDK](https://github.com/x-ege/xege-sdk). Clone with `--recursive`, or fetch it afterwards, otherwise the EGE headers and the prebuilt `libgraphics.a` are missing:
+> `ege/` is a git submodule pinned to the [EGE 25.11 SDK](https://github.com/x-ege/xege-sdk). Clone with `--recursive`, or fetch it afterwards, otherwise the EGE headers and the prebuilt `libgraphics.a` are missing:
 >
 > ```bash
 > git submodule update --init --recursive

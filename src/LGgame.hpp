@@ -750,6 +750,10 @@ int GAME() {
             }
         }
         LGnotice::paint();
+        // EGE 25.11 no longer refreshes the window from mousemsg()/kbmsg().
+        // The main game loop has no delay_fps call, so explicitly flush the
+        // completed frame here (delay_ms(0) is non-delaying but does refresh).
+        delay_ms(0);
     }
     return 0;
 }

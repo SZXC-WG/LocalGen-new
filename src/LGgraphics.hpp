@@ -155,7 +155,8 @@ finishSelect:
         int nScreenWidth, nScreenHeight;
         nScreenWidth = GetSystemMetrics(SM_CXSCREEN);
         nScreenHeight = GetSystemMetrics(SM_CYSCREEN);
-        initgraph(1600 * windowData.zoomX, 900 * windowData.zoomY, RENDER_AUTO);
+        initgraph(1600 * windowData.zoomX, 900 * windowData.zoomY,
+                  RENDER_MANUAL);
     }
     setcaption((L"LocalGen v" + version.wstr() + L" by SZXC Work Group").c_str());
 }
@@ -1568,7 +1569,7 @@ void createMapPage() {
 
 void doMapSelect() {
     cleardevice();
-    setrendermode(RENDER_AUTO);
+    setrendermode(RENDER_MANUAL);
     const double zx = windowData.zoomX, zy = windowData.zoomY;
     const double z = min(zx, zy);
 

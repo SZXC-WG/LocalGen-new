@@ -258,7 +258,7 @@ inline Page::ctn_t::iterator Page::getItemIt(int _pos) {
 }
 
 inline __attribute__((always_inline)) void Page::run() {
-    for (; ege::is_run();) {
+    for (; ege::is_run(); ege::delay_fps(60)) {
         if (!windowIsVisible()) continue;  // maybe this is not true
         detect();
         // must be something here.

@@ -259,7 +259,6 @@ WelcomePageStartLabel:;
     xyprintf(330 * windowData.zoomX, 820 * windowData.zoomY, "version %ls (%d)",
              version.wstr().c_str(), VER_BUILD);
     button::Rect local, web, replay, createmap;
-    button::Rect donate;
     button::Circ settings, repo;
     const double z = min(windowData.zoomX, windowData.zoomY);
     auto styleMenu = [z](button::Rect& b) {
@@ -293,36 +292,6 @@ WelcomePageStartLabel:;
         .move(700 * windowData.zoomX, 465 * windowData.zoomY)
         .addtext(L"Map creator")
         .fontsize(38 * windowData.zoomY, 0)
-        .display();
-    donate.size(400 * windowData.zoomX, 44 * windowData.zoomY)
-        .move(1150 * windowData.zoomX, 815 * windowData.zoomY)
-        .addtext(L"Please donate to support us!")
-        .textalign(CENTER_TEXT, CENTER_TEXT)
-        .bgcolor(theme::panel)
-        .textcolor(theme::textMuted)
-        .fontname(LGset::mainFontName.c_str())
-        .fontsize(20 * windowData.zoomY, 0)
-        .radius(int(12 * z))
-        .frame(max(1, int(1 * z)))
-        .event([]() {
-            cleardevice();
-            PIMAGE donate_wc = newimage(), donate_ap = newimage();
-            getimage_pngfile(donate_wc, "img/donate_wechat.png");
-            getimage_pngfile(donate_ap, "img/donate_alipay.png");
-            images::zoom(donate_wc, 600 * windowData.zoomX,
-                         800 * windowData.zoomY);
-            images::zoom(donate_ap, 600 * windowData.zoomX,
-                         800 * windowData.zoomY);
-            putimage(100 * windowData.zoomX, 10 * windowData.zoomY, donate_wc);
-            putimage((100 + 800) * windowData.zoomX, 10 * windowData.zoomY,
-                     donate_ap);
-            xyprintf(800 * windowData.zoomX, 830 * windowData.zoomY,
-                     L"press any key to close...");
-            delimage(donate_wc);
-            delimage(donate_ap);
-            flushkey();
-            getkey();
-        })
         .display();
     settings.radius(50 * min(windowData.zoomX, windowData.zoomY))
         .move(1450 * windowData.zoomX, 150 * windowData.zoomY)
@@ -367,7 +336,6 @@ WelcomePageStartLabel:;
             web.detect(msg);
             replay.detect(msg);
             createmap.detect(msg);
-            donate.detect(msg);
             settings.detect(msg);
             repo.detect(msg);
             if (local.status == 2) {
@@ -386,16 +354,12 @@ WelcomePageStartLabel:;
                 action = 4;
                 break;
             }
-            if (donate.status == 2) {
+            if (settings.status == 2) {
                 action = 5;
                 break;
             }
-            if (settings.status == 2) {
-                action = 6;
-                break;
-            }
             if (repo.status == 2) {
-                action = 7;
+                action = 6;
                 break;
             }
         }
@@ -403,7 +367,6 @@ WelcomePageStartLabel:;
         web.display();
         replay.display();
         createmap.display();
-        donate.display();
         settings.display();
         repo.display();
         LGnotice::paint();
@@ -429,15 +392,10 @@ WelcomePageStartLabel:;
         }
         if (action == 5) {
             flushmouse();
-            donate.clickEvent();
-            goto WelcomePageStartLabel;
-        }
-        if (action == 6) {
-            flushmouse();
             settingsPage();
             goto WelcomePageStartLabel;
         }
-        if (action == 7) {
+        if (action == 6) {
             flushmouse();
             repo.clickEvent();
             repo.status = 1;

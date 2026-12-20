@@ -74,7 +74,8 @@ link_directories(${EGE_LIB_DIR})
 
 # add executable target
 add_executable(${TARGET_NAME} src/LGmain.cpp ${VERSIONINFO_OUTPUT_RC})
-target_link_libraries(${TARGET_NAME} -static -static-libgcc -mwindows graphics gdi32 gdiplus ws2_32)
+target_link_libraries(${TARGET_NAME} -static -static-libgcc -mwindows
+    graphics gdiplus gdi32 imm32 msimg32 ole32 oleaut32 winmm uuid ws2_32)
 
 # set cxx standard
 target_compile_features(${TARGET_NAME} PRIVATE cxx_std_17)

@@ -24,7 +24,7 @@ This branch contains the source code of LocalGen Version 5. Its GUI is built wit
 LocalGen v5 targets Windows and is built with [CMake](https://cmake.org/) 3.10+ and a C++17 MinGW-w64 toolchain.
 
 > [!IMPORTANT]
-> The EGE 25.11 prebuilt libraries use different MinGW-w64 ABI profiles per architecture: the x86_64 archive targets UCRT, so use the **UCRT64** environment in [MSYS2](https://www.msys2.org/); the i386 archive is built with TDM-GCC's SJLJ multilib toolchain, so use a 64-bit MinGW multilib compiler with `-m32` as described in the [EGE build guide](https://github.com/x-ege/xege/blob/master/BUILD.md) (`CC="gcc -m32"`, `CXX="g++ -m32"`, e.g. TDM-GCC-64). A native i686 GCC with DWARF exceptions cannot link the i386 archive.
+> The EGE 25.11 x86_64 archive targets UCRT, so use the **UCRT64** environment in [MSYS2](https://www.msys2.org/). This branch's CI builds x86_64 only; for 32-bit builds EGE requires building a matching library from source as described in the [EGE build guide](https://github.com/x-ege/xege/blob/master/BUILD.md).
 
 ### Building through command lines
 
@@ -73,7 +73,7 @@ There is the [CMake Tools](https://marketplace.visualstudio.com/items?itemName=m
 
 ## Continuous integration
 
-The [`MinGW Build`](.github/workflows/build.yml) workflow builds both supported architectures (x86_64 and i386) on every push to `v5.0` and on pull requests targeting it; documentation-only changes (`*.md`, `docs/**`) are skipped. Successful runs publish `LGen-windows-x86_64` and `LGen-windows-i386` artifacts containing `LGen.exe`, `LICENSE`, `font/`, `maps/` and `sound/`.
+The [`MinGW Build`](.github/workflows/build.yml) workflow builds x86_64 on every push to `v5.0` and on pull requests targeting it; documentation-only changes (`*.md`, `docs/**`) are skipped. Successful runs publish the `LGen-windows-x86_64` artifact containing `LGen.exe`, `LICENSE`, `font/`, `maps/` and `sound/`.
 
 ## Contributing
 

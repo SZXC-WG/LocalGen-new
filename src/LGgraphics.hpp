@@ -61,7 +61,8 @@ void inputMapData(int a, int b, int c, int d) {
 void initWindowSize() {
     initgraph(800, 600, INIT_RENDERMANUAL | INIT_UNICODE);
     ege_enable_aa(true, nullptr);
-    setcaption((L"LocalGen v" + version.wstr() + L" Window Size Selection").c_str());
+    setcaption(
+        (L"LocalGen v" + version.wstr() + L" Window Size Selection").c_str());
     setbkcolor(bgColor);
     setbkcolor_f(bgColor);
     bool changeMade = true;
@@ -82,8 +83,7 @@ void initWindowSize() {
                        getheight(iconImg));
     setfont(20, 0, "Lucida Fax");
     xyprintf(500 + getwidth(iconImg) / 2, 10 + getheight(iconImg) + 20 / 2 + 10,
-             L"version %d.%d.%d (build %d)", VER_MAJOR, VER_MINOR, VER_PATCH,
-             VER_BUILD);
+             L"version %ls (%d)", version.wstr().c_str(), VER_BUILD);
     delimage(iconImg);
     setfont(50, 0, LGset::mainFontName.c_str());
     setcolor(mainColor);
@@ -158,7 +158,7 @@ finishSelect:
         initgraph(1600 * windowData.zoomX, 900 * windowData.zoomY,
                   RENDER_MANUAL);
     }
-    setcaption((L"LocalGen v" + version.wstr() + L" by SZXC Work Group").c_str());
+    setcaption((L"LocalGen v" + version.wstr()).c_str());
 }
 
 void initname() {
@@ -256,9 +256,8 @@ WelcomePageStartLabel:;
     xyprintf(330 * windowData.zoomX, 755 * windowData.zoomY,
              "a local & online board game");
     setfont(zoomY(22), 0, "Lucida Fax");
-    xyprintf(330 * windowData.zoomX, 820 * windowData.zoomY,
-             "version %d.%d.%d (build %d)", VER_MAJOR, VER_MINOR, VER_PATCH,
-             VER_BUILD);
+    xyprintf(330 * windowData.zoomX, 820 * windowData.zoomY, "version %ls (%d)",
+             version.wstr().c_str(), VER_BUILD);
     button::Rect local, web, replay, createmap;
     button::Rect donate;
     button::Circ settings, repo;
@@ -676,8 +675,7 @@ void localOptions() {
     auto cardY = [](int i) { return ((i - 1) / 5 * 158 + 100); };
     for (int i = 1; i <= mapNum; ++i) {
         mapbut[i]
-            .size(int(cardW * windowData.zoomX),
-                  int(cardH * windowData.zoomY))
+            .size(int(cardW * windowData.zoomX), int(cardH * windowData.zoomY))
             .bgcolor(theme::panel)
             .textcolor(theme::text)
             .radius(int(14 * z))
@@ -704,9 +702,9 @@ void localOptions() {
                 msg.y < top * windowData.zoomY ||
                 msg.y > 900 * windowData.zoomY)
                 continue;
-            int id = int((msg.y / windowData.zoomY - top - shiftval) / rowH) *
-                         5 +
-                     int((msg.x / windowData.zoomX - 50) / colW) + 1;
+            int id =
+                int((msg.y / windowData.zoomY - top - shiftval) / rowH) * 5 +
+                int((msg.x / windowData.zoomX - 50) / colW) + 1;
             if (id < 1 || id > mapNum) continue;
             if (msg.is_left() && msg.is_down()) {
                 mapbut[id].status = 2;
@@ -743,13 +741,12 @@ void localOptions() {
                      mi.engname.c_str());
             setcolor(theme::border);
             setlinewidth(1);
-            line(x + int(16 * windowData.zoomX),
-                 y + int(63 * windowData.zoomY),
+            line(x + int(16 * windowData.zoomX), y + int(63 * windowData.zoomY),
                  x + w - int(16 * windowData.zoomX),
                  y + int(63 * windowData.zoomY));
             setcolor(theme::textMuted);
-            const wstring gen = ~mi.generalcnt ? to_wstring(mi.generalcnt)
-                                               : wstring(L"2~12");
+            const wstring gen =
+                ~mi.generalcnt ? to_wstring(mi.generalcnt) : wstring(L"2~12");
             const wstring plain =
                 ~mi.plaincnt ? to_wstring(mi.plaincnt) : wstring(L"?");
             const wstring city =
@@ -768,8 +765,8 @@ void localOptions() {
             xyprintf(cx, sy + int(21 * windowData.zoomY),
                      L"CITY %ls  ·  MTN %ls", city.c_str(), mount.c_str());
             xyprintf(cx, sy + int(42 * windowData.zoomY),
-                     L"SWAMP %ls  ·  SIZE %ls×%ls", swamp.c_str(),
-                     hgt.c_str(), wid.c_str());
+                     L"SWAMP %ls  ·  SIZE %ls×%ls", swamp.c_str(), hgt.c_str(),
+                     wid.c_str());
             settextjustify(LEFT_TEXT, TOP_TEXT);
         }
 
@@ -777,8 +774,8 @@ void localOptions() {
         setfillcolor(bgColor);
         bar(0, 0, int(1600 * windowData.zoomX), int(top * windowData.zoomY));
         const double zx = windowData.zoomX, zy = windowData.zoomY;
-        draw::accentBar(int(50 * zx), int(29 * zy), int(5 * zx),
-                        int(38 * zy), theme::primary);
+        draw::accentBar(int(50 * zx), int(29 * zy), int(5 * zx), int(38 * zy),
+                        theme::primary);
         setcolor(theme::text);
         setfont(-int(35 * zy), 0, LGset::mainFontName.c_str());
         settextjustify(LEFT_TEXT, TOP_TEXT);
@@ -859,8 +856,8 @@ void webOptions() {
         }
 
         cleardevice();
-        draw::accentBar(int(60 * zx), int(36 * zy), int(5 * zx),
-                        int(36 * zy), theme::primary);
+        draw::accentBar(int(60 * zx), int(36 * zy), int(5 * zx), int(36 * zy),
+                        theme::primary);
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
         setfont(-int(37 * zy), 0, LGset::mainFontName.c_str());
@@ -920,9 +917,9 @@ void webOptions() {
                 msg.y < top * windowData.zoomY ||
                 msg.y > 900 * windowData.zoomY)
                 continue;
-            int id = int((msg.y / windowData.zoomY - top - shiftval) / rowH) *
-                         5 +
-                     int((msg.x / windowData.zoomX - 50) / colW) + 1;
+            int id =
+                int((msg.y / windowData.zoomY - top - shiftval) / rowH) * 5 +
+                int((msg.x / windowData.zoomX - 50) / colW) + 1;
             if (id < 1 || id > mapNum) continue;
             if (msg.is_left() && msg.is_down()) {
                 mapbut[id].status = 2;
@@ -959,13 +956,12 @@ void webOptions() {
                      mi.engname.c_str());
             setcolor(theme::border);
             setlinewidth(1);
-            line(x + int(16 * windowData.zoomX),
-                 y + int(63 * windowData.zoomY),
+            line(x + int(16 * windowData.zoomX), y + int(63 * windowData.zoomY),
                  x + w - int(16 * windowData.zoomX),
                  y + int(63 * windowData.zoomY));
             setcolor(theme::textMuted);
-            const wstring gen = ~mi.generalcnt ? to_wstring(mi.generalcnt)
-                                               : wstring(L"2~12");
+            const wstring gen =
+                ~mi.generalcnt ? to_wstring(mi.generalcnt) : wstring(L"2~12");
             const wstring plain =
                 ~mi.plaincnt ? to_wstring(mi.plaincnt) : wstring(L"?");
             const wstring city =
@@ -984,24 +980,23 @@ void webOptions() {
             xyprintf(cx, sy + int(21 * windowData.zoomY),
                      L"CITY %ls  ·  MTN %ls", city.c_str(), mount.c_str());
             xyprintf(cx, sy + int(42 * windowData.zoomY),
-                     L"SWAMP %ls  ·  SIZE %ls×%ls", swamp.c_str(),
-                     hgt.c_str(), wid.c_str());
+                     L"SWAMP %ls  ·  SIZE %ls×%ls", swamp.c_str(), hgt.c_str(),
+                     wid.c_str());
             settextjustify(LEFT_TEXT, TOP_TEXT);
         }
 
         // Redraw the header over cards that scroll underneath it.
         setfillcolor(bgColor);
         bar(0, 0, int(1600 * windowData.zoomX), int(top * windowData.zoomY));
-        draw::accentBar(int(50 * zx), int(29 * zy), int(5 * zx),
-                        int(38 * zy), theme::primary);
+        draw::accentBar(int(50 * zx), int(29 * zy), int(5 * zx), int(38 * zy),
+                        theme::primary);
         setcolor(theme::text);
         setfont(-int(35 * zy), 0, LGset::mainFontName.c_str());
         settextjustify(LEFT_TEXT, TOP_TEXT);
         xyprintf(int(66 * zx), int(23 * zy), "Map library");
         setcolor(theme::textMuted);
         setfont(-int(16 * zy), 0, LGset::mainFontName.c_str());
-        xyprintf(int(67 * zx), int(66 * zy),
-                 "Choose a map to host a game");
+        xyprintf(int(67 * zx), int(66 * zy), "Choose a map to host a game");
         settextjustify(RIGHT_TEXT, TOP_TEXT);
         xyprintf(int(1550 * zx), int(38 * zy),
                  L"Scroll to browse  ·  Click to play");
@@ -1021,7 +1016,6 @@ void webOptions() {
     ret = LGserver::GAME();
     return;
 }
-
 
 void replayPage() {
     cleardevice();
@@ -1149,7 +1143,8 @@ void replayPage() {
             char s[101] = {};
             jumpbox.gettext(sizeof(s) - 1, s);
             int toTurn = atoi(s);
-            if (s[0] != '\0' && toTurn >= 0 && toTurn <= LGreplay::rreplay.totTurn)
+            if (s[0] != '\0' && toTurn >= 0 &&
+                toTurn <= LGreplay::rreplay.totTurn)
                 LGreplay::rreplay.gotoTurn(toTurn);
         }
         cleardevice();
@@ -1230,10 +1225,8 @@ void createMapPage() {
     {
         const int stepX = int(blockWidth + zoomX(2));
         const int stepY = int(blockHeight + zoomY(2));
-        windowData.maplocX =
-            (scrw - (mapW * stepX - int(zoomX(2)))) / 2;
-        windowData.maplocY =
-            (scrh - (mapH * stepY - int(zoomY(2)))) / 2;
+        windowData.maplocX = (scrw - (mapW * stepX - int(zoomX(2)))) / 2;
+        windowData.maplocY = (scrh - (mapH * stepY - int(zoomY(2)))) / 2;
     }
     printMap(1048575, {-1, -1});
     createOptions(0, scrh / 2 - zoomY(140));
@@ -1334,9 +1327,8 @@ void createMapPage() {
                                     file = fopen(("maps/" + ss + ".lg").c_str(),
                                                  "r");
                                     if (!file) {
-                                        LGnotice::toast(
-                                            L"MAP NOT FOUND",
-                                            L"Map not found!", 3);
+                                        LGnotice::toast(L"MAP NOT FOUND",
+                                                        L"Map not found!", 3);
                                         LGnotice::paint();
                                         continue;
                                     }
@@ -1541,25 +1533,25 @@ void createMapPage() {
         xyprintf(scrw / 2 + zoomX(185), zoomY(25), "+");
         const int footerX = scrw / 2 - int(zoomX(155));
         const int footerY = scrh - int(zoomY(70));
-        draw::fillRoundRect(footerX, footerY, int(zoomX(310)),
-                            int(zoomY(60)), mcRadius, theme::panel);
-        draw::strokeRoundRect(footerX, footerY, int(zoomX(310)),
-                              int(zoomY(60)), mcRadius, theme::border, 1);
+        draw::fillRoundRect(footerX, footerY, int(zoomX(310)), int(zoomY(60)),
+                            mcRadius, theme::panel);
+        draw::strokeRoundRect(footerX, footerY, int(zoomX(310)), int(zoomY(60)),
+                              mcRadius, theme::border, 1);
         setcolor(theme::bg);
         setfont(zoomY(40), 0, LGset::mainFontName.c_str());
         const int saveX = scrw / 2 - int(zoomX(145));
         const int buttonY = scrh - int(zoomY(60));
-        draw::fillRoundRect(saveX, buttonY, int(zoomX(140)),
-                            int(zoomY(40)), mcRadius, theme::primary);
-        draw::strokeRoundRect(saveX, buttonY, int(zoomX(140)),
-                              int(zoomY(40)), mcRadius, theme::border, 1);
+        draw::fillRoundRect(saveX, buttonY, int(zoomX(140)), int(zoomY(40)),
+                            mcRadius, theme::primary);
+        draw::strokeRoundRect(saveX, buttonY, int(zoomX(140)), int(zoomY(40)),
+                              mcRadius, theme::border, 1);
         setcolor(theme::bg);
         xyprintf(scrw / 2 - zoomX(75), scrh - zoomY(40), "Save map");
         const int loadX = scrw / 2 + int(zoomX(5));
-        draw::fillRoundRect(loadX, buttonY, int(zoomX(140)),
-                            int(zoomY(40)), mcRadius, theme::primary);
-        draw::strokeRoundRect(loadX, buttonY, int(zoomX(140)),
-                              int(zoomY(40)), mcRadius, theme::border, 1);
+        draw::fillRoundRect(loadX, buttonY, int(zoomX(140)), int(zoomY(40)),
+                            mcRadius, theme::primary);
+        draw::strokeRoundRect(loadX, buttonY, int(zoomX(140)), int(zoomY(40)),
+                              mcRadius, theme::border, 1);
         setcolor(theme::bg);
         xyprintf(scrw / 2 + zoomX(75), scrh - zoomY(40), "Load map");
         settextjustify(LEFT_TEXT, TOP_TEXT);
@@ -1630,10 +1622,10 @@ void doMapSelect() {
                 heiinput.gettext(sizeof(hs), hs);
                 widinput.gettext(sizeof(ws), ws);
                 int nh, nw;
-                const bool hOK = sscanf(hs, "%d", &nh) == 1 &&
-                                 nh >= 1 && nh <= MAX_EDIT_MAP_SIZE;
-                const bool wOK = sscanf(ws, "%d", &nw) == 1 &&
-                                 nw >= 1 && nw <= MAX_EDIT_MAP_SIZE;
+                const bool hOK = sscanf(hs, "%d", &nh) == 1 && nh >= 1 &&
+                                 nh <= MAX_EDIT_MAP_SIZE;
+                const bool wOK = sscanf(ws, "%d", &nw) == 1 && nw >= 1 &&
+                                 nw <= MAX_EDIT_MAP_SIZE;
                 if (!hOK || !wOK) {
                     error = L"Height and width must be between 1 and 100.";
                 } else if (mapSelected == MAP_CITY_ID) {
@@ -1733,8 +1725,7 @@ void doMapSelect() {
             if (!error.empty()) {
                 setcolor(theme::danger);
                 setfont(-int(19 * zy), 0, LGset::mainFontName.c_str());
-                xyprintf(int(770 * zx), int(498 * zy), L"%ls",
-                         error.c_str());
+                xyprintf(int(770 * zx), int(498 * zy), L"%ls", error.c_str());
             }
             nextButton.display();
             heiinput.drawThemeBorder();
@@ -1813,14 +1804,20 @@ void paintMapPreview(PIMAGE img, int w, int h, int counts[8]) {
                 c = playerInfo[cell.player].color;
             else {
                 switch (t) {
-                    case 0: c = theme::mix(theme::panel, theme::text, 62); break;
-                    case 1: c = theme::mix(theme::panel, theme::success, 150); break;
+                    case 0:
+                        c = theme::mix(theme::panel, theme::text, 62);
+                        break;
+                    case 1:
+                        c = theme::mix(theme::panel, theme::success, 150);
+                        break;
                     case 2: c = theme::textMuted; break;
                     case 3: c = theme::primary; break;
                     case 4: c = theme::warning; break;
-                    case 5: c = theme::mix(theme::warning, theme::panel, 110); break;
-                    case 6: c = theme::primaryHi; break;
-                    case 7: c = theme::primaryLo; break;
+                    case 5:
+                        c = theme::mix(theme::warning, theme::panel, 110);
+                        break;
+                    case 6:  c = theme::primaryHi; break;
+                    case 7:  c = theme::primaryLo; break;
                     default: c = theme::border; break;
                 }
             }
@@ -1877,8 +1874,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
         int colNum = (i - 2) % 8;
         plCntBox[i]
             .size(chipW, chipH)
-            .move(int((62 + 76 * colNum) * zx),
-                  int((175 + 54 * rowNum) * zy))
+            .move(int((62 + 76 * colNum) * zx), int((175 + 54 * rowNum) * zy))
             .textalign(CENTER_TEXT, CENTER_TEXT)
             .fontname(LGset::mainFontName.c_str())
             .fontsize(int(24 * zy), 0)
@@ -1921,8 +1917,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
             .fontname(LGset::mainFontName.c_str())
             .fontsize(int(22 * zy), 0)
             .size(int(158 * zx), int(54 * zy))
-            .move(int((820 + 170 * colNum) * zx),
-                  int((186 + 70 * rowNum) * zy))
+            .move(int((820 + 170 * colNum) * zx), int((186 + 70 * rowNum) * zy))
             .radius(int(12 * z));
         checkBox[i].enableButtonShadow = false;
         checkBox[i].enableTextShadow = false;
@@ -2023,11 +2018,9 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
                                 thumbW + int(8 * zx), thumbH + int(8 * zy),
                                 int(9 * z), theme::bg, nullptr);
             ege::putimage(nullptr, thumbX, thumbY, previewImg);
-            draw::strokeRoundRect(thumbX - int(3 * zx),
-                                  thumbY - int(3 * zy),
-                                  thumbW + int(6 * zx),
-                                  thumbH + int(6 * zy), int(8 * z), theme::border,
-                                  1);
+            draw::strokeRoundRect(thumbX - int(3 * zx), thumbY - int(3 * zy),
+                                  thumbW + int(6 * zx), thumbH + int(6 * zy),
+                                  int(8 * z), theme::border, 1);
         } else {
             draw::fillRoundRect(thumbX, thumbY, thumbW, thumbH, int(8 * z),
                                 theme::panel, nullptr);
@@ -2051,10 +2044,11 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
         setcolor(theme::text);
         setfont(-int(20 * zy), 0, LGset::mainFontName.c_str());
         xyprintf(int(217 * zx), int(683 * zy),
-                 L"General %d   Plain %d   City %d   Mountain %d",
-                 tileCount[3], tileCount[0], tileCount[4], tileCount[2]);
+                 L"General %d   Plain %d   City %d   Mountain %d", tileCount[3],
+                 tileCount[0], tileCount[4], tileCount[2]);
         xyprintf(int(217 * zx), int(717 * zy),
-                 L"Swamp %d   Desert %d   Lookout %d   Observatory %d   Size %d × %d",
+                 L"Swamp %d   Desert %d   Lookout %d   Observatory %d   Size "
+                 L"%d × %d",
                  tileCount[1], tileCount[5], tileCount[6], tileCount[7], shownH,
                  shownW);
         setcolor(theme::textMuted);
@@ -2063,16 +2057,17 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
             xyprintf(int(217 * zx), int(748 * zy),
                      "Procedural map preview, generated from your settings.");
 
-        draw::accentBar(int(62 * zx), int(36 * zy), int(5 * zx),
-                        int(36 * zy), theme::primary);
+        draw::accentBar(int(62 * zx), int(36 * zy), int(5 * zx), int(36 * zy),
+                        theme::primary);
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
         setfont(-int(37 * zy), 0, LGset::mainFontName.c_str());
         xyprintf(int(80 * zx), int(24 * zy), "Match setup");
         setcolor(theme::textMuted);
         setfont(-int(17 * zy), 0, LGset::mainFontName.c_str());
-        xyprintf(int(81 * zx), int(68 * zy),
-                 "Choose players, speed and visibility before the game starts.");
+        xyprintf(
+            int(81 * zx), int(68 * zy),
+            "Choose players, speed and visibility before the game starts.");
 
         setcolor(theme::primary);
         setfont(-int(18 * zy), 0, LGset::mainFontName.c_str());
@@ -2109,7 +2104,8 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
         setcolor(theme::textMuted);
         setfont(-int(16 * zy), 0, LGset::mainFontName.c_str());
         xyprintf(int(62 * zx), int(816 * zy),
-                 "Select the number of players and the visibility, then press Start game.");
+                 "Select the number of players and the visibility, then press "
+                 "Start game.");
 
         for (int i = 2; i <= 16; ++i) {
             const bool selected = i == plCnt;
@@ -2127,7 +2123,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
                 .bgcolor(on ? pc : theme::panel)
                 .textcolor(on ? theme::onColor(pc) : theme::text)
                 .framecolor(false, on ? theme::primaryHi
-                                       : theme::mix(theme::border, pc, 80));
+                                      : theme::mix(theme::border, pc, 80));
             checkBox[i].display();
         }
         const bool all = cheatCode == 1048575;
@@ -2229,9 +2225,10 @@ void initPages() {
     tmp.locX = zoomX(100);
     tmp.locY = zoomY(80);
     tmp.downLoc();
-    tmp.info.lText->push_back(text::Single(
-        theme::textMuted, L"Tune rules and modifiers. Press Esc to save and return.",
-        LGset::mainFontName, -zoomY(18), 0));
+    tmp.info.lText->push_back(
+        text::Single(theme::textMuted,
+                     L"Tune rules and modifiers. Press Esc to save and return.",
+                     LGset::mainFontName, -zoomY(18), 0));
     p_settings.addItem(tmp);
     tmp.iType = page::ItemType::CHKBOX_RECT_WITH_TEXT;
     tmp.info.cBText = new checkbox::RectWithText;
@@ -2372,8 +2369,7 @@ void initPages() {
     tmp.info.cBText->bgColor = LGGraphics::bgColor;
     tmp.info.cBText->boxText.push_back(
         text::Single(theme::textMuted, L"City-State (unavailable)",
-                     LGset::mainFontName,
-                     -zoomY(20), 0));
+                     LGset::mainFontName, -zoomY(20), 0));
     tmp.info.cBText->checkBox.size(zoomX(20), zoomY(20))
         .frame(2)
         .variable(&LGset::modifier::CityState)

@@ -21,8 +21,9 @@ typedef std::uint16_t count_t;
 #define VER_MAJOR 4
 #define VER_MINOR 4
 #define VER_PATCH 0
-#define VER_TYPE BuildType::Dev
-#define VER_COUNT 0
+#define VER_TYPE BuildType::Beta
+#define VER_COUNT 1
+
 #define VER_BUILD 3171
 
 inline std::string buildStr(BuildType type = BuildType::Dev,

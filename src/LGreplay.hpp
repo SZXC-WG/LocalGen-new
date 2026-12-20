@@ -102,7 +102,17 @@ inline void setModifierBits(int bits) {
 }
 
 WReplay::WReplay(string Fname) { Filename = Fname; }
+WReplay::~WReplay() {
+    if (file) {
+        fclose(file);
+        file = nullptr;
+    }
+}
 void WReplay::initReplay(string Fname) {
+    if (file) {
+        fclose(file);
+        file = nullptr;
+    }
     recording = LGset::gameMode == 0;
     if (!recording) return;
     Filename =
@@ -110,23 +120,33 @@ void WReplay::initReplay(string Fname) {
         std::to_string(
             std::chrono::system_clock::now().time_since_epoch().count()) +
         ".lgr";
-    file = fopen(Filename.c_str(), "w");
+    file = fopen(Filename.c_str(), "wb");
+    if (!file) {
+        recording = false;
+        return;
+    }
     string info = "";
     info += ntoc(REPLAY_VERSION);
     info += ntoc(LGgame::playerCnt);
     info += ntos(mapH, 2);
     info += ntos(mapW, 2);
     info += ntos(modifierBits(), 2);
-    fprintf(file, info.c_str());
     for (int i = 1; i <= mapH; ++i)
-        for (int j = 1; j <= mapW; ++j)
-            fprintf(file, zipBlock(gameMap[i][j]).c_str());
+        for (int j = 1; j <= mapW; ++j) info += zipBlock(gameMap[i][j]);
+    fwrite(info.data(), 1, info.size(), file);
+    fflush(file);
 }
 void WReplay::newTurn() {
-    if (recording) fprintf(file, "_");
+    if (recording) {
+        fputc('_', file);
+        fflush(file);
+    }
 }
 void WReplay::newMove(Movement mov) {
-    if (recording) fprintf(file, mov.zip().c_str());
+    if (recording) {
+        string data = mov.zip();
+        fwrite(data.data(), 1, data.size(), file);
+    }
 }
 
 string ts(int x) {
@@ -137,9 +157,7 @@ string ts(int x) {
     }
     return s;
 }
-Block readBlock(FILE* fp) {
-    char readBuf[6];
-    fread(readBuf, 1, 6, fp);
+Block decodeBlock(char* readBuf) {
     Block B;
     B.lit = cton(readBuf[0]) >> 3;
     B.type = cton(readBuf[0]) & 7;
@@ -150,135 +168,180 @@ Block readBlock(FILE* fp) {
     B.army = ston(readBuf + 2, 4) * nega;
     return B;
 }
+Block readBlock(FILE* fp) {
+    char readBuf[6];
+    fread(readBuf, 1, 6, fp);
+    return decodeBlock(readBuf);
+}
+bool replayChar(char c) {
+    return ('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z') ||
+           ('0' <= c && c <= '9') || c == '+' || c == '/';
+}
 int QwQ(Movement mov) {
     if (!LGgame::checkMove(mov.move)) LGgame::inlineMove.push_back(mov.move);
     return 0;
-}
-void replayMap::download() {
-    for (int i = 1; i <= mapH; ++i)
-        for (int j = 1; j <= mapW; ++j) rMap[i][j] = gameMap[i][j];
-    for (int i = 1; i <= LGgame::playerCnt; ++i) alive[i] = LGgame::isAlive[i];
-}
-void replayMap::upload() {
-    for (int i = 1; i <= mapH; ++i)
-        for (int j = 1; j <= mapW; ++j) gameMap[i][j] = rMap[i][j];
-    for (int i = 1; i <= LGgame::playerCnt; ++i) LGgame::isAlive[i] = alive[i];
 }
 RReplay::RReplay(string Fname) { Filename = Fname; }
 void RReplay::resetGame() {
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j) gameMap[i][j] = startMap[i][j];
-    for (int i = 1; i <= LGgame::playerCnt; ++i) LGgame::isAlive[i] = 1;
+    for (auto& stats : LGgame::gameStats) stats.clear();
+    for (int i = 1; i <= LGgame::playerCnt; ++i) {
+        LGgame::isAlive[i] = 1;
+        lastTurn[i] = startGenCoo[i];
+        LGgame::playerCoo[i] = startGenCoo[i];
+        LGgame::playerFocus[i] = startGenCoo[i];
+        LGgame::genCoo[i] = startGenCoo[i];
+    }
+    curTurn = 0;
     LGgame::curTurn = 0;
     LGgame::inlineMove.clear();
     LGgame::statistics();
 }
-bool RReplay::_nextTurn() {
+bool RReplay::nextTurn() {
+    if (curTurn >= totTurn) return false;
     LGgame::updateMap();
     curTurn = LGgame::curTurn;
-    while (1) {
-        if (fread(readBuf, 1, 1, file) != 1) return 1;
-        ++seekPos;
-        if (readBuf[0] == '_') break;
-        fread(readBuf + 1, 1, 8, file);
-        seekPos += 8;
-        QwQ(readMove(readBuf));
+    if (curTurn < 1 || curTurn > totTurn) return false;
+
+    const int begin = turnPos[curTurn - 1] + 1;
+    const int end = curTurn < totTurn ? turnPos[curTurn] : replaySize;
+    if ((end - begin) % 9 != 0) return false;
+    if (fseek(file, begin, SEEK_SET) != 0) return false;
+    char moveBuf[9];
+    for (int pos = begin; pos < end; pos += 9) {
+        if (fread(moveBuf, 1, 9, file) != 9) return false;
+        QwQ(readMove(moveBuf));
     }
     LGgame::flushMove();
     LGgame::statistics();
-    return 0;
+    LGgame::applyElimination();
+    return true;
 }
-int RReplay::nextTurn() {
-    if (curTurn == totTurn) return 1;
-    LGgame::updateMap();
-    curTurn = LGgame::curTurn;
-    fseek(file, 1, SEEK_CUR);
-    ++seekPos;
-    while (seekPos < turnPos[curTurn]) {
-        fread(readBuf, 1, 9, file);
-        seekPos += 9;
-        QwQ(readMove(readBuf));
-    }
-    LGgame::flushMove();
-    LGgame::statistics();
-    return 0;
-}
-void RReplay::gotoTurn(int turnid) {
-    if (turnid < 0 || turnid > totTurn) return;
-    // if(turnid==0) {
-    // 	resetGame();
-    // 	return;
-    // }
-    curTurn = 0;
-    seekPos = turnPos[curTurn];
-    fseek(file, seekPos, SEEK_SET);
+bool RReplay::gotoTurn(int turnid) {
+    if (turnid < 0 || turnid > totTurn) return false;
     resetGame();
-    while (curTurn < turnid) nextTurn();
+    while (curTurn < turnid)
+        if (!nextTurn()) return false;
+    return true;
 }
-int RReplay::preTurn() {
-    if (curTurn == 0) return 1;
-    gotoTurn(curTurn - 1);
-    return 0;
+bool RReplay::preTurn() {
+    if (curTurn == 0) return false;
+    return gotoTurn(curTurn - 1);
 }
-void RReplay::initReplay(string Fname) {
-    LGgame::inReplay = true;
+bool RReplay::initReplay(string Fname) {
+    if (file) {
+        fclose(file);
+        file = nullptr;
+    }
     Filename = Fname + ".lgr";
-    file = fopen(Filename.c_str(), "r");
+    file = fopen(Filename.c_str(), "rb");
     if (!file) {
         LGnotice::alert(L"REPLAY ERROR", L"No such replay file!");
-        closegraph();
-        exit(0);
+        return false;
     }
-    seekPos = 0;
-    fseek(file, 0, SEEK_SET);
-    fread(readBuf, 1, 8, file);
-    seekPos += 8;
-    if (ston(readBuf, 1) != REPLAY_VERSION) {
-        LGnotice::alert(L"REPLAY ERROR", L"Unsupported replay version!");
+    auto fail = [&](const wchar_t* message) {
         fclose(file);
-        closegraph();
-        exit(0);
-    }
+        file = nullptr;
+        LGnotice::alert(L"REPLAY ERROR", message);
+        return false;
+    };
+    char readBuf[8];
+    if (fread(readBuf, 1, 8, file) != 8)
+        return fail(L"Corrupted replay file!");
+    for (char c : readBuf)
+        if (!replayChar(c)) return fail(L"Corrupted replay file!");
+    if (ston(readBuf, 1) != REPLAY_VERSION)
+        return fail(L"Unsupported replay version!");
     LGgame::playerCnt = ston(readBuf + 1, 1);
     mapH = ston(readBuf + 2, 2);
     mapW = ston(readBuf + 4, 2);
-    setModifierBits(ston(readBuf + 6, 2));
     if (LGgame::playerCnt < 1 || LGgame::playerCnt > MAX_PLAYERS ||
         mapH < 1 || mapH > MAX_MAP_SIZE || mapW < 1 || mapW > MAX_MAP_SIZE) {
-        LGnotice::alert(L"REPLAY ERROR", L"Corrupted replay file!");
-        fclose(file);
-        closegraph();
-        exit(0);
+        return fail(L"Corrupted replay file!");
     }
-    for (int i = 1; i <= mapH; ++i)
-        for (int j = 1; j <= mapW; ++j)
-            gameMap[i][j] = readBlock(file), seekPos += 6;
-    for (int i = 1; i <= mapH; ++i)
-        for (int j = 1; j <= mapW; ++j) startMap[i][j] = gameMap[i][j];
-    for (int i = 1; i <= mapH; ++i)
-        for (int j = 1; j <= mapW; ++j)
-            if (gameMap[i][j].type == 3)
-                LGgame::genCoo[gameMap[i][j].player] = coordS(i, j);
-    totTurn = 0;
-    curTurn = 0;
-    midStates.clear();
-    replayMap rmap;
-    rmap.download();
-    midStates.push_back(rmap);
-    while (totTurn < MAX_REPLAY_TURNS) {
-        turnPos[totTurn++] = seekPos - 1;
-        if (_nextTurn()) break;
-        if (totTurn % 100 == 0) {
-            replayMap nrmap;
-            nrmap.download();
-            midStates.push_back(nrmap);
+
+    for (auto& gen : startGenCoo) gen = coordS{0, 0};
+    bool hasGen[64] = {};
+    for (int i = 1; i <= mapH; ++i) {
+        for (int j = 1; j <= mapW; ++j) {
+            char blockBuf[6];
+            if (fread(blockBuf, 1, 6, file) != 6)
+                return fail(L"Corrupted replay file!");
+            for (char c : blockBuf)
+                if (!replayChar(c)) return fail(L"Corrupted replay file!");
+            if (cton(blockBuf[0]) > 15)
+                return fail(L"Corrupted replay file!");
+            Block B = decodeBlock(blockBuf);
+            if (B.type < BLOCK_PLAIN || B.type > BLOCK_OBSERVATORY ||
+                B.player < 0 || B.player > LGgame::playerCnt ||
+                B.army < -(1 << 24) || B.army > (1 << 24) - 1)
+                return fail(L"Corrupted replay file!");
+            startMap[i][j] = gameMap[i][j] = B;
+            if (B.type == BLOCK_GENERAL) {
+                if (B.player < 1 || hasGen[B.player])
+                    return fail(L"Corrupted replay file!");
+                hasGen[B.player] = true;
+                startGenCoo[B.player] = coordS{i, j};
+            }
         }
     }
-    replaySize = seekPos;
-    seekPos = turnPos[0];
-    fseek(file, turnPos[0], SEEK_SET);
+    for (int i = 1; i <= LGgame::playerCnt; ++i)
+        if (!hasGen[i]) return fail(L"Corrupted replay file!");
+
+    fseek(file, 0, SEEK_END);
+    long fileSize = ftell(file);
+    const long long mapEnd = 8 + 6LL * mapH * mapW;
+    if (fileSize < mapEnd || fileSize > 0x7fffffffL)
+        return fail(L"Corrupted replay file!");
+    replaySize = static_cast<int>(fileSize);
+    turnPos.clear();
+    int pos = static_cast<int>(mapEnd);
+    if (fseek(file, pos, SEEK_SET) != 0)
+        return fail(L"Corrupted replay file!");
+    while (pos < replaySize) {
+        if (static_cast<int>(turnPos.size()) >= MAX_REPLAY_TURNS)
+            return fail(L"Replay has too many turns!");
+        int c = fgetc(file);
+        if (c != '_') return fail(L"Corrupted replay file!");
+        turnPos.push_back(pos);
+        ++pos;
+        while (pos < replaySize) {
+            int c2 = fgetc(file);
+            if (c2 == '_') {
+                fseek(file, -1, SEEK_CUR);
+                break;
+            }
+            if (c2 == EOF || !replayChar(static_cast<char>(c2)) ||
+                pos + 9 > replaySize)
+                return fail(L"Corrupted replay file!");
+            char moveBuf[9];
+            moveBuf[0] = static_cast<char>(c2);
+            if (fread(moveBuf + 1, 1, 8, file) != 8)
+                return fail(L"Corrupted replay file!");
+            for (int k = 1; k < 9; ++k)
+                if (!replayChar(moveBuf[k]))
+                    return fail(L"Corrupted replay file!");
+            Movement movement = readMove(moveBuf);
+            const moveS& mv = movement.move;
+            if (mv.id < 1 || mv.id > LGgame::playerCnt ||
+                mv.from.x < 1 || mv.from.x > mapH ||
+                mv.from.y < 1 || mv.from.y > mapW ||
+                mv.to.x < 1 || mv.to.x > mapH ||
+                mv.to.y < 1 || mv.to.y > mapW)
+                return fail(L"Corrupted replay file!");
+            pos += 9;
+        }
+    }
+    totTurn = static_cast<int>(turnPos.size());
+    setModifierBits(ston(readBuf + 6, 2));
+    // Local games are only recorded in the normal mode; restore that rule
+    // when the replay is opened from a different settings selection.
+    LGset::gameMode = 0;
+    LGgame::inReplay = true;
     curTurn = 0;
     resetGame();
+    return true;
 }
 }  // namespace LGreplay
 

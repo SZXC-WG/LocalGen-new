@@ -673,9 +673,10 @@ struct Movement {
 Movement readMove(char* buf);
 struct WReplay {
     string Filename;
-    FILE* file;
+    FILE* file = nullptr;
     bool recording = false;  ///< false when the current game is not recorded
     WReplay(string Fname = replayFileName);
+    ~WReplay();
     void initReplay(string Fname = replayFileName);
     void newTurn();
     void newMove(Movement mov);
@@ -683,26 +684,19 @@ struct WReplay {
 string ts(int x);
 Block readBlock(FILE* fp);
 int QwQ(Movement mov);
-struct replayMap {
-    Block rMap[105][105];
-    bool alive[21];
-    void download();
-    void upload();
-};
 struct RReplay {
     string Filename;
-    FILE* file;
-    int totTurn, turnPos[1000005], seekPos, replaySize, curTurn;
+    FILE* file = nullptr;
+    int totTurn = 0, replaySize = 0, curTurn = 0;
+    vector<int> turnPos;  ///< file offset of each turn's leading '_' marker
     Block startMap[505][505];
-    vector<replayMap> midStates;
-    char readBuf[256];
+    coordS startGenCoo[64];
     RReplay(string Fname = replayFileName);
     void resetGame();
-    bool _nextTurn();
-    int nextTurn();
-    void gotoTurn(int turnid);
-    int preTurn();
-    void initReplay(string Fname = replayFileName);
+    bool nextTurn();
+    bool gotoTurn(int turnid);
+    bool preTurn();
+    bool initReplay(string Fname = replayFileName);
 } rreplay;
 }  // namespace LGreplay
 

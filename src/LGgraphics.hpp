@@ -1026,8 +1026,7 @@ void webOptions() {
 void replayPage() {
     cleardevice();
     setrendermode(RENDER_MANUAL);
-    LGreplay::rreplay.initReplay();
-    for (int i = 1; i <= LGgame::playerCnt; ++i) LGgame::isAlive[i] = 1;
+    if (!LGreplay::rreplay.initReplay()) return;
     printMap(1048575, {-1, -1});
 
     const double zx = windowData.zoomX, zy = windowData.zoomY;
@@ -1150,7 +1149,8 @@ void replayPage() {
             char s[101] = {};
             jumpbox.gettext(sizeof(s) - 1, s);
             int toTurn = atoi(s);
-            if (toTurn != 0) LGreplay::rreplay.gotoTurn(toTurn);
+            if (s[0] != '\0' && toTurn >= 0 && toTurn <= LGreplay::rreplay.totTurn)
+                LGreplay::rreplay.gotoTurn(toTurn);
         }
         cleardevice();
         printMap(1048575, {-1, -1});

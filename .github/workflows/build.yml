@@ -5,8 +5,9 @@
 #
 # Constraints that shape this workflow:
 #   * ege/ is a submodule pinned to the EGE 25.11 SDK. Its x86_64 archive uses
-#     the UCRT MinGW-w64 ABI (UCRT64); its i386 archive is MSVCRT-based
-#     (MINGW32). CLANG64 is not supported.
+#     the UCRT MinGW-w64 ABI (UCRT64). Its i386 archive is SJLJ-built and must
+#     follow EGE's 64-bit MinGW "-m32" instructions (TDM-GCC-64); MSYS2's
+#     native i686 GCC uses DWARF exceptions and cannot link it.
 #   * CMake must use "build" as its binary directory, because LocalGen.rc.in
 #     resolves ../img/* relative to it.
 #   * The C++ standard is pinned explicitly: the compiler default may be newer
@@ -57,6 +58,7 @@ jobs:
             ptr: 8
             ege_lib: mingw64
             exe_format: pei-x86-64
+            cxxflags: ''
           - arch: i386
             msystem: MINGW32
             msystem_id: mingw32
@@ -66,6 +68,7 @@ jobs:
             ptr: 4
             ege_lib: devcpp/32
             exe_format: pei-i386
+            cxxflags: -m32
 
     defaults:
       run:
@@ -116,9 +119,32 @@ jobs:
             ${{ matrix.pkg }}-cmake
             ${{ matrix.extra_pkgs }}
 
+      # EGE's BUILD.md: 64-bit MinGW supports 32-bit targets as `g++ -m32`.
+      # The 25.11 i386 archive is SJLJ-built; MSYS2's native i686 GCC uses the
+      # DWARF exception model and cannot link it (__gxx_personality_sj0 etc.).
+      - name: Install TDM-GCC 10.3.0 multilib (i386 -m32)
+        if: matrix.arch == 'i386'
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/jmeubank/tdm-gcc/releases/download/v10.3.0-tdm64-1/tdm64-gcc-10.3.0.exe'
+          $exe = Join-Path $env:RUNNER_TEMP 'tdm64-gcc-10.3.0.exe'
+          Invoke-WebRequest -Uri $url -OutFile $exe
+          $dest = 'C:\TDM-GCC-64'
+          $seven = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
+          if (-not $seven) { $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe' }
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          & $seven e $exe "-o$dest" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not unpack the TDM-GCC installer' }
+          & $seven e "$dest\*.tar.xz" "-o$dest" -y | Out-Null
+          & $seven x "$dest\*.tar" "-o$dest" -y | Out-Null
+          Remove-Item "$dest\*.tar.xz", "$dest\*.tar" -Force -ErrorAction SilentlyContinue
+          if (-not (Test-Path "$dest\bin\g++.exe")) { throw 'TDM-GCC installation failed' }
+          "$dest\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
       - name: Show toolchain versions
         run: |
           set -euo pipefail
+          if [ "${{ matrix.arch }}" = "i386" ]; then export PATH="/c/TDM-GCC-64/bin:$PATH"; fi
           echo "--- target triple ---"
           g++ -dumpmachine
           echo "--- g++ ---"
@@ -131,10 +157,12 @@ jobs:
       - name: Configure (CMake)
         run: |
           set -euo pipefail
+          if [ "${{ matrix.arch }}" = "i386" ]; then export PATH="/c/TDM-GCC-64/bin:$PATH"; fi
           cmake -S . -B "$BUILD_DIR" -G "${{ matrix.generator }}" \
             -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
             -DCMAKE_CXX_STANDARD=17 \
             -DCMAKE_CXX_STANDARD_REQUIRED=ON \
+            -DCMAKE_CXX_FLAGS="${{ matrix.cxxflags }}" \
             2>&1 | tee configure.log
 
       # Fails loudly if the standard pin stops taking effect, if CMake chose the
@@ -173,6 +201,7 @@ jobs:
       - name: Build LGen.exe
         run: |
           set -euo pipefail
+          if [ "${{ matrix.arch }}" = "i386" ]; then export PATH="/c/TDM-GCC-64/bin:$PATH"; fi
           cmake --build "$BUILD_DIR" --config "$BUILD_TYPE" 2>&1 | tee build.log
 
       # Catches an ABI mix-up that only shows at link time.

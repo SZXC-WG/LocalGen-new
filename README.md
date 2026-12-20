@@ -24,7 +24,7 @@ This branch contains the source code of LocalGen Version 5. Its GUI is built wit
 LocalGen v5 targets Windows and is built with [CMake](https://cmake.org/) 3.10+ and a C++17 MinGW-w64 toolchain.
 
 > [!IMPORTANT]
-> The EGE 25.11 prebuilt libraries use different MinGW-w64 runtimes per architecture: the x86_64 archive targets UCRT, so use the **UCRT64** environment in [MSYS2](https://www.msys2.org/); the i386 archive is the MSVCRT-based TDM-GCC build, so use **MINGW32**. Mixing runtimes (or using CLANG64) usually fails to link.
+> The EGE 25.11 prebuilt libraries use different MinGW-w64 ABI profiles per architecture: the x86_64 archive targets UCRT, so use the **UCRT64** environment in [MSYS2](https://www.msys2.org/); the i386 archive is built with TDM-GCC's SJLJ multilib toolchain, so use a 64-bit MinGW multilib compiler with `-m32` as described in the [EGE build guide](https://github.com/x-ege/xege/blob/master/BUILD.md) (`CC="gcc -m32"`, `CXX="g++ -m32"`, e.g. TDM-GCC-64). A native i686 GCC with DWARF exceptions cannot link the i386 archive.
 
 ### Building through command lines
 

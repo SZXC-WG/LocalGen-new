@@ -72,7 +72,8 @@ endif()
 include_directories(${EGE_ROOT}/include)
 link_directories(${EGE_LIB_DIR})
 
-# add executable target
+# add executable target; follow EGE 25.11's documented GCC link list
+# (graphics must precede gdiplus/gdi32 and the Win32 support libraries)
 add_executable(${TARGET_NAME} src/LGmain.cpp ${VERSIONINFO_OUTPUT_RC})
 target_link_libraries(${TARGET_NAME} -static -static-libgcc -mwindows
     graphics gdiplus gdi32 imm32 msimg32 ole32 oleaut32 winmm uuid ws2_32)

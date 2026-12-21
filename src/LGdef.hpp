@@ -269,25 +269,25 @@ struct movementS {
 /**
  * @brief Struct saving the coordinate of a player's focused block.
  */
-struct coordS {
+struct Coord {
     int x, y;
-    coordS() = default;
-    coordS(int x, int y) : x(x), y(y) {};
+    Coord() = default;
+    Coord(int x, int y) : x(x), y(y) {};
 };
-bool operator==(coordS a, coordS b) { return a.x == b.x && a.y == b.y; }
-bool operator!=(coordS a, coordS b) { return a.x != b.x || a.y != b.y; }
-coordS operator+(coordS a, coordS b) { return coordS(a.x + b.x, a.y + b.y); }
-coordS operator-(coordS a, coordS b) { return coordS(a.x - b.x, a.y - b.y); }
-bool operator<(coordS a, coordS b) {
+bool operator==(Coord a, Coord b) { return a.x == b.x && a.y == b.y; }
+bool operator!=(Coord a, Coord b) { return a.x != b.x || a.y != b.y; }
+Coord operator+(Coord a, Coord b) { return Coord(a.x + b.x, a.y + b.y); }
+Coord operator-(Coord a, Coord b) { return Coord(a.x - b.x, a.y - b.y); }
+bool operator<(Coord a, Coord b) {
     return a.x < b.x || (a.x == b.x && a.y < b.y);
 }
-bool operator>(coordS a, coordS b) {
+bool operator>(Coord a, Coord b) {
     return a.x > b.x || (a.x == b.x && a.y > b.y);
 }
-bool operator<=(coordS a, coordS b) {
+bool operator<=(Coord a, Coord b) {
     return a.x < b.x || (a.x == b.x && a.y <= b.y);
 }
-bool operator>=(coordS a, coordS b) {
+bool operator>=(Coord a, Coord b) {
     return a.x > b.x || (a.x == b.x && a.y >= b.y);
 }
 
@@ -313,7 +313,7 @@ struct playerS {
 /**
  * @brief Struct saving the basic information of a block.
  */
-struct Block {
+struct Tile {
     int player;     /* the player who holds this block */
     int type;       /* the block's type */
     long long army; /* count of army on this block */
@@ -323,7 +323,7 @@ struct Block {
 /**
  * @brief Struct giving player correct view of a block.
  */
-struct BlockView {
+struct TileView {
     bool visible;   /* whether the block is visible */
     int player;     /* the player who holds this block; -1 for not seen */
     int type;       /* the block's type; -1 for obstacle */
@@ -331,17 +331,17 @@ struct BlockView {
                     // no lit field 'cause it's useless
 };
 
-inline BlockView view(int visibilityMask, int x, int y);
-inline BlockView view(int visibilityMask, coordS position);
+inline TileView view(int visibilityMask, int x, int y);
+inline TileView view(int visibilityMask, Coord position);
 
 /**
  * @brief Struct saving a player move (in game).
  */
-struct moveS {
+struct Move {
     int id;         // player id of move
     bool takeArmy;  // whether the move takes army
-    coordS from;    // coordinate from
-    coordS to;      // coordinate to
+    Coord from;    // coordinate from
+    Coord to;      // coordinate to
 };
 
 //====value====//
@@ -349,7 +349,7 @@ struct moveS {
 SZXC_DEPRECATED string username;  // game user's name
 PIMAGE uiImages[55];                  // software used images
 MapInfoS mapInfo[5005];           // storing all imported maps
-Block gameMap[505][505];          /* current game map; maximum 500*500 */
+Tile gameMap[505][505];          /* current game map; maximum 500*500 */
 playerS playerInfo[64] = {
     // player information (default written)
     {L"White", 0xffFFFFFF},      {L"Red", 0xffFF0000},
@@ -377,7 +377,7 @@ char strStatusZip[LEN_ZIP << 2];    // storing the zipped game status
 char strdeStatusZip[LEN_ZIP << 2];  // storing the to-be-dezipped game status
 
 std::vector<passS> passId[505][505];  // every block's passing info
-coordS lastTurnPositions[20];  // every player's last turn coordinate (in game)
+Coord lastTurnPositions[20];  // every player's last turn coordinate (in game)
 
 int failSock;
 
@@ -388,10 +388,10 @@ inline int& mapPlayerAt(int x, int y) { return gameMap[x][y].player; }
 inline int& mapTypeAt(int x, int y) { return gameMap[x][y].type; }
 inline long long& mapArmyAt(int x, int y) { return gameMap[x][y].army; }
 inline bool& mapLitAt(int x, int y) { return gameMap[x][y].lit; }
-inline int& mapPlayerAt(coordS c) { return gameMap[c.x][c.y].player; }
-inline int& mapTypeAt(coordS c) { return gameMap[c.x][c.y].type; }
-inline long long& mapArmyAt(coordS c) { return gameMap[c.x][c.y].army; }
-inline bool& mapLitAt(coordS c) { return gameMap[c.x][c.y].lit; }
+inline int& mapPlayerAt(Coord c) { return gameMap[c.x][c.y].player; }
+inline int& mapTypeAt(Coord c) { return gameMap[c.x][c.y].type; }
+inline long long& mapArmyAt(Coord c) { return gameMap[c.x][c.y].army; }
+inline bool& mapLitAt(Coord c) { return gameMap[c.x][c.y].lit; }
 
 std::wstring decodeUtf8Text(const wstring& ws);
 
@@ -452,7 +452,7 @@ void createFullPlainMap(int height, int width, int playerCount);
 void getAllFiles(string path, std::vector<string>& files, string fileExt);
 void initMaps();
 void readMap(int mid);                // read map and copy to gameMap
-void printMap(int visibilityMask, coordS focusPosition);  // print the current gameMap
+void printMap(int visibilityMask, Coord focusPosition);  // print the current gameMap
 void drawMapTypeOptions(int selectedType, int top);
 
 inline long long extractSixBits(long long& x);
@@ -622,16 +622,16 @@ int gameSpeed;
 int gameMesC;
 string playerNames[64];
 std::vector<int> team[64];
-coordS generalPositions[64];
-std::deque<moveS> pendingMoves;
-coordS playerPositions[64];
-coordS playerFocus[64];
+Coord generalPositions[64];
+std::deque<Move> pendingMoves;
+Coord playerPositions[64];
+Coord playerFocus[64];
 std::chrono::nanoseconds gameStartTime;
 struct turnStatS {
     int id;
     int plain, city, mount, swamp, desert;
     long long army;
-    coordS focus, position;
+    Coord focus, position;
     inline int totalLand() const { return plain + city + mount + swamp + desert; }
     inline long long armyInHand() const {
         if (mapPlayerAt(position) != id) return 0;
@@ -644,10 +644,10 @@ void init(int initialCheatCode, int playerCountValue, int gameSpeedValue);
 bool impassable(int blockType);
 void capture(int capturer, int capturedPlayer);
 SZXC_DEPRECATED_S("Will be deleted in ver.5.")
-int analyzeMove(int playerId, int moveCode, coordS& focusPosition);
-int checkMove(moveS move);
-void flushMove();
-void initGenerals(coordS generalCoordinates[]);
+int analyzeMove(int playerId, int moveCode, Coord& focusPosition);
+int checkMove(Move move);
+void resolveMoves();
+void initGenerals(Coord generalCoordinates[]);
 void updateMap();
 void statistics();
 void applyElimination();
@@ -663,41 +663,41 @@ char toBase64Char(int x);
 int fromBase64Char(char x);
 string encodeBase64Number(int x, int len = -1);
 int decodeBase64Number(char* s, int len = -1);
-string encodeBlock(Block B);
+string encodeBlock(Tile B);
 struct Movement {
-    moveS move;
+    Move move;
     Movement();
-    Movement(moveS c);
+    Movement(Move c);
     string zip();
 };
 Movement decodeMove(char* buf);
-struct WReplay {
+struct ReplayRecorder {
     string Filename;
     FILE* file = nullptr;
     bool recording = false;  ///< false when the current game is not recorded
-    WReplay(string Fname = replayFileName);
-    ~WReplay();
+    ReplayRecorder(string Fname = replayFileName);
+    ~ReplayRecorder();
     void initReplay(string Fname = replayFileName);
     void newTurn();
     void newMove(Movement mov);
-} replayWriter;
+} replayRecorder;
 string toDecimalString(int x);
-Block readBlock(FILE* fp);
+Tile readBlock(FILE* fp);
 int queueReplayMove(Movement mov);
-struct RReplay {
+struct ReplayEngine {
     string Filename;
     FILE* file = nullptr;
     int totalTurns = 0, replaySize = 0, curTurn = 0;
     vector<int> turnOffsets;  ///< file offset of each turn's leading '_' marker
-    Block startMap[505][505];
-    coordS startGenCoo[64];
-    RReplay(string Fname = replayFileName);
+    Tile startMap[505][505];
+    Coord startGenCoo[64];
+    ReplayEngine(string Fname = replayFileName);
     void resetGame();
-    bool nextTurn();
-    bool gotoTurn(int turnid);
-    bool preTurn();
+    bool stepForward();
+    bool seekTo(int turnid);
+    bool stepBackward();
     bool initReplay(string Fname = replayFileName);
-} replayReader;
+} replayEngine;
 }  // namespace LGreplay
 
 namespace LGlocal {

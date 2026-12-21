@@ -17,15 +17,15 @@ enum botModeE {
     BOT_MODE_DEFEND,
 };
 botModeE botModes[64];
-coordS seenGenerals[64][64];
-deque<coordS> stackedMoves[64];
+Coord seenGenerals[64][64];
+deque<Coord> stackedMoves[64];
 int leastUsage[64];
 vector<ll> blockValueWeight[64];  // p s m g c (o)
 ll blockValue[64][505][505];
 ll dist[64][505][505];
 int blockTypeRem[64][505][505];
 ll blockArmyRem[64][505][505];
-deque<coordS> previousMoves[64];
+deque<Coord> previousMoves[64];
 bool inPreviousMoves[64][505][505];
 bool isSeenBefore[64][505][505];
 // int passedTimes[64][505][505];
@@ -33,7 +33,7 @@ bool isSeenBefore[64][505][505];
 std::wofstream db;
 #endif
 
-inline void recordNewMove(int playerId, coordS position) {
+inline void recordNewMove(int playerId, Coord position) {
     previousMoves[playerId].push_back(position);
     inPreviousMoves[playerId][position.x][position.y] = true;
     if (previousMoves[playerId].size() > 20) {
@@ -77,7 +77,7 @@ inline void initBot(int botId) {
         -INF,
         300};
     for (int playerId = 1; playerId <= LGgame::playerCount; ++playerId)
-        seenGenerals[botId][playerId] = coordS(-1, -1);
+        seenGenerals[botId][playerId] = Coord(-1, -1);
     memset(blockTypeRem[botId], -1, sizeof(blockTypeRem[botId]));
     memset(blockArmyRem[botId], 0, sizeof(blockArmyRem[botId]));
     for (int i = 1; i <= mapH; ++i) {
@@ -103,13 +103,13 @@ inline void initBot(int botId) {
 #endif
 }
 
-inline void calcData(int playerId, coordS position) {
+inline void calcData(int playerId, Coord position) {
     constexpr int delta_x[] = {-1, 0, 1, 0};
     constexpr int delta_y[] = {0, -1, 0, 1};
     memset(dist[playerId], 0x3f, sizeof(dist[playerId]));
     dist[playerId][position.x][position.y] = 0;
-    std::priority_queue<std::pair<ll, coordS>,
-                        std::vector<std::pair<ll, coordS>>, std::greater<>>
+    std::priority_queue<std::pair<ll, Coord>,
+                        std::vector<std::pair<ll, Coord>>, std::greater<>>
         queue;
     queue.push({0, position});
 #ifdef DEBUG_ZLY_V2
@@ -120,7 +120,7 @@ inline void calcData(int playerId, coordS position) {
         queue.pop();
         if (currentDist > dist[playerId][current.x][current.y]) continue;
         for (int i = 0; i < 4; ++i) {
-            coordS next = current + coordS(delta_x[i], delta_y[i]);
+            Coord next = current + Coord(delta_x[i], delta_y[i]);
             if (next.x < 1 || next.x > mapH || next.y < 1 || next.y > mapW)
                 continue;
             if (impassable(getType(playerId, next.x, next.y))) continue;
@@ -162,8 +162,8 @@ inline void calcData(int playerId, coordS position) {
                     gameMap[i][j].player != 0) {
                     ll adjacent_minimum_same_player = INF;
                     for (int k = 0; k < 4; ++k) {
-                        coordS adja =
-                            coordS(i, j) + coordS(delta_x[k], delta_y[k]);
+                        Coord adja =
+                            Coord(i, j) + Coord(delta_x[k], delta_y[k]);
                         if (adja.x < 1 || adja.x > mapH || adja.y < 1 ||
                             adja.y > mapW)
                             continue;
@@ -182,7 +182,7 @@ inline void calcData(int playerId, coordS position) {
     }
 }
 
-inline void findRoute(int playerId, coordS start, coordS destination) {
+inline void findRoute(int playerId, Coord start, Coord destination) {
     // integrated value bfs
     // distance & needed.army
     auto DisInc = 1;
@@ -215,11 +215,11 @@ inline void findRoute(int playerId, coordS start, coordS destination) {
     constexpr int dx[] = {-1, 0, 1, 0};
     constexpr int dy[] = {0, -1, 0, 1};
     vector<vector<bool>> vis(mapH + 1, vector<bool>(mapW + 1, false));
-    vector<vector<coordS>> prev(mapH + 1,
-                                vector<coordS>(mapW + 1, coordS(-1, -1)));
+    vector<vector<Coord>> prev(mapH + 1,
+                                vector<Coord>(mapW + 1, Coord(-1, -1)));
     vector<vector<ll>> dp(mapH + 1, vector<ll>(mapW + 1, INF));
-    std::priority_queue<std::pair<ll, coordS>, vector<std::pair<ll, coordS>>,
-                        std::greater<std::pair<ll, coordS>>>
+    std::priority_queue<std::pair<ll, Coord>, vector<std::pair<ll, Coord>>,
+                        std::greater<std::pair<ll, Coord>>>
         q;
     dp[start.x][start.y] = 0;
     q.push({0, start});
@@ -235,7 +235,7 @@ inline void findRoute(int playerId, coordS start, coordS destination) {
         vis[current.x][current.y] = true;
         if (current == destination) break;
         for (int i = 0; i < 4; ++i) {
-            coordS next = current + coordS(dx[i], dy[i]);
+            Coord next = current + Coord(dx[i], dy[i]);
             if (next.x < 1 || next.x > mapH || next.y < 1 || next.y > mapW)
                 continue;
             if (impassable(getType(playerId, next.x, next.y))) continue;
@@ -250,8 +250,8 @@ inline void findRoute(int playerId, coordS start, coordS destination) {
         }
     }
     stackedMoves[playerId].clear();
-    coordS current = destination;
-    while (current != coordS(-1, -1)) {
+    Coord current = destination;
+    while (current != Coord(-1, -1)) {
         stackedMoves[playerId].push_front(current);
         current = prev[current.x][current.y];
     }
@@ -259,7 +259,7 @@ inline void findRoute(int playerId, coordS start, coordS destination) {
     return;
 }
 
-moveS calcNextMove(int playerId, coordS currentPos) {
+Move calcNextMove(int playerId, Coord currentPos) {
     // printf("zlyBot v2: ID(%d), COORD(%d,%d)\n", playerId, currentPos.x,
     // currentPos.y);
     for (int row = 1; row <= mapH; ++row) {
@@ -274,7 +274,7 @@ moveS calcNextMove(int playerId, coordS currentPos) {
                 gameMap[row][col].player != playerId &&
                 gameMap[row][col].type == 3)
                 seenGenerals[playerId][gameMap[row][col].player] =
-                    coordS(row, col);
+                    Coord(row, col);
 #ifdef DEBUG_ZLY_V2
     db.open("player_"s + to_string(playerId) + "_debug.txt"s, std::ios::app);
     db << std::endl;
@@ -282,13 +282,13 @@ moveS calcNextMove(int playerId, coordS currentPos) {
     if (gameMap[currentPos.x][currentPos.y].player != playerId ||
         gameMap[currentPos.x][currentPos.y].army == 0) {
         long long maxArmy = 0;
-        coordS maxCoo = LGgame::generalPositions[playerId];
+        Coord maxCoo = LGgame::generalPositions[playerId];
         for (int row = 1; row <= mapH; ++row) {
             for (int col = 1; col <= mapW; ++col) {
                 if (gameMap[row][col].player == playerId) {
                     if (gameMap[row][col].army > maxArmy) {
                         maxArmy = gameMap[row][col].army;
-                        maxCoo = coordS{row, col};
+                        maxCoo = Coord{row, col};
                     }
                 }
             }
@@ -301,13 +301,13 @@ moveS calcNextMove(int playerId, coordS currentPos) {
         --leastUsage[playerId];
         auto next = stackedMoves[playerId].front();
         stackedMoves[playerId].pop_front();
-        return moveS{playerId, true, currentPos, next};
+        return Move{playerId, true, currentPos, next};
     }
     botModes[playerId] = BOT_MODE_EXPLORE;
     int targetGeneralId = -1;
     ll targetGeneralArmy = INF;
     for (int i = 1; i <= LGgame::playerCount; ++i) {
-        if (seenGenerals[playerId][i] != coordS(-1, -1) && LGgame::isAlive[i]) {
+        if (seenGenerals[playerId][i] != Coord(-1, -1) && LGgame::isAlive[i]) {
             botModes[playerId] = BOT_MODE_ATTACK;
             if (LGgame::gameStatistics[i].back().army < targetGeneralArmy) {
                 targetGeneralArmy = LGgame::gameStatistics[i].back().army;
@@ -324,8 +324,8 @@ moveS calcNextMove(int playerId, coordS currentPos) {
         findRoute(playerId, currentPos,
                   seenGenerals[playerId][targetGeneralId]);
         // recordNewMove(playerId, stackedMoves[playerId].front());
-        moveS ret =
-            moveS{playerId, true, currentPos, stackedMoves[playerId].front()};
+        Move ret =
+            Move{playerId, true, currentPos, stackedMoves[playerId].front()};
 #ifdef DEBUG_ZLY_V2
         db << "stackedMoves size: " << stackedMoves[playerId].size()
            << std::endl;
@@ -345,14 +345,14 @@ moveS calcNextMove(int playerId, coordS currentPos) {
         return ret;
     } else if (botModes[playerId] == BOT_MODE_EXPLORE) {
         struct node {
-            coordS pos;
+            Coord pos;
             ll value;
         };
         vector<node> nodes;
         for (int row = 1; row <= mapH; ++row)
             for (int col = 1; col <= mapW; ++col)
                 nodes.push_back(
-                    node{coordS(row, col), blockValue[playerId][row][col]});
+                    node{Coord(row, col), blockValue[playerId][row][col]});
         sort(nodes.begin(), nodes.end(),
              [](const node& a, const node& b) { return a.value > b.value; });
 #ifdef DEBUG_ZLY_V2
@@ -373,8 +373,8 @@ moveS calcNextMove(int playerId, coordS currentPos) {
             db << " (" << i.x << "," << i.y << ")";
         db << std::endl;
 #endif
-        moveS ret =
-            moveS{playerId, true, currentPos, stackedMoves[playerId].front()};
+        Move ret =
+            Move{playerId, true, currentPos, stackedMoves[playerId].front()};
         stackedMoves[playerId].pop_front();
         leastUsage[playerId] = min((int)stackedMoves[playerId].size(), (0));
 #ifdef DEBUG_ZLY_V2
@@ -385,7 +385,7 @@ moveS calcNextMove(int playerId, coordS currentPos) {
 #endif
         return ret;
     }
-    return moveS{playerId, false, currentPos, currentPos};
+    return Move{playerId, false, currentPos, currentPos};
 }
 }  // namespace zlyBot_v2
 

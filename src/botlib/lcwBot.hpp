@@ -7,14 +7,14 @@ namespace lcwBot {
 inline constexpr int dx[5] = {0, -1, 0, 1, 0};
 inline constexpr int dy[5] = {0, 0, -1, 0, 1};
 static int armyNow;
-coordS previousPos[17];
+Coord previousPos[17];
 static int visitTime[17][505][505];
 static int turnCount[17];
 static int id;
 
 static bool isEx = 0;
 
-int getCnt(coordS player, int i) {
+int getCnt(Coord player, int i) {
     int cnt = 4;
     struct node {
         int x, y;
@@ -41,7 +41,7 @@ int getCnt(coordS player, int i) {
     return cnt;
 }
 
-int calcNextMove(int ind, coordS player) {
+int calcNextMove(int ind, Coord player) {
     if (isEx) {
         int checkOrder[5] = {0, 1, 2, 3, 4};
         static std::mt19937 mtrd(
@@ -198,7 +198,7 @@ int calcNextMove(int ind, coordS player) {
         } else {
             des.Army = gameMap[player.x][player.y].army + des.Army - 1;
         }
-        coordS nextPos;
+        Coord nextPos;
         nextPos.x = des.x;
         nextPos.y = des.y;
         isEx = 1;

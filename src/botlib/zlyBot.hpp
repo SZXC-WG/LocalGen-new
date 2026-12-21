@@ -13,8 +13,8 @@ enum botModeE {
     BOT_MODE_DEFEND,
 };
 botModeE botMode[64];
-coordS seenGeneral[64][64];
-deque<coordS> stackedMove[64];
+Coord seenGeneral[64][64];
+deque<Coord> stackedMove[64];
 vector<ll> blockValueWeight[64];  // p s m g c (o)
 ll blockValue[64][505][505];
 ll dist[64][505][505];
@@ -45,23 +45,23 @@ inline void initBot(int id) {
                             -INF,
                             30};
     for (int i = 1; i <= LGgame::playerCount; ++i)
-        seenGeneral[id][i] = coordS(-1, -1);
+        seenGeneral[id][i] = Coord(-1, -1);
     memset(blockTypeRem[id], -1, sizeof(blockTypeRem[id]));
     // std::ofstream db("player_"s+to_string(id)+"_debug.txt");
 }
 
-inline void calcData(int id, coordS coo) {
+inline void calcData(int id, Coord coo) {
     constexpr int dx[] = {-1, 0, 1, 0};
     constexpr int dy[] = {0, -1, 0, 1};
     memset(dist[id], 0x3f, sizeof(dist[id]));
     dist[id][coo.x][coo.y] = 0;
-    std::queue<std::pair<coordS, int>> q;
+    std::queue<std::pair<Coord, int>> q;
     q.push({coo, 0});
     while (!q.empty()) {
         auto [cur, curDist] = q.front();
         q.pop();
         for (int i = 0; i < 4; ++i) {
-            coordS next = cur + coordS(dx[i], dy[i]);
+            Coord next = cur + Coord(dx[i], dy[i]);
             if (next.x < 1 || next.x > mapH || next.y < 1 || next.y > mapW)
                 continue;
             if (impassable(getType(id, next.x, next.y))) continue;
@@ -82,7 +82,7 @@ inline void calcData(int id, coordS coo) {
     }
 }
 
-inline void findRoute(int id, coordS coo, coordS desti) {
+inline void findRoute(int id, Coord coo, Coord desti) {
     int cnt = 0;
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j)
@@ -91,7 +91,7 @@ inline void findRoute(int id, coordS coo, coordS desti) {
     if ((dist[id][desti.x][desti.y] - cnt) & 1) --cnt;
     cnt = 1;
     vector<vector<vector<ll>>> dp;
-    vector<vector<vector<coordS>>> pr;
+    vector<vector<vector<Coord>>> pr;
     auto gv = [&](int x, int y) -> ll {
         if (x < 1 || x > mapH || y < 1 || y > mapW) return -INF;
         if (impassable(getType(id, x, y))) return -INF;
@@ -111,16 +111,16 @@ inline void findRoute(int id, coordS coo, coordS desti) {
         return 0;
     };
     dp.push_back(vector<vector<ll>>(mapH + 1, vector<ll>(mapW + 1, -INF)));
-    pr.push_back(vector<vector<coordS>>(
-        mapH + 1, vector<coordS>(mapW + 1, coordS(-1, -1))));
+    pr.push_back(vector<vector<Coord>>(
+        mapH + 1, vector<Coord>(mapW + 1, Coord(-1, -1))));
     dp[0][coo.x][coo.y] = gameMap[coo.x][coo.y].army;
     constexpr int dx[] = {-1, 0, 1, 0};
     constexpr int dy[] = {0, -1, 0, 1};
     // printf("player %d (%ls):\n",id,playerInfo[id].name.c_str());
     for (int i = 1; i <= cnt; ++i) {
         dp.push_back(vector<vector<ll>>(mapH + 1, vector<ll>(mapW + 1, -INF)));
-        pr.push_back(vector<vector<coordS>>(
-            mapH + 1, vector<coordS>(mapW + 1, coordS(-1, -1))));
+        pr.push_back(vector<vector<Coord>>(
+            mapH + 1, vector<Coord>(mapW + 1, Coord(-1, -1))));
         for (int x = 1; x <= mapH; ++x) {
             for (int y = 1; y <= mapW; ++y) {
                 if (dp[i - 1][x][y] == -INF) continue;
@@ -130,7 +130,7 @@ inline void findRoute(int id, coordS coo, coordS desti) {
                     if (impassable(getType(id, nx, ny))) continue;
                     ll nv = dp[i - 1][x][y] + gv(nx, ny);
                     if (nv > dp[i][nx][ny]) {
-                        pr[i][nx][ny] = coordS(x, y);
+                        pr[i][nx][ny] = Coord(x, y);
                         dp[i][nx][ny] = nv;
                     }
                     // if(nv>=-INF/10)
@@ -140,51 +140,51 @@ inline void findRoute(int id, coordS coo, coordS desti) {
                 }
             }
         }
-        if (i == cnt && pr[i][desti.x][desti.y] == coordS(-1, -1)) ++cnt;
+        if (i == cnt && pr[i][desti.x][desti.y] == Coord(-1, -1)) ++cnt;
     }
     stackedMove[id].clear();
-    coordS p = desti;
-    while (p != coordS(-1, -1)) {
+    Coord p = desti;
+    while (p != Coord(-1, -1)) {
         stackedMove[id].push_front(p);
         p = pr[cnt--][p.x][p.y];
     }
     stackedMove[id].pop_front();
     // printf("(%d,%d)",coo.x,coo.y);
-    // for(coordS x:stackedMove[id]) printf("->(%d,%d)",x.x,x.y);
+    // for(Coord x:stackedMove[id]) printf("->(%d,%d)",x.x,x.y);
     // printf("\n");
 }
 
-moveS calcNextMove(int id, coordS coo) {
+Move calcNextMove(int id, Coord coo) {
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j)
             if (isVisible(i, j, 1 << id) && gameMap[i][j].player != id &&
                 gameMap[i][j].type == 3)
-                seenGeneral[id][gameMap[i][j].player] = coordS(i, j);
+                seenGeneral[id][gameMap[i][j].player] = Coord(i, j);
     // std::ofstream
     // db("player_"s+to_string(id)+"_debug.txt"s,std::ios::app);
     if (gameMap[coo.x][coo.y].player != id || gameMap[coo.x][coo.y].army == 0) {
         long long mxArmy = 0;
-        coordS mxCoo = LGgame::generalPositions[id];
+        Coord mxCoo = LGgame::generalPositions[id];
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {
                 if (gameMap[i][j].player == id) {
                     if (gameMap[i][j].army > mxArmy) {
                         mxArmy = gameMap[i][j].army;
-                        mxCoo = coordS{i, j};
+                        mxCoo = Coord{i, j};
                     }
                 }
             }
         }
         // db << "Turn " << LGgame::curTurn << " from (" << coo.x << "," <<
         // coo.y << ") to (" << mxCoo.x << "," << mxCoo.y << ")" <<
-        // std::endl; db.close(); return moveS{ id, false, coo, mxCoo };
+        // std::endl; db.close(); return Move{ id, false, coo, mxCoo };
         coo = mxCoo;
     }
     botMode[id] = BOT_MODE_EXPLORE;
     int goalGeneralId = -1;
     ll goalGeneralArmy = INF;
     for (int i = 1; i <= LGgame::playerCount; ++i) {
-        if (seenGeneral[id][i] != coordS(-1, -1) && LGgame::isAlive[i]) {
+        if (seenGeneral[id][i] != Coord(-1, -1) && LGgame::isAlive[i]) {
             botMode[id] = BOT_MODE_ATTACK;
             if (LGgame::gameStatistics[i].back().army < goalGeneralArmy) {
                 goalGeneralArmy = LGgame::gameStatistics[i].back().army;
@@ -197,7 +197,7 @@ moveS calcNextMove(int id, coordS coo) {
         // db << "Desti: " << seenGeneral[id][goalGeneralId].x << "," <<
         // seenGeneral[id][goalGeneralId].y << std::endl;
         findRoute(id, coo, seenGeneral[id][goalGeneralId]);
-        moveS ret = moveS{id, true, coo, stackedMove[id].front()};
+        Move ret = Move{id, true, coo, stackedMove[id].front()};
         // db << "stackedMove size: " << stackedMove[id].size() <<
         // std::endl;
         stackedMove[id].pop_front();
@@ -207,27 +207,27 @@ moveS calcNextMove(int id, coordS coo) {
         return ret;
     } else if (botMode[id] == BOT_MODE_EXPLORE) {
         struct node {
-            coordS coo;
+            Coord coo;
             ll value;
         };
         vector<node> v;
         for (int i = 1; i <= mapH; ++i)
             for (int j = 1; j <= mapW; ++j)
-                v.push_back(node{coordS(i, j), blockValue[id][i][j]});
+                v.push_back(node{Coord(i, j), blockValue[id][i][j]});
         sort(v.begin(), v.end(),
              [](const node& a, const node& b) { return a.value > b.value; });
         // db << "Desti: " << v[0].coo.x << "," << v[0].coo.y << std::endl;
         findRoute(id, coo, v[0].coo);
         // db << "stackedMove size: " << stackedMove[id].size() <<
         // std::endl;
-        moveS ret = moveS{id, true, coo, stackedMove[id].front()};
+        Move ret = Move{id, true, coo, stackedMove[id].front()};
         stackedMove[id].pop_front();
         // db << "Turn " << LGgame::curTurn << " from (" << ret.from.x <<
         // "," << ret.from.y << ") to (" << ret.to.x << "," << ret.to.y <<
         // ")" << std::endl; db.close();
         return ret;
     }
-    return moveS{id, false, coo, coo};
+    return Move{id, false, coo, coo};
 }
 }  // namespace zlyBot
 

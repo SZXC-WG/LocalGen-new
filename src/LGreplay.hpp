@@ -55,7 +55,7 @@ int decodeBase64Number(char* s, int len) {
     for (int i = 0; i < len; ++i) res = res << 6 | fromBase64Char(s[i]);
     return res;
 }
-string encodeBlock(Block B) {
+string encodeBlock(Tile B) {
     string res = "";
     res += toBase64Char(B.lit << 3 | B.type);
     res += toBase64Char(B.player << 1 | (B.army < 0));
@@ -64,7 +64,7 @@ string encodeBlock(Block B) {
 }
 
 Movement::Movement() {}
-Movement::Movement(moveS m) { move = m; }
+Movement::Movement(Move m) { move = m; }
 string Movement::zip() {
     string res = "";
     res += toBase64Char(move.id << 1 | move.takeArmy);
@@ -76,9 +76,9 @@ string Movement::zip() {
 }
 Movement decodeMove(char* buf) {
     Movement mov;
-    mov.move = moveS{(fromBase64Char(buf[0]) >> 1), bool(fromBase64Char(buf[0]) & 1),
-                     coordS{decodeBase64Number(buf + 1, 2), decodeBase64Number(buf + 3, 2)},
-                     coordS{decodeBase64Number(buf + 5, 2), decodeBase64Number(buf + 7, 2)}};
+    mov.move = Move{(fromBase64Char(buf[0]) >> 1), bool(fromBase64Char(buf[0]) & 1),
+                     Coord{decodeBase64Number(buf + 1, 2), decodeBase64Number(buf + 3, 2)},
+                     Coord{decodeBase64Number(buf + 5, 2), decodeBase64Number(buf + 7, 2)}};
     return mov;
 }
 
@@ -101,14 +101,14 @@ inline void setModifierBits(int bits) {
     NeutralResist = (bits >> 6) & 1, Watchtower = (bits >> 7) & 1;
 }
 
-WReplay::WReplay(string Fname) { Filename = Fname; }
-WReplay::~WReplay() {
+ReplayRecorder::ReplayRecorder(string Fname) { Filename = Fname; }
+ReplayRecorder::~ReplayRecorder() {
     if (file) {
         fclose(file);
         file = nullptr;
     }
 }
-void WReplay::initReplay(string Fname) {
+void ReplayRecorder::initReplay(string Fname) {
     if (file) {
         fclose(file);
         file = nullptr;
@@ -136,13 +136,13 @@ void WReplay::initReplay(string Fname) {
     fwrite(info.data(), 1, info.size(), file);
     fflush(file);
 }
-void WReplay::newTurn() {
+void ReplayRecorder::newTurn() {
     if (recording) {
         fputc('_', file);
         fflush(file);
     }
 }
-void WReplay::newMove(Movement mov) {
+void ReplayRecorder::newMove(Movement mov) {
     if (recording) {
         string data = mov.zip();
         fwrite(data.data(), 1, data.size(), file);
@@ -157,8 +157,8 @@ string toDecimalString(int x) {
     }
     return s;
 }
-Block decodeBlock(char* readBuf) {
-    Block B;
+Tile decodeBlock(char* readBuf) {
+    Tile B;
     B.lit = fromBase64Char(readBuf[0]) >> 3;
     B.type = fromBase64Char(readBuf[0]) & 7;
     int t = fromBase64Char(readBuf[1]);
@@ -168,7 +168,7 @@ Block decodeBlock(char* readBuf) {
     B.army = decodeBase64Number(readBuf + 2, 4) * armySign;
     return B;
 }
-Block readBlock(FILE* fp) {
+Tile readBlock(FILE* fp) {
     char readBuf[6];
     fread(readBuf, 1, 6, fp);
     return decodeBlock(readBuf);
@@ -181,8 +181,8 @@ int queueReplayMove(Movement mov) {
     if (!LGgame::checkMove(mov.move)) LGgame::pendingMoves.push_back(mov.move);
     return 0;
 }
-RReplay::RReplay(string Fname) { Filename = Fname; }
-void RReplay::resetGame() {
+ReplayEngine::ReplayEngine(string Fname) { Filename = Fname; }
+void ReplayEngine::resetGame() {
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j) gameMap[i][j] = startMap[i][j];
     for (auto& stats : LGgame::gameStatistics) stats.clear();
@@ -198,7 +198,7 @@ void RReplay::resetGame() {
     LGgame::pendingMoves.clear();
     LGgame::statistics();
 }
-bool RReplay::nextTurn() {
+bool ReplayEngine::stepForward() {
     if (curTurn >= totalTurns) return false;
     LGgame::updateMap();
     curTurn = LGgame::curTurn;
@@ -213,23 +213,23 @@ bool RReplay::nextTurn() {
         if (fread(moveBuf, 1, 9, file) != 9) return false;
         queueReplayMove(decodeMove(moveBuf));
     }
-    LGgame::flushMove();
+    LGgame::resolveMoves();
     LGgame::statistics();
     LGgame::applyElimination();
     return true;
 }
-bool RReplay::gotoTurn(int turnid) {
+bool ReplayEngine::seekTo(int turnid) {
     if (turnid < 0 || turnid > totalTurns) return false;
     resetGame();
     while (curTurn < turnid)
-        if (!nextTurn()) return false;
+        if (!stepForward()) return false;
     return true;
 }
-bool RReplay::preTurn() {
+bool ReplayEngine::stepBackward() {
     if (curTurn == 0) return false;
-    return gotoTurn(curTurn - 1);
+    return seekTo(curTurn - 1);
 }
-bool RReplay::initReplay(string Fname) {
+bool ReplayEngine::initReplay(string Fname) {
     if (file) {
         fclose(file);
         file = nullptr;
@@ -261,7 +261,7 @@ bool RReplay::initReplay(string Fname) {
         return fail(L"Corrupted replay file!");
     }
 
-    for (auto& gen : startGenCoo) gen = coordS{0, 0};
+    for (auto& gen : startGenCoo) gen = Coord{0, 0};
     bool hasGen[64] = {};
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
@@ -272,7 +272,7 @@ bool RReplay::initReplay(string Fname) {
                 if (!replayChar(c)) return fail(L"Corrupted replay file!");
             if (fromBase64Char(blockBuf[0]) > 15)
                 return fail(L"Corrupted replay file!");
-            Block B = decodeBlock(blockBuf);
+            Tile B = decodeBlock(blockBuf);
             if (B.type < BLOCK_PLAIN || B.type > BLOCK_OBSERVATORY ||
                 B.player < 0 || B.player > LGgame::playerCount ||
                 B.army < -(1 << 24) || B.army > (1 << 24) - 1)
@@ -282,7 +282,7 @@ bool RReplay::initReplay(string Fname) {
                 if (B.player < 1 || hasGen[B.player])
                     return fail(L"Corrupted replay file!");
                 hasGen[B.player] = true;
-                startGenCoo[B.player] = coordS{i, j};
+                startGenCoo[B.player] = Coord{i, j};
             }
         }
     }
@@ -323,7 +323,7 @@ bool RReplay::initReplay(string Fname) {
                 if (!replayChar(moveBuf[k]))
                     return fail(L"Corrupted replay file!");
             Movement movement = decodeMove(moveBuf);
-            const moveS& mv = movement.move;
+            const Move& mv = movement.move;
             if (mv.id < 1 || mv.id > LGgame::playerCount ||
                 mv.from.x < 1 || mv.from.x > mapH ||
                 mv.from.y < 1 || mv.from.y > mapW ||

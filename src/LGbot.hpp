@@ -42,7 +42,7 @@ namespace LGbot {
 struct Entry {
     int lo, hi;           ///< inclusive robotId range
     void (*init)(int);    ///< per-bot state initialiser, nullptr if stateless
-    moveS (*calc)(int, coordS);  ///< calcNextMove(id, focus)
+    Move (*calc)(int, Coord);  ///< calcNextMove(id, focus)
 };
 
 inline constexpr Entry table[] = {

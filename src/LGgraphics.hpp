@@ -979,7 +979,7 @@ void webOptions() {
 void replayPage() {
     cleardevice();
     setrendermode(RENDER_MANUAL);
-    if (!LGreplay::replayReader.initReplay()) return;
+    if (!LGreplay::replayEngine.initReplay()) return;
     printMap(1048575, {-1, -1});
 
     const double zx = windowData.zoomX, zy = windowData.zoomY;
@@ -1070,11 +1070,11 @@ void replayPage() {
                 jumpsmbut.status = 1;
             }
             if (prevBut.status == 2) {
-                LGreplay::replayReader.preTurn();
+                LGreplay::replayEngine.stepBackward();
                 prevBut.status = 1;
             }
             if (nextBut.status == 2) {
-                LGreplay::replayReader.nextTurn();
+                LGreplay::replayEngine.stepForward();
                 nextBut.status = 1;
             }
             if (msg.is_wheel()) LGGraphics::zoomBlocks(msg.wheel);
@@ -1094,8 +1094,8 @@ void replayPage() {
             switch (ch.key) {
                 case key_esc: { /*[ESC]*/ closegraph(); return;
                 }
-                case key_left:  LGreplay::replayReader.preTurn(); break;
-                case key_right: LGreplay::replayReader.nextTurn(); break;
+                case key_left:  LGreplay::replayEngine.stepBackward(); break;
+                case key_right: LGreplay::replayEngine.stepForward(); break;
             }
         }
         if (doJump) {
@@ -1103,13 +1103,13 @@ void replayPage() {
             jumpbox.gettext(sizeof(s) - 1, s);
             int toTurn = atoi(s);
             if (s[0] != '\0' && toTurn >= 0 &&
-                toTurn <= LGreplay::replayReader.totalTurns)
-                LGreplay::replayReader.gotoTurn(toTurn);
+                toTurn <= LGreplay::replayEngine.totalTurns)
+                LGreplay::replayEngine.seekTo(toTurn);
         }
         cleardevice();
         printMap(1048575, {-1, -1});
         LGview::drawHudBar(
-            {LGreplay::replayReader.curTurn, '.', false, false, 0, 0});
+            {LGreplay::replayEngine.curTurn, '.', false, false, 0, 0});
         LGgame::ranklist(true);
         jumpbut.display();
         jumpsmbut.display();
@@ -1755,7 +1755,7 @@ void paintMapPreview(PIMAGE img, int width, int height, int terrainCounts[8]) {
             int x1 = int(j * sx);
             if (x1 <= x0) x1 = x0 + 1;
             if (x1 > width) x1 = width;
-            const Block& cell = gameMap[i][j];
+            const Tile& cell = gameMap[i][j];
             const int t = int(cell.type);
             if (t >= 0 && t < 8) ++terrainCounts[t];
             color_t c;

@@ -50,7 +50,7 @@ void LGgame::capture(int capturer, int capturedPlayer) {
         mapTypeAt(generalPositions[capturedPlayer]) = BLOCK_GENERAL;
         generalPositions[capturer] = generalPositions[capturedPlayer];
     }
-    lastTurnPositions[capturedPlayer] = coordS{-1, -1};
+    lastTurnPositions[capturedPlayer] = Coord{-1, -1};
 }
 
 /**
@@ -63,7 +63,7 @@ void LGgame::capture(int capturer, int capturedPlayer) {
  *
  * @return 0 applied, 1 out of bounds or impassable, -1 unknown key code
  */
-int LGgame::analyzeMove(int playerId, int moveCode, coordS& focusPosition) {
+int LGgame::analyzeMove(int playerId, int moveCode, Coord& focusPosition) {
     switch (moveCode) {
         case -1: break;
         case 0:
@@ -71,11 +71,11 @@ int LGgame::analyzeMove(int playerId, int moveCode, coordS& focusPosition) {
             lastTurnPositions[playerId] = focusPosition;
             break;
         case 1 ... 4: {
-            coordS targetPosition{focusPosition.x + dx[moveCode], focusPosition.y + dy[moveCode]};
+            Coord targetPosition{focusPosition.x + dx[moveCode], focusPosition.y + dy[moveCode]};
             if (targetPosition.x < 1 || targetPosition.x > mapH || targetPosition.y < 1 ||
                 targetPosition.y > mapW || impassable(gameMap[targetPosition.x][targetPosition.y].type))
                 return 1;
-            moveS queuedMove{
+            Move queuedMove{
                 playerId,
                 true,
                 focusPosition,
@@ -87,7 +87,7 @@ int LGgame::analyzeMove(int playerId, int moveCode, coordS& focusPosition) {
             break;
         }
         case 5 ... 8: {
-            coordS targetPosition{focusPosition.x + dx[moveCode - 4], focusPosition.y + dy[moveCode - 4]};
+            Coord targetPosition{focusPosition.x + dx[moveCode - 4], focusPosition.y + dy[moveCode - 4]};
             if (targetPosition.x < 1 || targetPosition.x > mapH || targetPosition.y < 1 ||
                 targetPosition.y > mapW)
                 return 1;
@@ -105,7 +105,7 @@ int LGgame::analyzeMove(int playerId, int moveCode, coordS& focusPosition) {
  * @return 0 valid; 2 out of bounds or (when takeArmy) impassable; 3 takeArmy
  *         but not 4-adjacent; 4 from == to; 5 invalid player. 1 is unused.
  */
-int LGgame::checkMove(moveS mv) {
+int LGgame::checkMove(Move mv) {
     if (mv.id < 1 || mv.id > LGgame::playerCount) return 5;
     if (mv.from == mv.to) return 4;
     if (mv.from.x < 1 || mv.from.x > mapH || mv.from.y < 1 || mv.from.y > mapW)
@@ -129,9 +129,9 @@ int LGgame::checkMove(moveS mv) {
  * from it otherwise; the tile changes hands only when the defender's army
  * goes strictly below zero. Capturing a general calls capture().
  */
-void LGgame::flushMove() {
+void LGgame::resolveMoves() {
     while (!LGgame::pendingMoves.empty()) {
-        moveS currentMove;
+        Move currentMove;
         if (LGgame::curTurn & 1) {
             currentMove = LGgame::pendingMoves.front();
             LGgame::pendingMoves.pop_front();
@@ -170,24 +170,24 @@ void LGgame::flushMove() {
     }
 }
 // general init
-void LGgame::initGenerals(coordS generalCoordinates[]) {
-    std::deque<coordS> gens;
+void LGgame::initGenerals(Coord generalCoordinates[]) {
+    std::deque<Coord> gens;
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j)
             if (gameMap[i][j].type == BLOCK_GENERAL)
-                gens.push_back(coordS{i, j});
+                gens.push_back(Coord{i, j});
     while (gens.size() < static_cast<std::size_t>(LGgame::playerCount)) {
         std::mt19937 p(
             std::chrono::system_clock::now().time_since_epoch().count());
         int x, y;
         do x = p() % mapH + 1, y = p() % mapW + 1;
         while (gameMap[x][y].type != BLOCK_PLAIN || gameMap[x][y].army != 0);
-        gens.push_back(coordS{x, y});
+        gens.push_back(Coord{x, y});
         gameMap[x][y].type = BLOCK_GENERAL;
         gameMap[x][y].army = 0;
     }
     sort(gens.begin(), gens.end(),
-         [](coordS a, coordS b) { return a.x == b.x ? a.y < b.y : a.x < b.x; });
+         [](Coord a, Coord b) { return a.x == b.x ? a.y < b.y : a.x < b.x; });
     std::shuffle(
         gens.begin(), gens.end(),
         std::mt19937(
@@ -346,11 +346,11 @@ void LGgame::queueBotMoves(bool recordReplay) {
     for (int i = 2; i <= LGgame::playerCount; ++i) {
         if (!LGgame::isAlive[i]) continue;
         if (const LGbot::Entry* bot = LGbot::find(LGgame::robotId[i])) {
-            moveS mv = bot->calc(i, LGgame::playerFocus[i]);
+            Move mv = bot->calc(i, LGgame::playerFocus[i]);
             if (!LGgame::checkMove(mv)) {
                 if (recordReplay) {
                     LGreplay::Movement mov(mv);
-                    LGreplay::replayWriter.newMove(mov);
+                    LGreplay::replayRecorder.newMove(mov);
                 }
                 LGgame::pendingMoves.push_back(mv);
                 LGgame::playerFocus[i] = mv.to;
@@ -453,10 +453,10 @@ int runLocalGame() {
 
     for (int i = 1; i <= LGgame::playerCount; ++i)
         LGgame::playerFocus[i] = LGgame::playerPositions[i] = LGgame::generalPositions[i];
-    std::deque<moveS> movement;
+    std::deque<Move> movement;
     LGgame::updateMap();
     encodeMap();
-    LGreplay::replayWriter.initReplay();
+    LGreplay::replayRecorder.initReplay();
     printMap(LGgame::cheatCode, LGgame::playerPositions[1]);
     LGgame::curTurn = 0;
     bool gameEnd = 0;
@@ -531,11 +531,11 @@ int runLocalGame() {
                                 (msg.x + blockWidth + LGGraphics::zoomY(2) - 1 -
                                  LGGraphics::windowData.mapOffsetX) /
                                 int(blockWidth + LGGraphics::zoomY(2));
-                            moveS mv{1, false, LGgame::playerFocus[1],
-                                     coordS{lin, col}};
+                            Move mv{1, false, LGgame::playerFocus[1],
+                                     Coord{lin, col}};
                             if (!LGgame::checkMove(mv)) {
                                 LGreplay::Movement mov(mv);
-                                LGreplay::replayWriter.newMove(mov);
+                                LGreplay::replayRecorder.newMove(mov);
                                 LGgame::pendingMoves.push_back(mv);
                                 LGgame::playerFocus[1] = mv.to;
                             }
@@ -572,10 +572,10 @@ int runLocalGame() {
             switch (ch.key) {
                 case int('w'):
                 case key_up:   { /*[UP]*/
-                    coordS to = coordS{LGgame::playerFocus[1].x + dx[1],
+                    Coord to = Coord{LGgame::playerFocus[1].x + dx[1],
                                        LGgame::playerFocus[1].y + dy[1]};
-                    moveS mv =
-                        moveS{1, !shiftPressed, LGgame::playerFocus[1], to};
+                    Move mv =
+                        Move{1, !shiftPressed, LGgame::playerFocus[1], to};
                     if (!LGgame::checkMove(mv)) {
                         movement.push_back(mv);
                         LGgame::playerFocus[1] = to;
@@ -583,10 +583,10 @@ int runLocalGame() {
                 } break;
                 case int('a'):
                 case key_left: { /*[LEFT]*/
-                    coordS to = coordS{LGgame::playerFocus[1].x + dx[2],
+                    Coord to = Coord{LGgame::playerFocus[1].x + dx[2],
                                        LGgame::playerFocus[1].y + dy[2]};
-                    moveS mv =
-                        moveS{1, !shiftPressed, LGgame::playerFocus[1], to};
+                    Move mv =
+                        Move{1, !shiftPressed, LGgame::playerFocus[1], to};
                     if (!LGgame::checkMove(mv)) {
                         movement.push_back(mv);
                         LGgame::playerFocus[1] = to;
@@ -594,10 +594,10 @@ int runLocalGame() {
                 } break;
                 case int('s'):
                 case key_down: { /*[DOWN]*/
-                    coordS to = coordS{LGgame::playerFocus[1].x + dx[3],
+                    Coord to = Coord{LGgame::playerFocus[1].x + dx[3],
                                        LGgame::playerFocus[1].y + dy[3]};
-                    moveS mv =
-                        moveS{1, !shiftPressed, LGgame::playerFocus[1], to};
+                    Move mv =
+                        Move{1, !shiftPressed, LGgame::playerFocus[1], to};
                     if (!LGgame::checkMove(mv)) {
                         movement.push_back(mv);
                         LGgame::playerFocus[1] = to;
@@ -605,10 +605,10 @@ int runLocalGame() {
                 } break;
                 case int('d'):
                 case key_right: { /*[RIGHT]*/
-                    coordS to = coordS{LGgame::playerFocus[1].x + dx[4],
+                    Coord to = Coord{LGgame::playerFocus[1].x + dx[4],
                                        LGgame::playerFocus[1].y + dy[4]};
-                    moveS mv =
-                        moveS{1, !shiftPressed, LGgame::playerFocus[1], to};
+                    Move mv =
+                        Move{1, !shiftPressed, LGgame::playerFocus[1], to};
                     if (!LGgame::checkMove(mv)) {
                         movement.push_back(mv);
                         LGgame::playerFocus[1] = to;
@@ -624,7 +624,7 @@ int runLocalGame() {
                 } break;
                 case int('e'): {
                     if (!movement.empty()) {
-                        moveS mv = movement.back();
+                        Move mv = movement.back();
                         movement.pop_back();
                         LGgame::playerFocus[1] = mv.from;
                     }
@@ -659,7 +659,7 @@ int runLocalGame() {
                             }
                         }
                     }
-                    lastTurnPositions[1] = coordS{-1, -1};
+                    lastTurnPositions[1] = Coord{-1, -1};
                     break;
                 }
             }
@@ -667,19 +667,19 @@ int runLocalGame() {
         if (gamePaused) toNextTurn = false;
         if (toNextTurn) {
             LGgame::updateMap();
-            LGreplay::replayWriter.newTurn();
-            moveS mv;
+            LGreplay::replayRecorder.newTurn();
+            Move mv;
             while (!movement.empty() && LGgame::checkMove(movement.front()))
                 movement.pop_front();
             if (!movement.empty()) {
                 mv = movement.front();
                 LGreplay::Movement mov(mv);
-                LGreplay::replayWriter.newMove(mov);
+                LGreplay::replayRecorder.newMove(mov);
                 LGgame::pendingMoves.push_back(mv);
                 movement.pop_front();
             }
             LGgame::queueBotMoves(true);
-            LGgame::flushMove();
+            LGgame::resolveMoves();
             LGgame::statistics();
             LGgame::applyElimination();
         }

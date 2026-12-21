@@ -20,16 +20,16 @@ std::random_device rd;
 class Bot {
    private:
     int id;                  // Current bot's identifier
-    coordS seenGeneral[64];  // Stores last seen positions of other generals
+    Coord seenGeneral[64];  // Stores last seen positions of other generals
     std::array<ll, 6> blockTypeValue;
     ll eval[256][256];
-    coordS par[256][256];
+    Coord par[256][256];
     int dist[256][256];
     // 0->plain, 1->swamp, 2->mountain, 3->general, 4->city, 5->unknown
     int blockType[256][256];
     bool knownBlockType[256][256];
     ll army[256][256];
-    coordS prevTarget;
+    Coord prevTarget;
     std::mt19937 rnd;
 
     static inline bool isValidPosition(int x, int y) {
@@ -37,11 +37,11 @@ class Bot {
                !impassable(gameMap[x][y].type);
     }
 
-    static inline int approxDist(coordS st, coordS dest) {
+    static inline int approxDist(Coord st, Coord dest) {
         return std::abs(st.x - dest.x) + std::abs(st.y - dest.y);
     }
 
-    void evaluateRouteCosts(coordS st) {
+    void evaluateRouteCosts(Coord st) {
         static const ll typeValues[] = {-5, -10,  -INF, -5,  -40,
                                         0,  -INF, -INF, -200};
         auto gv = [&](int x, int y) -> ll {
@@ -54,13 +54,13 @@ class Bot {
         memset(dist, 0x3f, sizeof(dist));
         memset(eval, -0x3f, sizeof(eval));
 
-        std::queue<coordS> q;
+        std::queue<Coord> q;
         q.push(st);
         dist[st.x][st.y] = eval[st.x][st.y] = 0;
-        par[st.x][st.y] = coordS(-1, -1);
+        par[st.x][st.y] = Coord(-1, -1);
 
         while (!q.empty()) {
-            coordS cur = q.front();
+            Coord cur = q.front();
             q.pop();
             int x = cur.x, y = cur.y, curDist = dist[x][y];
             ll curEval = (eval[x][y] += gv(x, y));
@@ -80,14 +80,14 @@ class Bot {
         }
     }
 
-    coordS moveTowards(coordS st, coordS dest) {
+    Coord moveTowards(Coord st, Coord dest) {
         while (par[dest.x][dest.y] != st) dest = par[dest.x][dest.y];
         return dest;
     }
 
-    coordS maxArmyPos() {
+    Coord maxArmyPos() {
         ll maxArmy = 0;
-        coordS maxCoo = LGgame::generalPositions[id];
+        Coord maxCoo = LGgame::generalPositions[id];
         for (int i = 1; i <= mapH; ++i)
             for (int j = 1; j <= mapW; ++j) {
                 if (gameMap[i][j].player == id) {
@@ -109,13 +109,13 @@ class Bot {
     void init(int botId) {
         id = botId;
         blockTypeValue = {60, -500, -INF, 0, 50, 25};
-        prevTarget = coordS(-1, -1);
+        prevTarget = Coord(-1, -1);
         memset(knownBlockType, 0, sizeof(knownBlockType));
         memset(army, -1, sizeof(army));
-        for (auto& gen : seenGeneral) gen = coordS(-1, -1);
+        for (auto& gen : seenGeneral) gen = Coord(-1, -1);
     }
 
-    moveS calcNextMove(coordS coo) {
+    Move calcNextMove(Coord coo) {
         // Update block types, seen generals & army
         for (int i = 1; i <= mapH; ++i)
             for (int j = 1; j <= mapW; ++j) {
@@ -123,7 +123,7 @@ class Bot {
                     knownBlockType[i][j] = true,
                     blockType[i][j] = gameMap[i][j].type;
                     if (blockType[i][j] == 3)
-                        seenGeneral[gameMap[i][j].player] = coordS(i, j);
+                        seenGeneral[gameMap[i][j].player] = Coord(i, j);
                     ll seenArmy = gameMap[i][j].army;
                     // Apply exponential smoothing after first seen
                     army[i][j] =
@@ -153,17 +153,17 @@ class Bot {
         if (!isValidPosition(coo.x, coo.y) ||
             gameMap[coo.x][coo.y].player != id ||
             gameMap[coo.x][coo.y].army < 2)
-            coo = maxArmyPos(), prevTarget = coordS(-1, -1);
+            coo = maxArmyPos(), prevTarget = Coord(-1, -1);
         else if (coo == prevTarget ||
                  (prevTarget.x != -1 &&
                   gameMap[prevTarget.x][prevTarget.y].player == id))
-            prevTarget = coordS(-1, -1);
+            prevTarget = Coord(-1, -1);
 
         // Attack if possible
         ll minArmy = INF;
         int targetId = -1;
         for (int i = 1; i <= LGgame::playerCount; ++i) {
-            if (i != id && seenGeneral[i] != coordS(-1, -1) &&
+            if (i != id && seenGeneral[i] != Coord(-1, -1) &&
                 LGgame::isAlive[i]) {
                 ll thatArmy = LGgame::gameStatistics[i].back().army;
                 if (thatArmy < minArmy) minArmy = thatArmy, targetId = i;
@@ -172,7 +172,7 @@ class Bot {
 
         // Determine target
         evaluateRouteCosts(coo);
-        coordS targetPos(-1, -1);
+        Coord targetPos(-1, -1);
         static std::uniform_real_distribution<double> dis(0, 1);
         if (targetId != -1)
             targetPos = seenGeneral[targetId];
@@ -183,7 +183,7 @@ class Bot {
             if (dis(rnd) < 0.02) {
                 // Exploration: find random plain with unknown type (might
                 // be a general)
-                std::vector<coordS> unknownPlains;
+                std::vector<Coord> unknownPlains;
                 for (int i = 1; i <= mapH; ++i)
                     for (int j = 1; j <= mapW; ++j)
                         if (blockType[i][j] == 0 && !knownBlockType[i][j] &&
@@ -234,7 +234,7 @@ class Bot {
 
         // Find own cell with maximum weight
         ll maxWeight = -INF;
-        coordS newFocus(-1, -1);
+        Coord newFocus(-1, -1);
         for (int i = 1; i <= mapH; ++i)
             for (int j = 1; j <= mapW; ++j)
                 if (gameMap[i][j].player == id && army[i][j] > 1) {
@@ -244,7 +244,7 @@ class Bot {
                         maxWeight = weight, newFocus = {i, j};
                 }
 
-        if (newFocus == coordS(-1, -1)) {
+        if (newFocus == Coord(-1, -1)) {
             return {id, true, coo, coo};
         }
 
@@ -257,7 +257,7 @@ std::unordered_map<int, Bot> bots;
 
 inline void initBot(int id) { bots[id].init(id); }
 
-inline moveS calcNextMove(int id, coordS coo) {
+inline Move calcNextMove(int id, Coord coo) {
     return bots[id].calcNextMove(coo);
 }
 

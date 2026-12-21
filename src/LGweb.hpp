@@ -195,7 +195,7 @@ static bool applyStateSnapshot(const webwire::Bytes& payload) {
         return false;
 
     std::vector<uint8_t> alive(playerCountValue + 1);
-    std::vector<coordS> positions(playerCountValue + 1);
+    std::vector<Coord> positions(playerCountValue + 1);
     std::vector<LGgame::turnStatS> playerStats(playerCountValue + 1);
     for (int i = 1; i <= playerCountValue; ++i) {
         uint8_t a;
@@ -568,7 +568,7 @@ int runHostGame() {
         for (int i = 1; i <= LGgame::playerCount; ++i)
             LGgame::playerFocus[i] = LGgame::playerPositions[i];
         LGgame::queueBotMoves(false);
-        LGgame::flushMove();
+        LGgame::resolveMoves();
         LGgame::statistics();
         LGgame::applyElimination();
 

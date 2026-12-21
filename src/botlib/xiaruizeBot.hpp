@@ -14,7 +14,7 @@ static std::mt19937 mtrd(
     std::chrono::system_clock::now().time_since_epoch().count());
 int sendArmyProcess[20];
 int backCountCnt[20];
-coordS previousPos[20];
+Coord previousPos[20];
 
 void changeDirection(int x, int& res) {
     switch (x) {
@@ -25,7 +25,7 @@ void changeDirection(int x, int& res) {
     }
 }
 
-int dfs(int id, coordS coord) {
+int dfs(int id, Coord coord) {
     shuffle(checkOrder + 1, checkOrder + 5, mtrd);
     int x;
     for (int i = 1; i <= 4; i++) {
@@ -89,7 +89,7 @@ int dfs(int id, coordS coord) {
     return -1;
 }
 
-moveS calcNextMove(int id, coordS coord) {
+Move calcNextMove(int id, Coord coord) {
     if (gameMap[coord.x][coord.y].army == 0 ||
         gameMap[coord.x][coord.y].player != id) {
         memset(vis[id], 0, sizeof(vis[id]));
@@ -97,25 +97,25 @@ moveS calcNextMove(int id, coordS coord) {
         otherRobotProtection[id] = std::max(
             0, std::min((int)operation[id].size() - 10, (int)mtrd() % 10));
         sendArmyProcess[id] = 1;
-        // return moveS{ id, false, coord, LGgame::generalPositions[id] };
+        // return Move{ id, false, coord, LGgame::generalPositions[id] };
         coord = LGgame::generalPositions[id];
     }
     if (sendArmyProcess[id]) {
         if (sendArmyProcess[id] > operation[id].size()) {
             sendArmyProcess[id] = 0;
-            return moveS{id, false, coordS{-1, -1}, coordS{-1, -1}};
+            return Move{id, false, Coord{-1, -1}, Coord{-1, -1}};
         }
         sendArmyProcess[id]++;
         if (otherRobotProtection[id]) {
             otherRobotProtection[id]--;
-            return moveS{
+            return Move{
                 id, false, coord,
-                coordS{coord.x + dx[operation[id][sendArmyProcess[id] - 2]],
+                Coord{coord.x + dx[operation[id][sendArmyProcess[id] - 2]],
                        coord.y + dy[operation[id][sendArmyProcess[id] - 2]]}};
         } else
-            return moveS{
+            return Move{
                 id, true, coord,
-                coordS{coord.x + dx[operation[id][sendArmyProcess[id] - 2]],
+                Coord{coord.x + dx[operation[id][sendArmyProcess[id] - 2]],
                        coord.y + dy[operation[id][sendArmyProcess[id] - 2]]}};
     }
     vis[id][coord.x][coord.y] = true;
@@ -123,15 +123,15 @@ moveS calcNextMove(int id, coordS coord) {
     if (returnValue != -1) {
         backCountCnt[id] = 1;
         sendArmyProcess[id] = 0;
-        return moveS{
+        return Move{
             id, true, coord,
-            coordS{coord.x + dx[returnValue], coord.y + dy[returnValue]}};
+            Coord{coord.x + dx[returnValue], coord.y + dy[returnValue]}};
     } else {
         int res;
         changeDirection(operation[id][operation[id].size() - 1], res);
         operation[id].pop_back();
-        return moveS{id, true, coord,
-                     coordS{coord.x + dx[res], coord.y + dy[res]}};
+        return Move{id, true, coord,
+                     Coord{coord.x + dx[res], coord.y + dy[res]}};
     }
 }
 }  // namespace xiaruizeBot

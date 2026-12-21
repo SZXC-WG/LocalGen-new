@@ -26,11 +26,11 @@ class Bot {
    private:
     int id;  // Current bot's identifier
     botModeE mode;
-    coordS seenGeneral[64];  // Stores last seen positions of other generals
+    Coord seenGeneral[64];  // Stores last seen positions of other generals
     std::array<ll, 6> blockValueWeight;
     ll blockValue[256][256];
     ll eval[256][256];
-    coordS par[256][256];
+    Coord par[256][256];
     int dist[256][256];
     // 0->plain, 1->swamp, 2->mountain, 3->general, 4->city, 5->unknown
     int blockType[256][256];
@@ -42,7 +42,7 @@ class Bot {
                !impassable(gameMap[x][y].type);
     }
 
-    static inline int approxDist(coordS st, coordS dest) {
+    static inline int approxDist(Coord st, Coord dest) {
         return std::abs(st.x - dest.x) + std::abs(st.y - dest.y);
     }
 
@@ -54,7 +54,7 @@ class Bot {
         return type;
     }
 
-    void computeRoutes(coordS st) {
+    void computeRoutes(Coord st) {
         static const ll typeValues[] = {-5, -10,  -INF, -5,  -40,
                                         0,  -INF, -INF, -200};
         auto gv = [&](int x, int y) -> ll {
@@ -67,13 +67,13 @@ class Bot {
         memset(dist, 0x3f, sizeof(dist));
         memset(eval, -0x3f, sizeof(eval));
 
-        std::queue<coordS> q;
+        std::queue<Coord> q;
         q.push(st);
         dist[st.x][st.y] = eval[st.x][st.y] = 0;
-        par[st.x][st.y] = coordS(-1, -1);
+        par[st.x][st.y] = Coord(-1, -1);
 
         while (!q.empty()) {
-            coordS cur = q.front();
+            Coord cur = q.front();
             q.pop();
             int x = cur.x, y = cur.y, curDist = dist[x][y];
             ll curEval = (eval[x][y] += gv(x, y));
@@ -102,25 +102,25 @@ class Bot {
         }
     }
 
-    coordS moveTowards(coordS st, coordS dest) {
+    Coord moveTowards(Coord st, Coord dest) {
         while (par[dest.x][dest.y] != st) dest = par[dest.x][dest.y];
         return dest;
     }
 
-    moveS smartMove(coordS st, coordS dest, double P = 0.7) {
-        coordS fastestMove = moveTowards(st, dest);
+    Move smartMove(Coord st, Coord dest, double P = 0.7) {
+        Coord fastestMove = moveTowards(st, dest);
         if (blockType[st.x][st.y] == 1) return {id, true, st, fastestMove};
-        coordS gatherPos = coordS(-1, -1);
+        Coord gatherPos = Coord(-1, -1);
         double maxWeight = -1e18;
         for (int i = 0; i < 4; ++i) {
             int nx = st.x + dx[i], ny = st.y + dy[i];
             if (!isValidPosition(nx, ny)) continue;
-            coordS nc(nx, ny);
+            Coord nc(nx, ny);
             if (nc != fastestMove && gameMap[nx][ny].player == id &&
                 gameMap[nx][ny].army > 2) {
                 double weight =
                     gameMap[nx][ny].army -
-                    (seenGeneral[id] == coordS(-1, -1)
+                    (seenGeneral[id] == Coord(-1, -1)
                          ? 3
                          : 250. / (approxDist(nc, seenGeneral[id]) + 0.5));
                 if (blockType[nx][ny] == 1)
@@ -133,7 +133,7 @@ class Bot {
             }
         }
         static std::uniform_real_distribution<double> dis(-1, 1);
-        if (gatherPos == coordS(-1, -1) ||
+        if (gatherPos == Coord(-1, -1) ||
             dis(rnd) > P * std::tanh(maxWeight * 0.015)) {
             return {id, true, st, fastestMove};
         }
@@ -148,15 +148,15 @@ class Bot {
         blockValueWeight = {
             31 - LGset::plainRate[LGset::gameMode], -1000, -INF, 6, 35, 25};
         memset(knownBlockType, 0, sizeof(knownBlockType));
-        for (auto& gen : seenGeneral) gen = coordS(-1, -1);
+        for (auto& gen : seenGeneral) gen = Coord(-1, -1);
     }
 
-    moveS calcNextMove(coordS coo) {
+    Move calcNextMove(Coord coo) {
         // Update seen generals
         for (int i = 1; i <= mapH; ++i)
             for (int j = 1; j <= mapW; ++j)
                 if (isVisible(i, j, 1 << id) && gameMap[i][j].type == 3)
-                    seenGeneral[gameMap[i][j].player] = coordS(i, j);
+                    seenGeneral[gameMap[i][j].player] = Coord(i, j);
 
         // Update block types
         for (int i = 1; i <= mapH; ++i)
@@ -167,7 +167,7 @@ class Bot {
         if (gameMap[coo.x][coo.y].player != id ||
             gameMap[coo.x][coo.y].army == 0) {
             ll maxArmy = 0;
-            coordS maxCoo = LGgame::generalPositions[id];
+            Coord maxCoo = LGgame::generalPositions[id];
             for (int i = 1; i <= mapH; ++i)
                 for (int j = 1; j <= mapW; ++j) {
                     if (gameMap[i][j].player == id) {
@@ -189,7 +189,7 @@ class Bot {
         ll minArmy = INF;
         int targetId = -1;
         for (int i = 1; i <= LGgame::playerCount; ++i) {
-            if (i != id && seenGeneral[i] != coordS(-1, -1) &&
+            if (i != id && seenGeneral[i] != Coord(-1, -1) &&
                 LGgame::isAlive[i]) {
                 mode = BOT_MODE_ATTACK;
                 if (LGgame::gameStatistics[i].back().army < minArmy) {
@@ -206,7 +206,7 @@ class Bot {
             return smartMove(coo, seenGeneral[targetId], P_multiplier);
         }
 
-        coordS targetPos;
+        Coord targetPos;
         ll maxBlockValue = -INF;
         for (int i = 1; i <= mapH; ++i)
             for (int j = 1; j <= mapW; ++j)
@@ -221,7 +221,7 @@ std::unordered_map<int, Bot> bots;
 
 inline void initBot(int id) { bots[id].init(id); }
 
-inline moveS calcNextMove(int id, coordS coo) {
+inline Move calcNextMove(int id, Coord coo) {
     return bots[id].calcNextMove(coo);
 }
 

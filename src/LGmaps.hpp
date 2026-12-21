@@ -19,12 +19,12 @@
 
 #define ll long long
 
-inline BlockView view(int visibilityMask, int x, int y) {
+inline TileView view(int visibilityMask, int x, int y) {
     if (isVisible(x, y, visibilityMask)) {
-        return BlockView{true, gameMap[x][y].player, gameMap[x][y].type,
+        return TileView{true, gameMap[x][y].player, gameMap[x][y].type,
                          gameMap[x][y].army};
     } else {
-        BlockView ret;
+        TileView ret;
         ret.visible = false;
         ret.player = -1;
         if (impassable(gameMap[x][y].type) ||
@@ -39,7 +39,7 @@ inline BlockView view(int visibilityMask, int x, int y) {
         return ret;
     }
 }
-inline BlockView view(int visibilityMask, coordS position) {
+inline TileView view(int visibilityMask, Coord position) {
     return view(visibilityMask, position.x, position.y);
 }
 
@@ -128,7 +128,7 @@ void printBlockNum(bool visible, long long army, int player, int cellRow,
     }
 }
 
-void printMap(int visibilityMask, coordS focusPosition) {
+void printMap(int visibilityMask, Coord focusPosition) {
     static const color_t cscol = 0xff808080, plcol = 0xffdcdcdc,
                          mtcol = 0xffbbbbbb, unseen = 0xff3c3c3c;
     setcolor(WHITE);
@@ -560,7 +560,7 @@ void createMazeMap(int height, int width, int ringTYPE, int routeTYPE = 0) {
         for (int j = 1; j <= width; ++j) gameMap[i][j].player = 0;
     std::mt19937 mtrd(
         std::chrono::system_clock::now().time_since_epoch().count());
-    static coordS p[10005];
+    static Coord p[10005];
     static std::function<bool(int, int)> adjacent = [](int i, int j) -> bool {
         return (abs(p[i].x - p[j].x) + abs(p[i].y - p[j].y) == 2);
     };
@@ -580,7 +580,7 @@ void createMazeMap(int height, int width, int ringTYPE, int routeTYPE = 0) {
     c = 0;
     for (int i = 1; i <= height; i += 2)
         for (int j = 1; j <= width; j += 2) {
-            p[++c] = coordS{i, j};
+            p[++c] = Coord{i, j};
             mec[c] = 4;
             if (i - 2 < 0) --mec[c];
             if (i + 2 > height) --mec[c];
@@ -616,8 +616,8 @@ void createMazeMap(int height, int width, int ringTYPE, int routeTYPE = 0) {
         ++ec[u], ++ec[v];
     }
     for (int i = 1; i <= m; ++i) {
-        coordS a = p[e[i].u], b = p[e[i].v];
-        coordS focusPosition = coordS{(a.x + b.x) >> 1, (a.y + b.y) >> 1};
+        Coord a = p[e[i].u], b = p[e[i].v];
+        Coord focusPosition = Coord{(a.x + b.x) >> 1, (a.y + b.y) >> 1};
         gameMap[focusPosition.x][focusPosition.y].type = 4;
         gameMap[focusPosition.x][focusPosition.y].army = 40;
     }

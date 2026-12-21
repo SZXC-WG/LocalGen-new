@@ -7,24 +7,24 @@ namespace smartRandomBot {
 inline constexpr int dx[5] = {0, -1, 0, 1, 0};
 inline constexpr int dy[5] = {0, 0, -1, 0, 1};
 
-moveS calcNextMove(int id, coordS coo) {
+Move calcNextMove(int id, Coord coo) {
     static std::mt19937 mtrd(
         std::chrono::system_clock::now().time_since_epoch().count());
-    static deque<coordS> lastCoord[20];
+    static deque<Coord> lastCoord[20];
     if (gameMap[coo.x][coo.y].player != id || gameMap[coo.x][coo.y].army == 0) {
         long long mxArmy = 0;
-        coordS mxCoo = LGgame::generalPositions[id];
+        Coord mxCoo = LGgame::generalPositions[id];
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {
                 if (gameMap[i][j].player == id) {
                     if (gameMap[i][j].army > mxArmy) {
                         mxArmy = gameMap[i][j].army;
-                        mxCoo = coordS{i, j};
+                        mxCoo = Coord{i, j};
                     }
                 }
             }
         }
-        // return moveS{ id, false, coo, mxCoo };
+        // return Move{ id, false, coo, mxCoo };
         coo = mxCoo;
     }
     struct node {
@@ -43,7 +43,7 @@ moveS calcNextMove(int id, coordS coo) {
         p[++pl] = {gameMap[nx][ny].type, gameMap[nx][ny].player,
                    gameMap[nx][ny].army, i,
                    std::find(lastCoord[id].rbegin(), lastCoord[id].rend(),
-                             coordS{nx, ny}) -
+                             Coord{nx, ny}) -
                        lastCoord[id].rbegin()};
     }
     bool rdret = mtrd() % 2;
@@ -61,8 +61,8 @@ moveS calcNextMove(int id, coordS coo) {
     std::sort(p + 1, p + pl + 1, cmp);
     lastCoord[id].push_back(coo);
     if (lastCoord[id].size() > 100) lastCoord[id].pop_front();
-    return moveS{id, true, coo,
-                 coordS{coo.x + dx[p[1].dir], coo.y + dy[p[1].dir]}};
+    return Move{id, true, coo,
+                 Coord{coo.x + dx[p[1].dir], coo.y + dy[p[1].dir]}};
 }
 }  // namespace smartRandomBot
 

@@ -190,8 +190,9 @@ static bool applyStateSnapshot(const webwire::Bytes& payload) {
     uint8_t playerCountValue;
     if (!r.readValue(h) || !r.readValue(w) || !r.readValue(turn) || !r.readValue(speed) || !r.readValue(playerCountValue))
         return false;
-    if (h < 1 || w < 1 || h > MAX_MAP_SIZE || w > MAX_MAP_SIZE || playerCountValue < 1 ||
-        playerCountValue > MAX_PLAYERS)
+    if (h < 1 || w < 1 || h > MAX_MAP_SIZE || w > MAX_MAP_SIZE ||
+        speed < 1 || speed > MAX_GAME_SPEED ||
+        playerCountValue < 1 || playerCountValue > MAX_PLAYERS)
         return false;
 
     std::vector<uint8_t> alive(playerCountValue + 1);

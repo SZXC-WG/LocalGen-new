@@ -185,9 +185,11 @@ constexpr int LEN_ZIP = 100005, CHAR_AD = 48, LEN_MOVE = 30005,
               replaySorter = 2000;
 constexpr int SSN = 205, SSL = 100005;
 constexpr int SKPORT = 14514;
-constexpr int MAX_PLAYERS = 16, MAX_MAP_SIZE = 500;
-/// Largest map the editor may create; keeps encodeMap() inside strZip[LEN_ZIP].
-constexpr int MAX_EDIT_MAP_SIZE = 100;
+constexpr int MAX_PLAYERS = 16;
+/// Maximum map width and height.
+constexpr int MAX_MAP_SIZE = 100;
+/// Upper bound for the in-game speed control and received speed settings.
+constexpr int MAX_GAME_SPEED = 1000;
 constexpr int MAX_REPLAY_TURNS = 1000000;
 
 const int CTHour = atoi(__TIME__);
@@ -349,7 +351,7 @@ struct Move {
 SZXC_DEPRECATED string username;  // game user's name
 PIMAGE uiImages[55];                  // software used images
 MapInfoS mapInfo[5005];           // storing all imported maps
-Tile gameMap[505][505];          /* current game map; maximum 500*500 */
+Tile gameMap[MAX_MAP_SIZE + 5][MAX_MAP_SIZE + 5];  /* current game map */
 playerS playerInfo[64] = {
     // player information (default written)
     {L"White", 0xffFFFFFF},      {L"Red", 0xffFF0000},
@@ -376,7 +378,7 @@ char strdeGameZip[LEN_ZIP << 2];    // storing the to-be-dezipped zipped game
 char strStatusZip[LEN_ZIP << 2];    // storing the zipped game status
 char strdeStatusZip[LEN_ZIP << 2];  // storing the to-be-dezipped game status
 
-std::vector<passS> passId[505][505];  // every block's passing info
+std::vector<passS> passId[MAX_MAP_SIZE + 5][MAX_MAP_SIZE + 5];  // every block's passing info
 Coord lastTurnPositions[20];  // every player's last turn coordinate (in game)
 
 int failSock;
@@ -689,7 +691,7 @@ struct ReplayEngine {
     FILE* file = nullptr;
     int totalTurns = 0, replaySize = 0, curTurn = 0;
     vector<int> turnOffsets;  ///< file offset of each turn's leading '_' marker
-    Tile startMap[505][505];
+    Tile startMap[MAX_MAP_SIZE + 5][MAX_MAP_SIZE + 5];
     Coord startGenCoo[64];
     ReplayEngine(string Fname = replayFileName);
     void resetGame();

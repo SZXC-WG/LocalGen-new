@@ -1306,7 +1306,7 @@ void createMapPage() {
                         } else if (msg.x >= screenWidth / 2 - zoomX(50) &&
                                    msg.x < screenWidth / 2 - zoomY(20) &&
                                    msg.y >= zoomY(10) && msg.y < zoomY(40)) {
-                            if (mapH < 100) {
+                            if (mapH < MAX_MAP_SIZE) {
                                 ++mapH;
                                 for (int i = 1; i <= mapW; ++i)
                                     gameMap[mapH][i] = {0, 0, 0, 0};
@@ -1318,7 +1318,7 @@ void createMapPage() {
                         } else if (msg.x >= screenWidth / 2 + zoomX(170) &&
                                    msg.x < screenWidth / 2 + zoomX(200) &&
                                    msg.y >= zoomY(10) && msg.y < zoomY(40)) {
-                            if (mapW < 100) {
+                            if (mapW < MAX_MAP_SIZE) {
                                 ++mapW;
                                 for (int i = 1; i <= mapH; ++i)
                                     gameMap[i][mapW] = {0, 0, 0, 0};
@@ -1582,9 +1582,9 @@ void doMapSelect() {
                 widinput.gettext(sizeof(ws), ws);
                 int nh, nw;
                 const bool hOK = sscanf(hs, "%d", &nh) == 1 && nh >= 1 &&
-                                 nh <= MAX_EDIT_MAP_SIZE;
+                                 nh <= MAX_MAP_SIZE;
                 const bool wOK = sscanf(ws, "%d", &nw) == 1 && nw >= 1 &&
-                                 nw <= MAX_EDIT_MAP_SIZE;
+                                 nw <= MAX_MAP_SIZE;
                 if (!hOK || !wOK) {
                     error = L"Height and width must be between 1 and 100.";
                 } else if (mapSelected == MAP_CITY_ID) {
@@ -1942,7 +1942,8 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
                 int t = optionGameSpeed;
                 int f = sscanf(s, "%d", &optionGameSpeed);
                 if (f != 1) optionGameSpeed = t;
-                if (optionGameSpeed <= 0 || optionGameSpeed > 10000) optionGameSpeed = t;
+                if (optionGameSpeed <= 0 || optionGameSpeed > MAX_GAME_SPEED)
+                    optionGameSpeed = t;
                 speedSubmit.status = 1;
             }
             if (gameBox.status == 2) return;
@@ -2045,7 +2046,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
         setcolor(theme::textMuted);
         setfont(-int(16 * zy), 0, LGset::mainFontName.c_str());
         xyprintf(int(62 * zx), int(358 * zy),
-                 "Higher is faster. Valid range: 1 - 10000.");
+                 "Higher is faster. Valid range: 1 - 1000.");
         setcolor(theme::text);
         setfont(-int(21 * zy), 0, LGset::mainFontName.c_str());
         xyprintf(int(62 * zx), int(456 * zy), "Current Speed: %d", optionGameSpeed);

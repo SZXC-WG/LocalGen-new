@@ -368,7 +368,7 @@ namespace LGgame {
 void init(int initialCheatCode, int playerCountValue, int gameSpeedValue) {
     cheatCode = initialCheatCode;
     playerCount = playerCountValue;
-    gameSpeed = gameSpeedValue;
+    gameSpeed = min(max(gameSpeedValue, 1), MAX_GAME_SPEED);
     inReplay = false;
     inCreate = false;
     for (int i = 1; i <= playerCountValue; ++i) isAlive[i] = 1;
@@ -408,7 +408,9 @@ int runLocalGame() {
         .frame(1)
         .enableTextShadow = false;
     speedUpBut.enableButtonShadow = false;
-    speedUpBut.event([]() { LGgame::gameSpeed += 1; });
+    speedUpBut.event([]() {
+        LGgame::gameSpeed = min(LGgame::gameSpeed + 1, MAX_GAME_SPEED);
+    });
     speedDownBut.move(LGGraphics::zoomX(0), LGGraphics::zoomY(25))
         .size(LGGraphics::zoomX(25), LGGraphics::zoomY(25))
         .addtext(L"∨")

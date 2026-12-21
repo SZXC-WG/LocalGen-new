@@ -104,7 +104,8 @@ inline void load() {
     userName.resize(16);
     enableGodPower = buf[i++];
     defaultPlayerNum = buf[i++];
-    defaultSpeed = buf[i++];
+    defaultSpeed = static_cast<unsigned short>(
+        min(static_cast<int>(buf[i++]), MAX_GAME_SPEED));
     defaultUserId = buf[i++];
     enableGongSound = buf[i++];
     buf[i++];  // L'\n'

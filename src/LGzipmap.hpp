@@ -54,8 +54,15 @@ void decodeMap() {
 
     for (; strdeZip[p] != '\0'; p++) strdeZip[p] -= CHAR_AD;
 
-    mapH = (strdeZip[1] << 6) + strdeZip[0];
-    mapW = (strdeZip[3] << 6) + strdeZip[2];
+    const int decodedHeight = (strdeZip[1] << 6) + strdeZip[0];
+    const int decodedWidth = (strdeZip[3] << 6) + strdeZip[2];
+    if (decodedHeight < 1 || decodedHeight > MAX_MAP_SIZE ||
+        decodedWidth < 1 || decodedWidth > MAX_MAP_SIZE) {
+        mapH = mapW = 0;
+        return;
+    }
+    mapH = decodedHeight;
+    mapW = decodedWidth;
 
     for (i = 1; i <= mapH; i++)
         for (j = 1; j <= mapW; j++) {

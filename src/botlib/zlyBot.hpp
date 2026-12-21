@@ -26,7 +26,7 @@ inline int getType(int id, int x, int y) {
         return blockTypeRem[id][x][y];
     else if (isVisible(x, y, 1 << id))
         return blockTypeRem[id][x][y] = gameMap[x][y].type;
-    else if (unpassable(gameMap[x][y].type) || gameMap[x][y].type == 4)
+    else if (impassable(gameMap[x][y].type) || gameMap[x][y].type == 4)
         return 8;
     else if (gameMap[x][y].type == 3)
         return 0;
@@ -44,7 +44,7 @@ inline void initBot(int id) {
                             -INF,
                             -INF,
                             30};
-    for (int i = 1; i <= LGgame::playerCnt; ++i)
+    for (int i = 1; i <= LGgame::playerCount; ++i)
         seenGeneral[id][i] = coordS(-1, -1);
     memset(blockTypeRem[id], -1, sizeof(blockTypeRem[id]));
     // std::ofstream db("player_"s+to_string(id)+"_debug.txt");
@@ -64,7 +64,7 @@ inline void calcData(int id, coordS coo) {
             coordS next = cur + coordS(dx[i], dy[i]);
             if (next.x < 1 || next.x > mapH || next.y < 1 || next.y > mapW)
                 continue;
-            if (unpassable(getType(id, next.x, next.y))) continue;
+            if (impassable(getType(id, next.x, next.y))) continue;
             if (dist[id][next.x][next.y] != 0x3f3f3f3f3f3f3f3f) continue;
             dist[id][next.x][next.y] = curDist + 1;
             // if(getType(id,next.x,next.y)==5) continue;
@@ -94,7 +94,7 @@ inline void findRoute(int id, coordS coo, coordS desti) {
     vector<vector<vector<coordS>>> pr;
     auto gv = [&](int x, int y) -> ll {
         if (x < 1 || x > mapH || y < 1 || y > mapW) return -INF;
-        if (unpassable(getType(id, x, y))) return -INF;
+        if (impassable(getType(id, x, y))) return -INF;
         if (gameMap[x][y].player == id)
             return gameMap[x][y].army;
         else {
@@ -127,7 +127,7 @@ inline void findRoute(int id, coordS coo, coordS desti) {
                 for (int j = 0; j < 4; ++j) {
                     int nx = x + dx[j], ny = y + dy[j];
                     if (nx < 1 || nx > mapH || ny < 1 || ny > mapW) continue;
-                    if (unpassable(getType(id, nx, ny))) continue;
+                    if (impassable(getType(id, nx, ny))) continue;
                     ll nv = dp[i - 1][x][y] + gv(nx, ny);
                     if (nv > dp[i][nx][ny]) {
                         pr[i][nx][ny] = coordS(x, y);
@@ -164,7 +164,7 @@ moveS calcNextMove(int id, coordS coo) {
     // db("player_"s+to_string(id)+"_debug.txt"s,std::ios::app);
     if (gameMap[coo.x][coo.y].player != id || gameMap[coo.x][coo.y].army == 0) {
         long long mxArmy = 0;
-        coordS mxCoo = LGgame::genCoo[id];
+        coordS mxCoo = LGgame::generalPositions[id];
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {
                 if (gameMap[i][j].player == id) {
@@ -183,11 +183,11 @@ moveS calcNextMove(int id, coordS coo) {
     botMode[id] = BOT_MODE_EXPLORE;
     int goalGeneralId = -1;
     ll goalGeneralArmy = INF;
-    for (int i = 1; i <= LGgame::playerCnt; ++i) {
+    for (int i = 1; i <= LGgame::playerCount; ++i) {
         if (seenGeneral[id][i] != coordS(-1, -1) && LGgame::isAlive[i]) {
             botMode[id] = BOT_MODE_ATTACK;
-            if (LGgame::gameStats[i].back().army < goalGeneralArmy) {
-                goalGeneralArmy = LGgame::gameStats[i].back().army;
+            if (LGgame::gameStatistics[i].back().army < goalGeneralArmy) {
+                goalGeneralArmy = LGgame::gameStatistics[i].back().army;
                 goalGeneralId = i;
             }
         }

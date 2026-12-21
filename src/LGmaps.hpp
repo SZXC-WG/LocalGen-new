@@ -19,15 +19,15 @@
 
 #define ll long long
 
-inline BlockView view(int Code, int x, int y) {
-    if (isVisible(x, y, Code)) {
+inline BlockView view(int visibilityMask, int x, int y) {
+    if (isVisible(x, y, visibilityMask)) {
         return BlockView{true, gameMap[x][y].player, gameMap[x][y].type,
                          gameMap[x][y].army};
     } else {
         BlockView ret;
         ret.visible = false;
         ret.player = -1;
-        if (unpassable(gameMap[x][y].type) ||
+        if (impassable(gameMap[x][y].type) ||
             gameMap[x][y].type == BLOCK_CITY) {
             ret.type = BLOCK_OBSTACLE;
         } else if (gameMap[x][y].type == BLOCK_DESERT) {
@@ -39,8 +39,8 @@ inline BlockView view(int Code, int x, int y) {
         return ret;
     }
 }
-inline BlockView view(int Code, coordS position) {
-    return view(Code, position.x, position.y);
+inline BlockView view(int visibilityMask, coordS position) {
+    return view(visibilityMask, position.x, position.y);
 }
 
 /// Whether (x, y) is inside the playable area.
@@ -64,35 +64,35 @@ int lookoutController(int x, int y) {
     }
     return ret;
 }
-/// Whether the players in Code can see (x, y).
-bool isVisible(int x, int y, int Code) {
+/// Whether the players in visibilityMask can see (x, y).
+bool isVisible(int x, int y, int visibilityMask) {
     if (gameMap[x][y].lit) return true;
-    if (Code & (1 << gameMap[x][y].player)) return true;
+    if (visibilityMask & (1 << gameMap[x][y].player)) return true;
     if (!LGset::modifier::MistyVeil ||
         (LGset::modifier::Watchtower && gameMap[x][y].type == BLOCK_CITY)) {
         for (int i = -1; i <= 1; ++i)
             for (int j = -1; j <= 1; ++j)
-                if (inMap(x + i, y + j) && Code & (1 << gameMap[x + i][y + j].player))
+                if (inMap(x + i, y + j) && visibilityMask & (1 << gameMap[x + i][y + j].player))
                     return true;
     }
     for (int i = 0; i < 8; ++i) {
         if (inMap(x - i - 1, y) && gameMap[x - i][y].type == BLOCK_OBSERVATORY) {
-            if (Code & (1 << gameMap[x - i - 1][y].player)) return true;
+            if (visibilityMask & (1 << gameMap[x - i - 1][y].player)) return true;
         }
         if (inMap(x + i + 1, y) && gameMap[x + i][y].type == BLOCK_OBSERVATORY) {
-            if (Code & (1 << gameMap[x + i + 1][y].player)) return true;
+            if (visibilityMask & (1 << gameMap[x + i + 1][y].player)) return true;
         }
         if (inMap(x, y - i - 1) && gameMap[x][y - i].type == BLOCK_OBSERVATORY) {
-            if (Code & (1 << gameMap[x][y - i - 1].player)) return true;
+            if (visibilityMask & (1 << gameMap[x][y - i - 1].player)) return true;
         }
         if (inMap(x, y + i + 1) && gameMap[x][y + i].type == BLOCK_OBSERVATORY) {
-            if (Code & (1 << gameMap[x][y + i + 1].player)) return true;
+            if (visibilityMask & (1 << gameMap[x][y + i + 1].player)) return true;
         }
     }
     for (int i = -2; i <= 2; ++i) {
         for (int j = -2; j <= 2; ++j) {
             if (inMap(x + i, y + j) && gameMap[x + i][y + j].type == BLOCK_LOOKOUT) {
-                if (Code & (1 << lookoutController(x + i, y + j))) return true;
+                if (visibilityMask & (1 << lookoutController(x + i, y + j))) return true;
             }
         }
     }
@@ -102,19 +102,19 @@ bool isVisible(int x, int y, int Code) {
                 if (!inMap(x + i, y + j)) continue;
                 if ((gameMap[x + i][y + j].type == 3 ||
                      gameMap[x + i][y + j].type == 4)) {
-                    if (Code & (1 << gameMap[x + i][y + j].player)) return true;
+                    if (visibilityMask & (1 << gameMap[x + i][y + j].player)) return true;
                 }
             }
         }
     }
     return false;
 }
-void printBlockNum(bool visible, long long army, int player, int curx,
-                   int cury) {
-    int luX = LGGraphics::windowData.maplocX +
-              int(blockWidth + LGGraphics::zoomX(2)) * (cury - 1);
-    int luY = LGGraphics::windowData.maplocY +
-              int(blockHeight + LGGraphics::zoomY(2)) * (curx - 1);
+void printBlockNum(bool visible, long long army, int player, int cellRow,
+                   int cellColumn) {
+    int luX = LGGraphics::windowData.mapOffsetX +
+              int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1);
+    int luY = LGGraphics::windowData.mapOffsetY +
+              int(blockHeight + LGGraphics::zoomY(2)) * (cellRow - 1);
     string out = to_string(army);
     if (!visible) return;
     if (textwidth(out.c_str()) <= blockWidth - 2)
@@ -128,7 +128,7 @@ void printBlockNum(bool visible, long long army, int player, int curx,
     }
 }
 
-void printMap(int Code, coordS coo) {
+void printMap(int visibilityMask, coordS focusPosition) {
     static const color_t cscol = 0xff808080, plcol = 0xffdcdcdc,
                          mtcol = 0xffbbbbbb, unseen = 0xff3c3c3c;
     setcolor(WHITE);
@@ -145,320 +145,320 @@ void printMap(int Code, coordS coo) {
     PIMAGE npimg[14];
     for (int i = 1; i <= 13; ++i) {
         npimg[i] = newimage();
-        images::copy(npimg[i], pimg[i]);
+        images::copy(npimg[i], uiImages[i]);
         images::zoom(npimg[i], blockWidth, blockHeight);
     }
-    images::copy(npimg[7], pimg[8]);
+    images::copy(npimg[7], uiImages[8]);
     images::zoom(npimg[7], blockWidth / 3, blockHeight / 3);
-    for (int curx = 1; curx <= mapH; curx++) {
-        for (int cury = 1; cury <= mapW; cury++) {
-            if (isVisible(curx, cury, Code)) {
-                if (gameMap[curx][cury].player == 0) {
-                    if (gameMap[curx][cury].type == 0 &&
-                        gameMap[curx][cury].army == 0)
+    for (int cellRow = 1; cellRow <= mapH; cellRow++) {
+        for (int cellColumn = 1; cellColumn <= mapW; cellColumn++) {
+            if (isVisible(cellRow, cellColumn, visibilityMask)) {
+                if (gameMap[cellRow][cellColumn].player == 0) {
+                    if (gameMap[cellRow][cellColumn].type == 0 &&
+                        gameMap[cellRow][cellColumn].army == 0)
                         setfillcolor(plcol);
-                    else if (gameMap[curx][cury].type == 0)
+                    else if (gameMap[cellRow][cellColumn].type == 0)
                         setfillcolor(cscol);
-                    else if (gameMap[curx][cury].type == 1)
+                    else if (gameMap[cellRow][cellColumn].type == 1)
                         setfillcolor(cscol);
-                    else if (gameMap[curx][cury].type == 2)
+                    else if (gameMap[cellRow][cellColumn].type == 2)
                         setfillcolor(mtcol);
-                    else if (gameMap[curx][cury].type == 3)
+                    else if (gameMap[cellRow][cellColumn].type == 3)
                         setfillcolor(LGGraphics::mainColor);
-                    else if (gameMap[curx][cury].type == 4)
+                    else if (gameMap[cellRow][cellColumn].type == 4)
                         setfillcolor(cscol);
-                    else if (gameMap[curx][cury].type == 5 &&
-                             gameMap[curx][cury].army == 0)
+                    else if (gameMap[cellRow][cellColumn].type == 5 &&
+                             gameMap[cellRow][cellColumn].army == 0)
                         setfillcolor(plcol);
-                    else if (gameMap[curx][cury].type == 5)
+                    else if (gameMap[cellRow][cellColumn].type == 5)
                         setfillcolor(cscol);
-                    else if (gameMap[curx][cury].type == 6)
+                    else if (gameMap[cellRow][cellColumn].type == 6)
                         setfillcolor(mtcol);
-                    else if (gameMap[curx][cury].type == 7)
+                    else if (gameMap[cellRow][cellColumn].type == 7)
                         setfillcolor(mtcol);
                 } else
-                    setfillcolor(playerInfo[gameMap[curx][cury].player].color);
+                    setfillcolor(playerInfo[gameMap[cellRow][cellColumn].player].color);
             } else
                 setfillcolor(unseen);
-            bar(LGGraphics::windowData.maplocX +
-                    int(blockWidth + LGGraphics::zoomX(2)) * (cury - 1),
-                LGGraphics::windowData.maplocY +
-                    int(blockHeight + LGGraphics::zoomY(2)) * (curx - 1),
-                LGGraphics::windowData.maplocX +
-                    int(blockWidth + LGGraphics::zoomX(2)) * cury -
+            bar(LGGraphics::windowData.mapOffsetX +
+                    int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1),
+                LGGraphics::windowData.mapOffsetY +
+                    int(blockHeight + LGGraphics::zoomY(2)) * (cellRow - 1),
+                LGGraphics::windowData.mapOffsetX +
+                    int(blockWidth + LGGraphics::zoomX(2)) * cellColumn -
                     LGGraphics::zoomX(2),
-                LGGraphics::windowData.maplocY +
-                    int(blockHeight + LGGraphics::zoomY(2)) * curx -
+                LGGraphics::windowData.mapOffsetY +
+                    int(blockHeight + LGGraphics::zoomY(2)) * cellRow -
                     LGGraphics::zoomX(2));
-            // ege_fillrect(widthPerBlock * (cury - 1), heightPerBlock * (curx -
+            // ege_fillrect(widthPerBlock * (cellColumn - 1), heightPerBlock * (cellRow -
             // 1), widthPerBlock, heightPerBlock);
-            switch (gameMap[curx][cury].type) {
+            switch (gameMap[cellRow][cellColumn].type) {
                 case 0: {
                     /* plain */
-                    if (gameMap[curx][cury].army != 0)
-                        printBlockNum(isVisible(curx, cury, Code),
-                                      gameMap[curx][cury].army,
-                                      gameMap[curx][cury].player, curx, cury);
+                    if (gameMap[cellRow][cellColumn].army != 0)
+                        printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
+                                      gameMap[cellRow][cellColumn].army,
+                                      gameMap[cellRow][cellColumn].player, cellRow, cellColumn);
                     break;
                 }
                 case 1: {
                     /* swamp */
                     putimage_withalpha(
                         nullptr, npimg[4],
-                        LGGraphics::windowData.maplocX +
-                            int(blockWidth + LGGraphics::zoomX(2)) * (cury - 1),
-                        LGGraphics::windowData.maplocY +
+                        LGGraphics::windowData.mapOffsetX +
+                            int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1),
+                        LGGraphics::windowData.mapOffsetY +
                             int(blockHeight + LGGraphics::zoomY(2)) *
-                                (curx - 1));
-                    if (gameMap[curx][cury].army != 0)
-                        printBlockNum(isVisible(curx, cury, Code),
-                                      gameMap[curx][cury].army,
-                                      gameMap[curx][cury].player, curx, cury);
+                                (cellRow - 1));
+                    if (gameMap[cellRow][cellColumn].army != 0)
+                        printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
+                                      gameMap[cellRow][cellColumn].army,
+                                      gameMap[cellRow][cellColumn].player, cellRow, cellColumn);
                     break;
                 }
                 case 2: {
                     /* mountain */
-                    if (isVisible(curx, cury, Code))
+                    if (isVisible(cellRow, cellColumn, visibilityMask))
                         putimage_withalpha(
                             nullptr, npimg[3],
-                            LGGraphics::windowData.maplocX +
+                            LGGraphics::windowData.mapOffsetX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
-                                    (cury - 1),
-                            LGGraphics::windowData.maplocY +
+                                    (cellColumn - 1),
+                            LGGraphics::windowData.mapOffsetY +
                                 int(blockHeight + LGGraphics::zoomY(2)) *
-                                    (curx - 1));
+                                    (cellRow - 1));
                     else
                         putimage_withalpha(
                             nullptr, npimg[5],
-                            LGGraphics::windowData.maplocX +
+                            LGGraphics::windowData.mapOffsetX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
-                                    (cury - 1),
-                            LGGraphics::windowData.maplocY +
+                                    (cellColumn - 1),
+                            LGGraphics::windowData.mapOffsetY +
                                 int(blockHeight + LGGraphics::zoomY(2)) *
-                                    (curx - 1));
+                                    (cellRow - 1));
                     break;
                 }
                 case 3: {
                     /* general */
-                    if (isVisible(curx, cury, Code))
+                    if (isVisible(cellRow, cellColumn, visibilityMask))
                         putimage_withalpha(
                             nullptr, npimg[2],
-                            LGGraphics::windowData.maplocX +
+                            LGGraphics::windowData.mapOffsetX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
-                                    (cury - 1),
-                            LGGraphics::windowData.maplocY +
+                                    (cellColumn - 1),
+                            LGGraphics::windowData.mapOffsetY +
                                 int(blockHeight + LGGraphics::zoomY(2)) *
-                                    (curx - 1));
-                    printBlockNum(isVisible(curx, cury, Code),
-                                  gameMap[curx][cury].army,
-                                  gameMap[curx][cury].player, curx, cury);
+                                    (cellRow - 1));
+                    printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
+                                  gameMap[cellRow][cellColumn].army,
+                                  gameMap[cellRow][cellColumn].player, cellRow, cellColumn);
                     break;
                 }
                 case 4: {
                     /* city */
-                    if (isVisible(curx, cury, Code))
+                    if (isVisible(cellRow, cellColumn, visibilityMask))
                         putimage_withalpha(
                             nullptr, npimg[1],
-                            LGGraphics::windowData.maplocX +
+                            LGGraphics::windowData.mapOffsetX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
-                                    (cury - 1),
-                            LGGraphics::windowData.maplocY +
+                                    (cellColumn - 1),
+                            LGGraphics::windowData.mapOffsetY +
                                 int(blockHeight + LGGraphics::zoomY(2)) *
-                                    (curx - 1));
+                                    (cellRow - 1));
                     else
                         putimage_withalpha(
                             nullptr, npimg[5],
-                            LGGraphics::windowData.maplocX +
+                            LGGraphics::windowData.mapOffsetX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
-                                    (cury - 1),
-                            LGGraphics::windowData.maplocY +
+                                    (cellColumn - 1),
+                            LGGraphics::windowData.mapOffsetY +
                                 int(blockHeight + LGGraphics::zoomY(2)) *
-                                    (curx - 1));
-                    printBlockNum(isVisible(curx, cury, Code),
-                                  gameMap[curx][cury].army,
-                                  gameMap[curx][cury].player, curx, cury);
+                                    (cellRow - 1));
+                    printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
+                                  gameMap[cellRow][cellColumn].army,
+                                  gameMap[cellRow][cellColumn].player, cellRow, cellColumn);
                     break;
                 }
                 case 5: {
                     /* swamp */
                     putimage_withalpha(
                         nullptr, npimg[11],
-                        LGGraphics::windowData.maplocX +
-                            int(blockWidth + LGGraphics::zoomX(2)) * (cury - 1),
-                        LGGraphics::windowData.maplocY +
+                        LGGraphics::windowData.mapOffsetX +
+                            int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1),
+                        LGGraphics::windowData.mapOffsetY +
                             int(blockHeight + LGGraphics::zoomY(2)) *
-                                (curx - 1));
-                    if (gameMap[curx][cury].army != 0)
-                        printBlockNum(isVisible(curx, cury, Code),
-                                      gameMap[curx][cury].army,
-                                      gameMap[curx][cury].player, curx, cury);
+                                (cellRow - 1));
+                    if (gameMap[cellRow][cellColumn].army != 0)
+                        printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
+                                      gameMap[cellRow][cellColumn].army,
+                                      gameMap[cellRow][cellColumn].player, cellRow, cellColumn);
                     break;
                 }
                 case 6: {
                     /* lookout */
-                    if (isVisible(curx, cury, Code))
+                    if (isVisible(cellRow, cellColumn, visibilityMask))
                         putimage_withalpha(
                             nullptr, npimg[12],
-                            LGGraphics::windowData.maplocX +
+                            LGGraphics::windowData.mapOffsetX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
-                                    (cury - 1),
-                            LGGraphics::windowData.maplocY +
+                                    (cellColumn - 1),
+                            LGGraphics::windowData.mapOffsetY +
                                 int(blockHeight + LGGraphics::zoomY(2)) *
-                                    (curx - 1));
+                                    (cellRow - 1));
                     else
                         putimage_withalpha(
                             nullptr, npimg[5],
-                            LGGraphics::windowData.maplocX +
+                            LGGraphics::windowData.mapOffsetX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
-                                    (cury - 1),
-                            LGGraphics::windowData.maplocY +
+                                    (cellColumn - 1),
+                            LGGraphics::windowData.mapOffsetY +
                                 int(blockHeight + LGGraphics::zoomY(2)) *
-                                    (curx - 1));
+                                    (cellRow - 1));
                     break;
                 }
                 case 7: {
                     /* observatory */
-                    if (isVisible(curx, cury, Code))
+                    if (isVisible(cellRow, cellColumn, visibilityMask))
                         putimage_withalpha(
                             nullptr, npimg[13],
-                            LGGraphics::windowData.maplocX +
+                            LGGraphics::windowData.mapOffsetX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
-                                    (cury - 1),
-                            LGGraphics::windowData.maplocY +
+                                    (cellColumn - 1),
+                            LGGraphics::windowData.mapOffsetY +
                                 int(blockHeight + LGGraphics::zoomY(2)) *
-                                    (curx - 1));
+                                    (cellRow - 1));
                     else
                         putimage_withalpha(
                             nullptr, npimg[5],
-                            LGGraphics::windowData.maplocX +
+                            LGGraphics::windowData.mapOffsetX +
                                 int(blockWidth + LGGraphics::zoomX(2)) *
-                                    (cury - 1),
-                            LGGraphics::windowData.maplocY +
+                                    (cellColumn - 1),
+                            LGGraphics::windowData.mapOffsetY +
                                 int(blockHeight + LGGraphics::zoomY(2)) *
-                                    (curx - 1));
+                                    (cellRow - 1));
                     break;
                 }
             }
-            if (LGgame::inCreate && gameMap[curx][cury].lit) {
-                if (gameMap[curx][cury].type == 0 &&
-                    gameMap[curx][cury].army == 0) {
+            if (LGgame::inCreate && gameMap[cellRow][cellColumn].lit) {
+                if (gameMap[cellRow][cellColumn].type == 0 &&
+                    gameMap[cellRow][cellColumn].army == 0) {
                     putimage_withalpha(
                         nullptr, npimg[8],
-                        LGGraphics::windowData.maplocX +
-                            int(blockWidth + LGGraphics::zoomX(2)) * (cury - 1),
-                        LGGraphics::windowData.maplocY +
+                        LGGraphics::windowData.mapOffsetX +
+                            int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1),
+                        LGGraphics::windowData.mapOffsetY +
                             int(blockHeight + LGGraphics::zoomY(2)) *
-                                (curx - 1));
+                                (cellRow - 1));
                 } else {
                     putimage_withalpha(
                         nullptr, npimg[7],
-                        LGGraphics::windowData.maplocX +
-                            int(blockWidth + LGGraphics::zoomX(2)) * (cury - 1),
-                        LGGraphics::windowData.maplocY +
+                        LGGraphics::windowData.mapOffsetX +
+                            int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1),
+                        LGGraphics::windowData.mapOffsetY +
                             int(blockHeight + LGGraphics::zoomY(2)) *
-                                (curx - 1));
+                                (cellRow - 1));
                 }
             }
         }
     }
-    if ((~coo.x) || (~coo.y)) {
+    if ((~focusPosition.x) || (~focusPosition.y)) {
         setcolor(WHITE);
         setlinewidth(2);
-        rectangle(LGGraphics::windowData.maplocX +
-                      int(blockWidth + LGGraphics::zoomX(2)) * (coo.y - 1) - 1,
-                  LGGraphics::windowData.maplocY +
-                      int(blockHeight + LGGraphics::zoomY(2)) * (coo.x - 1) - 1,
-                  LGGraphics::windowData.maplocX +
-                      int(blockWidth + LGGraphics::zoomX(2)) * coo.y - 1,
-                  LGGraphics::windowData.maplocY +
-                      int(blockHeight + LGGraphics::zoomY(2)) * coo.x - 1);
+        rectangle(LGGraphics::windowData.mapOffsetX +
+                      int(blockWidth + LGGraphics::zoomX(2)) * (focusPosition.y - 1) - 1,
+                  LGGraphics::windowData.mapOffsetY +
+                      int(blockHeight + LGGraphics::zoomY(2)) * (focusPosition.x - 1) - 1,
+                  LGGraphics::windowData.mapOffsetX +
+                      int(blockWidth + LGGraphics::zoomX(2)) * focusPosition.y - 1,
+                  LGGraphics::windowData.mapOffsetY +
+                      int(blockHeight + LGGraphics::zoomY(2)) * focusPosition.x - 1);
         setfillcolor(0x80000000);
-        if (coo.x > 1)
+        if (focusPosition.x > 1)
             ege_fillrect(
-                LGGraphics::windowData.maplocX +
-                    int(blockWidth + LGGraphics::zoomX(2)) * (coo.y - 1),
-                LGGraphics::windowData.maplocY +
-                    int(blockHeight + LGGraphics::zoomY(2)) * (coo.x - 2),
+                LGGraphics::windowData.mapOffsetX +
+                    int(blockWidth + LGGraphics::zoomX(2)) * (focusPosition.y - 1),
+                LGGraphics::windowData.mapOffsetY +
+                    int(blockHeight + LGGraphics::zoomY(2)) * (focusPosition.x - 2),
                 int(blockWidth), int(blockHeight));
-        if (coo.y > 1)
+        if (focusPosition.y > 1)
             ege_fillrect(
-                LGGraphics::windowData.maplocX +
-                    int(blockWidth + LGGraphics::zoomX(2)) * (coo.y - 2),
-                LGGraphics::windowData.maplocY +
-                    int(blockHeight + LGGraphics::zoomY(2)) * (coo.x - 1),
+                LGGraphics::windowData.mapOffsetX +
+                    int(blockWidth + LGGraphics::zoomX(2)) * (focusPosition.y - 2),
+                LGGraphics::windowData.mapOffsetY +
+                    int(blockHeight + LGGraphics::zoomY(2)) * (focusPosition.x - 1),
                 int(blockWidth), int(blockHeight));
-        if (coo.x < mapH)
+        if (focusPosition.x < mapH)
             ege_fillrect(
-                LGGraphics::windowData.maplocX +
-                    int(blockWidth + LGGraphics::zoomX(2)) * (coo.y - 1),
-                LGGraphics::windowData.maplocY +
-                    int(blockHeight + LGGraphics::zoomY(2)) * coo.x,
+                LGGraphics::windowData.mapOffsetX +
+                    int(blockWidth + LGGraphics::zoomX(2)) * (focusPosition.y - 1),
+                LGGraphics::windowData.mapOffsetY +
+                    int(blockHeight + LGGraphics::zoomY(2)) * focusPosition.x,
                 int(blockWidth), int(blockHeight));
-        if (coo.y < mapW)
+        if (focusPosition.y < mapW)
             ege_fillrect(
-                LGGraphics::windowData.maplocX +
-                    int(blockWidth + LGGraphics::zoomX(2)) * coo.y,
-                LGGraphics::windowData.maplocY +
-                    int(blockHeight + LGGraphics::zoomY(2)) * (coo.x - 1),
+                LGGraphics::windowData.mapOffsetX +
+                    int(blockWidth + LGGraphics::zoomX(2)) * focusPosition.y,
+                LGGraphics::windowData.mapOffsetY +
+                    int(blockHeight + LGGraphics::zoomY(2)) * (focusPosition.x - 1),
                 int(blockWidth), int(blockHeight));
         // putimage_withalpha(
         //     nullptr, npimg[6],
-        //     LGGraphics::windowData.maplocX +
-        //         int(blockWidth + LGGraphics::zoomX(2)) * (coo.y - 1),
-        //     LGGraphics::windowData.maplocY +
-        //         int(blockHeight + LGGraphics::zoomX(2)) * (coo.x - 1));
+        //     LGGraphics::windowData.mapOffsetX +
+        //         int(blockWidth + LGGraphics::zoomX(2)) * (focusPosition.y - 1),
+        //     LGGraphics::windowData.mapOffsetY +
+        //         int(blockHeight + LGGraphics::zoomX(2)) * (focusPosition.x - 1));
     }
     for (int i = 1; i <= 13; ++i) delimage(npimg[i]);
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }
 
-void createOptions(int type, int h) {
+void drawMapTypeOptions(int selectedType, int top) {
     static const color_t col = 0xffdcdcdc, plcol = 0xff3c3c3c,
                          selcol = theme::primary;
     PIMAGE npimg[15];
     for (int i = 1; i <= 13; ++i) {
         npimg[i] = newimage();
-        images::copy(npimg[i], pimg[i]);
+        images::copy(npimg[i], uiImages[i]);
         images::zoom(npimg[i], LGGraphics::zoomX(40), LGGraphics::zoomY(40));
     }
     setcolor(WHITE);
     setfont(LGGraphics::zoomY(14), 0, "Segoe UI");
     settextjustify(CENTER_TEXT, CENTER_TEXT);
     setfillcolor(col);
-    bar(0, h, LGGraphics::zoomX(40), h + LGGraphics::zoomY(400));
+    bar(0, top, LGGraphics::zoomX(40), top + LGGraphics::zoomY(400));
     setfillcolor(selcol);
-    bar(0, h + type * LGGraphics::zoomY(40), LGGraphics::zoomX(40),
-        h + LGGraphics::zoomY(40) + type * LGGraphics::zoomY(40));
+    bar(0, top + selectedType * LGGraphics::zoomY(40), LGGraphics::zoomX(40),
+        top + LGGraphics::zoomY(40) + selectedType * LGGraphics::zoomY(40));
     setfillcolor(plcol);
-    bar(LGGraphics::zoomX(5), h + LGGraphics::zoomY(165), LGGraphics::zoomX(35),
-        h + LGGraphics::zoomY(195));
-    putimage_withalpha(nullptr, npimg[3], 0, h);
-    putimage_withalpha(nullptr, npimg[4], 0, h + LGGraphics::zoomY(40));
-    putimage_withalpha(nullptr, npimg[2], 0, h + LGGraphics::zoomY(80));
-    putimage_withalpha(nullptr, npimg[1], 0, h + LGGraphics::zoomY(120));
-    putimage_withalpha(nullptr, npimg[8], 0, h + LGGraphics::zoomY(200));
-    putimage_withalpha(nullptr, npimg[7], 0, h + LGGraphics::zoomY(240));
-    putimage_withalpha(nullptr, npimg[11], 0, h + LGGraphics::zoomY(280));
-    putimage_withalpha(nullptr, npimg[12], 0, h + LGGraphics::zoomY(320));
-    putimage_withalpha(nullptr, npimg[13], 0, h + LGGraphics::zoomY(360));
-    xyprintf(LGGraphics::zoomX(20), h + LGGraphics::zoomY(180), "40");
+    bar(LGGraphics::zoomX(5), top + LGGraphics::zoomY(165), LGGraphics::zoomX(35),
+        top + LGGraphics::zoomY(195));
+    putimage_withalpha(nullptr, npimg[3], 0, top);
+    putimage_withalpha(nullptr, npimg[4], 0, top + LGGraphics::zoomY(40));
+    putimage_withalpha(nullptr, npimg[2], 0, top + LGGraphics::zoomY(80));
+    putimage_withalpha(nullptr, npimg[1], 0, top + LGGraphics::zoomY(120));
+    putimage_withalpha(nullptr, npimg[8], 0, top + LGGraphics::zoomY(200));
+    putimage_withalpha(nullptr, npimg[7], 0, top + LGGraphics::zoomY(240));
+    putimage_withalpha(nullptr, npimg[11], 0, top + LGGraphics::zoomY(280));
+    putimage_withalpha(nullptr, npimg[12], 0, top + LGGraphics::zoomY(320));
+    putimage_withalpha(nullptr, npimg[13], 0, top + LGGraphics::zoomY(360));
+    xyprintf(LGGraphics::zoomX(20), top + LGGraphics::zoomY(180), "40");
     for (int i = 1; i <= 13; ++i) delimage(npimg[i]);
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }
 
-void createRandomMap(int crtH = -1, int crtW = -1) {
+void createRandomMap(int height = -1, int width = -1) {
     std::mt19937 mtrd(
         std::chrono::system_clock::now().time_since_epoch().count());
     int i, j;
 
-    if (crtH < 0)
+    if (height < 0)
         mapH = mtrd() % 50 + 1;
     else
-        mapH = crtH;
-    if (crtW < 0)
+        mapH = height;
+    if (width < 0)
         mapW = mtrd() % 50 + 1;
     else
-        mapW = crtW;
+        mapW = width;
 
     for (i = 1; i <= mapH; i++)
         for (j = 1; j <= mapW; j++) {
@@ -493,21 +493,21 @@ void createRandomMap(int crtH = -1, int crtW = -1) {
             }
         }
 }
-void createStandardMap(int crtH = -1, int crtW = -1) {
+void createStandardMap(int height = -1, int width = -1) {
     // 7/8 mountain 1/2 swamp 9 plain 1 city 1 general
     // 1/2 swamp 16/17 plain 1 city 1 general
     std::mt19937 mtrd(
         std::chrono::system_clock::now().time_since_epoch().count());
     int i, j;
 
-    if (crtH < 0)
+    if (height < 0)
         mapH = mtrd() % 50 + 1;
     else
-        mapH = crtH;
-    if (crtW < 0)
+        mapH = height;
+    if (width < 0)
         mapW = mtrd() % 50 + 1;
     else
-        mapW = crtW;
+        mapW = width;
 
     for (i = 1; i <= mapH; i++)
         for (j = 1; j <= mapW; j++) {
@@ -548,16 +548,16 @@ void createStandardMap(int crtH = -1, int crtW = -1) {
             }
         }
 }
-void createMazeMap(int crtH, int crtW, int ringTYPE, int routeTYPE = 0) {
-    mapH = crtH, mapW = crtW;
-    for (int i = 1; i <= crtH; ++i)
-        for (int j = 1; j <= crtW; ++j) gameMap[i][j].army = 0;
-    for (int i = 1; i <= crtH; ++i)
-        for (int j = 1; j <= crtW; ++j) gameMap[i][j].type = 2;
-    for (int i = 1; i <= crtH; ++i)
-        for (int j = 1; j <= crtW; ++j) gameMap[i][j].lit = false;
-    for (int i = 1; i <= crtH; ++i)
-        for (int j = 1; j <= crtW; ++j) gameMap[i][j].player = 0;
+void createMazeMap(int height, int width, int ringTYPE, int routeTYPE = 0) {
+    mapH = height, mapW = width;
+    for (int i = 1; i <= height; ++i)
+        for (int j = 1; j <= width; ++j) gameMap[i][j].army = 0;
+    for (int i = 1; i <= height; ++i)
+        for (int j = 1; j <= width; ++j) gameMap[i][j].type = 2;
+    for (int i = 1; i <= height; ++i)
+        for (int j = 1; j <= width; ++j) gameMap[i][j].lit = false;
+    for (int i = 1; i <= height; ++i)
+        for (int j = 1; j <= width; ++j) gameMap[i][j].player = 0;
     std::mt19937 mtrd(
         std::chrono::system_clock::now().time_since_epoch().count());
     static coordS p[10005];
@@ -578,14 +578,14 @@ void createMazeMap(int crtH, int crtW, int ringTYPE, int routeTYPE = 0) {
     static int ec[10005], mec[10005];
     static bool vs[10005][10005];
     c = 0;
-    for (int i = 1; i <= crtH; i += 2)
-        for (int j = 1; j <= crtW; j += 2) {
+    for (int i = 1; i <= height; i += 2)
+        for (int j = 1; j <= width; j += 2) {
             p[++c] = coordS{i, j};
             mec[c] = 4;
             if (i - 2 < 0) --mec[c];
-            if (i + 2 > crtH) --mec[c];
+            if (i + 2 > height) --mec[c];
             if (j - 2 < 0) --mec[c];
-            if (j + 2 > crtW) --mec[c];
+            if (j + 2 > width) --mec[c];
             ec[c] = 0;
             gameMap[i][j].type = 0;
         }
@@ -593,7 +593,7 @@ void createMazeMap(int crtH, int crtW, int ringTYPE, int routeTYPE = 0) {
         for (int j = 1; j <= c; ++j) vs[i][j] = false;
     m = c - 1;
     if (ringTYPE == 1) ++m;
-    if (ringTYPE == 2) m += crtH + crtW;
+    if (ringTYPE == 2) m += height + width;
     std::iota(f + 1, f + c + 1, 1);
     for (int i = 1; i < c; ++i) {
         int u, v;
@@ -617,21 +617,21 @@ void createMazeMap(int crtH, int crtW, int ringTYPE, int routeTYPE = 0) {
     }
     for (int i = 1; i <= m; ++i) {
         coordS a = p[e[i].u], b = p[e[i].v];
-        coordS coo = coordS{(a.x + b.x) >> 1, (a.y + b.y) >> 1};
-        gameMap[coo.x][coo.y].type = 4;
-        gameMap[coo.x][coo.y].army = 40;
+        coordS focusPosition = coordS{(a.x + b.x) >> 1, (a.y + b.y) >> 1};
+        gameMap[focusPosition.x][focusPosition.y].type = 4;
+        gameMap[focusPosition.x][focusPosition.y].army = 40;
     }
     for (int i = 1; i <= c; ++i) {
         gameMap[p[i].x][p[i].y].type = routeTYPE;
         if (ec[i] == 1) gameMap[p[i].x][p[i].y].type = 3;
     }
 }
-void createFullCityMap(int crtH, int crtW, long long armyMN, long long armyMX,
-                       int plCnt) {
+void createFullCityMap(int height, int width, long long armyMN, long long armyMX,
+                       int playerCount) {
     std::mt19937 mtrd(
         std::chrono::system_clock::now().time_since_epoch().count());
     std::uniform_int_distribution<long long> rd(armyMN, armyMX);
-    mapH = crtH, mapW = crtW;
+    mapH = height, mapW = width;
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
             gameMap[i][j].type = 4;
@@ -640,7 +640,7 @@ void createFullCityMap(int crtH, int crtW, long long armyMN, long long armyMX,
             gameMap[i][j].lit = 0;
         }
     }
-    for (int i = 1; i <= plCnt; ++i) {
+    for (int i = 1; i <= playerCount; ++i) {
         int x, y;
         do x = mtrd() % mapH + 1, y = mtrd() % mapW + 1;
         while (gameMap[x][y].type != 4);
@@ -648,8 +648,8 @@ void createFullCityMap(int crtH, int crtW, long long armyMN, long long armyMX,
         gameMap[x][y].army = 0;
     }
 }
-void createFullPlainMap(int crtH, int crtW, int plCnt) {
-    mapH = crtH, mapW = crtW;
+void createFullPlainMap(int height, int width, int playerCount) {
+    mapH = height, mapW = width;
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
             gameMap[i][j].type = 0;
@@ -672,14 +672,14 @@ void getAllFiles(string path, std::vector<string>& files, string fileExt) {
     }
 }
 
-extern int mapNum;
+extern int mapCount;
 /*
-struct MapInfoS { int id; string chiname; string engname; string auth; int hei;
-int wid; int generalcnt; int swampcnt; int citycnt; int mountaincnt; int
-plaincnt; MapInfoS() = default; ~MapInfoS() = default; };
+struct MapInfoS { int id; string chineseName; string englishName; string author; int hei;
+int wid; int generalCount; int swampCount; int cityCount; int mountainCount; int
+plainCount; MapInfoS() = default; ~MapInfoS() = default; };
 */
 void initMaps() {
-    mapNum = 8;
+    mapCount = 8;
     mapInfo[1] =
         MapInfoS{1,    L"随机", L"Random", L"LocalGen", 50,   50,
                  2500, 2500,    2500,      2500,        2500, string()};
@@ -736,33 +736,33 @@ void initMaps() {
     getAllFiles("maps", files, ".ini");
     for (const auto& iniFile : files) {
         string s = iniFile.substr(0, iniFile.size() - 4);
-        wstring chin;
-        wstring engn, auth;
+        wstring chineseName;
+        wstring englishName, author;
         std::wifstream iniFS(iniFile);
-        std::getline(iniFS, chin);
-        chin = wcharTransfer(chin);
-        std::getline(iniFS, engn);
-        std::getline(iniFS, auth);
+        std::getline(iniFS, chineseName);
+        chineseName = decodeUtf8Text(chineseName);
+        std::getline(iniFS, englishName);
+        std::getline(iniFS, author);
         iniFS.close();
-        ++mapNum;
-        mapInfo[mapNum].id = mapNum;
-        mapInfo[mapNum].chiname = chin;
-        mapInfo[mapNum].engname = engn;
-        mapInfo[mapNum].mapFile = s + ".lg";
-        mapInfo[mapNum].auth = auth;
-        std::ifstream lgFS(mapInfo[mapNum].mapFile);
+        ++mapCount;
+        mapInfo[mapCount].id = mapCount;
+        mapInfo[mapCount].chineseName = chineseName;
+        mapInfo[mapCount].englishName = englishName;
+        mapInfo[mapCount].mapFile = s + ".lg";
+        mapInfo[mapCount].author = author;
+        std::ifstream lgFS(mapInfo[mapCount].mapFile);
         lgFS.getline(strdeZip, sizeof strdeZip);
         lgFS.close();
-        deZip();
-        mapInfo[mapNum].height = mapH, mapInfo[mapNum].width = mapW;
+        decodeMap();
+        mapInfo[mapCount].height = mapH, mapInfo[mapCount].width = mapW;
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {
                 switch (gameMap[i][j].type) {
-                    case 0: ++mapInfo[mapNum].plaincnt; break;
-                    case 1: ++mapInfo[mapNum].swampcnt; break;
-                    case 2: ++mapInfo[mapNum].mountaincnt; break;
-                    case 3: ++mapInfo[mapNum].generalcnt; break;
-                    case 4: ++mapInfo[mapNum].citycnt; break;
+                    case 0: ++mapInfo[mapCount].plainCount; break;
+                    case 1: ++mapInfo[mapCount].swampCount; break;
+                    case 2: ++mapInfo[mapCount].mountainCount; break;
+                    case 3: ++mapInfo[mapCount].generalCount; break;
+                    case 4: ++mapInfo[mapCount].cityCount; break;
                 }
             }
         }
@@ -773,7 +773,7 @@ void readMap(int mid) {
     if (!lgFP) return;
     if (fgets(strdeZip, sizeof strdeZip, lgFP)) {
         strdeZip[strcspn(strdeZip, "\r\n")] = '\0';
-        deZip();
+        decodeMap();
     }
     fclose(lgFP);
 }

@@ -180,9 +180,9 @@ inline Rect& Rect::draw() {
     }
     return *this;
 }
-inline Rect& Rect::display(ege::PIMAGE pimg) {
+inline Rect& Rect::display(ege::PIMAGE uiImages) {
     draw();
-    ege::putimage(pimg, locationX, locationY, buttonImage);
+    ege::putimage(uiImages, locationX, locationY, buttonImage);
     return *this;
 }
 inline Rect& Rect::size(int _width, int _height) {

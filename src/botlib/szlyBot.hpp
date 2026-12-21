@@ -39,7 +39,7 @@ class Bot {
 
     static inline bool isValidPosition(int x, int y) {
         return x >= 1 && x <= mapH && y >= 1 && y <= mapW &&
-               !unpassable(gameMap[x][y].type);
+               !impassable(gameMap[x][y].type);
     }
 
     static inline int approxDist(coordS st, coordS dest) {
@@ -49,7 +49,7 @@ class Bot {
     inline int getType(int x, int y) {
         int type = gameMap[x][y].type;
         if (isVisible(x, y, 1 << id)) return knownBlockType[x][y] = true, type;
-        if (unpassable(type) || type == 4) return 5;
+        if (impassable(type) || type == 4) return 5;
         if (type == 3) return 0;
         return type;
     }
@@ -167,7 +167,7 @@ class Bot {
         if (gameMap[coo.x][coo.y].player != id ||
             gameMap[coo.x][coo.y].army == 0) {
             ll maxArmy = 0;
-            coordS maxCoo = LGgame::genCoo[id];
+            coordS maxCoo = LGgame::generalPositions[id];
             for (int i = 1; i <= mapH; ++i)
                 for (int j = 1; j <= mapW; ++j) {
                     if (gameMap[i][j].player == id) {
@@ -188,12 +188,12 @@ class Bot {
         mode = BOT_MODE_EXPLORE;
         ll minArmy = INF;
         int targetId = -1;
-        for (int i = 1; i <= LGgame::playerCnt; ++i) {
+        for (int i = 1; i <= LGgame::playerCount; ++i) {
             if (i != id && seenGeneral[i] != coordS(-1, -1) &&
                 LGgame::isAlive[i]) {
                 mode = BOT_MODE_ATTACK;
-                if (LGgame::gameStats[i].back().army < minArmy) {
-                    minArmy = LGgame::gameStats[i].back().army;
+                if (LGgame::gameStatistics[i].back().army < minArmy) {
+                    minArmy = LGgame::gameStatistics[i].back().army;
                     targetId = i;
                 }
             }

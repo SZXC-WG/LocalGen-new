@@ -170,9 +170,9 @@ inline Circ& Circ::draw() {
     }
     return *this;
 }
-inline Circ& Circ::display(ege::PIMAGE pimg) {
+inline Circ& Circ::display(ege::PIMAGE uiImages) {
     draw();
-    ege::putimage(pimg, locationX - buttonRadius, locationY - buttonRadius,
+    ege::putimage(uiImages, locationX - buttonRadius, locationY - buttonRadius,
                   buttonImage);
     return *this;
 }

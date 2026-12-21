@@ -76,7 +76,7 @@ inline void initBot(int botId) {
         -INF,
         -INF,
         300};
-    for (int playerId = 1; playerId <= LGgame::playerCnt; ++playerId)
+    for (int playerId = 1; playerId <= LGgame::playerCount; ++playerId)
         seenGenerals[botId][playerId] = coordS(-1, -1);
     memset(blockTypeRem[botId], -1, sizeof(blockTypeRem[botId]));
     memset(blockArmyRem[botId], 0, sizeof(blockArmyRem[botId]));
@@ -123,10 +123,10 @@ inline void calcData(int playerId, coordS position) {
             coordS next = current + coordS(delta_x[i], delta_y[i]);
             if (next.x < 1 || next.x > mapH || next.y < 1 || next.y > mapW)
                 continue;
-            if (unpassable(getType(playerId, next.x, next.y))) continue;
+            if (impassable(getType(playerId, next.x, next.y))) continue;
             ll newDist = currentDist + 10;
             if (isVisible(next.x, next.y, 1 << playerId)) {
-                if (gmp(next) != playerId) newDist += max(gma(next), 0ll);
+                if (mapPlayerAt(next) != playerId) newDist += max(mapArmyAt(next), 0ll);
             } else
                 newDist += max(getArmy(playerId, next.x, next.y), 0ll);
             if (getType(playerId, next.x, next.y) == BLOCK_SWAMP)
@@ -156,7 +156,7 @@ inline void calcData(int playerId, coordS position) {
                     blockValue[playerId][i][j] -=
                         isSeenBefore[playerId][i][j] *
                         (LGgame::curTurn -
-                         100000.0 / LGgame::gameStats[playerId].back().army);
+                         100000.0 / LGgame::gameStatistics[playerId].back().army);
                 // blockValue -= passedTimes[playerId][i][j];
                 if (isVisible(i, j, 1 << playerId) &&
                     gameMap[i][j].player != 0) {
@@ -168,14 +168,14 @@ inline void calcData(int playerId, coordS position) {
                             adja.y > mapW)
                             continue;
                         if (isVisible(adja.x, adja.y, 1 << playerId) &&
-                            gmp(adja) == gmp(i, j))
+                            mapPlayerAt(adja) == mapPlayerAt(i, j))
                             adjacent_minimum_same_player =
-                                min(adjacent_minimum_same_player, gma(adja));
+                                min(adjacent_minimum_same_player, mapArmyAt(adja));
                     }
                     if (adjacent_minimum_same_player == INF)
-                        adjacent_minimum_same_player = gma(i, j);
+                        adjacent_minimum_same_player = mapArmyAt(i, j);
                     blockValue[playerId][i][j] +=
-                        2 * (gma(i, j) - adjacent_minimum_same_player);
+                        2 * (mapArmyAt(i, j) - adjacent_minimum_same_player);
                 }
             }
         }
@@ -188,7 +188,7 @@ inline void findRoute(int playerId, coordS start, coordS destination) {
     auto DisInc = 1;
     auto ArmyInc = [&](int x, int y) -> ll {
         if (x < 1 || x > mapH || y < 1 || y > mapW) return INF;
-        if (unpassable(getType(playerId, x, y))) return INF;
+        if (impassable(getType(playerId, x, y))) return INF;
         if (gameMap[x][y].player == playerId)
             return -gameMap[x][y].army;
         else
@@ -238,7 +238,7 @@ inline void findRoute(int playerId, coordS start, coordS destination) {
             coordS next = current + coordS(dx[i], dy[i]);
             if (next.x < 1 || next.x > mapH || next.y < 1 || next.y > mapW)
                 continue;
-            if (unpassable(getType(playerId, next.x, next.y))) continue;
+            if (impassable(getType(playerId, next.x, next.y))) continue;
             if (vis[next.x][next.y]) continue;
             if (inPreviousMoves[playerId][next.x][next.y]) continue;
             ll nextVal = currentVal + UnitedInc(next.x, next.y);
@@ -282,7 +282,7 @@ moveS calcNextMove(int playerId, coordS currentPos) {
     if (gameMap[currentPos.x][currentPos.y].player != playerId ||
         gameMap[currentPos.x][currentPos.y].army == 0) {
         long long maxArmy = 0;
-        coordS maxCoo = LGgame::genCoo[playerId];
+        coordS maxCoo = LGgame::generalPositions[playerId];
         for (int row = 1; row <= mapH; ++row) {
             for (int col = 1; col <= mapW; ++col) {
                 if (gameMap[row][col].player == playerId) {
@@ -306,11 +306,11 @@ moveS calcNextMove(int playerId, coordS currentPos) {
     botModes[playerId] = BOT_MODE_EXPLORE;
     int targetGeneralId = -1;
     ll targetGeneralArmy = INF;
-    for (int i = 1; i <= LGgame::playerCnt; ++i) {
+    for (int i = 1; i <= LGgame::playerCount; ++i) {
         if (seenGenerals[playerId][i] != coordS(-1, -1) && LGgame::isAlive[i]) {
             botModes[playerId] = BOT_MODE_ATTACK;
-            if (LGgame::gameStats[i].back().army < targetGeneralArmy) {
-                targetGeneralArmy = LGgame::gameStats[i].back().army;
+            if (LGgame::gameStatistics[i].back().army < targetGeneralArmy) {
+                targetGeneralArmy = LGgame::gameStatistics[i].back().army;
                 targetGeneralId = i;
             }
         }

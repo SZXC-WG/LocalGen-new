@@ -19,79 +19,80 @@
 #include "LGreplay.hpp"
 #include "LGview.hpp"
 
-inline bool LGgame::unpassable(int t) {
-    return t == BLOCK_MOUNTAIN || t == BLOCK_LOOKOUT || t == BLOCK_OBSERVATORY;
+inline bool LGgame::impassable(int blockType) {
+    return blockType == BLOCK_MOUNTAIN || blockType == BLOCK_LOOKOUT ||
+           blockType == BLOCK_OBSERVATORY;
 }
 
-void LGgame::capture(int p1, int p2) {
-    if (p2 == 1) {
+void LGgame::capture(int capturer, int capturedPlayer) {
+    if (capturedPlayer == 1) {
         if ((!inReplay) && (!inServer)) {
             wstring msg = L"YOU ARE KILLED BY PLAYER " +
-                          playerInfo[p1].name + L" AT TURN " +
+                          playerInfo[capturer].name + L" AT TURN " +
                           to_wstring((LGgame::curTurn + 1) >> 1) + L".";
             LGnotice::toast(L"ELIMINATED", msg, 3);
         }
     }
-    LGgame::isAlive[p2] = 0;
+    LGgame::isAlive[capturedPlayer] = 0;
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
-            if (gameMap[i][j].player == p2 &&
+            if (gameMap[i][j].player == capturedPlayer &&
                 gameMap[i][j].type != BLOCK_GENERAL) {
-                gameMap[i][j].player = p1;
+                gameMap[i][j].player = capturer;
                 gameMap[i][j].army = (gameMap[i][j].army + 1) >> 1;
             }
         }
     }
-    gmt(genCoo[p2]) = BLOCK_CITY;
+    mapTypeAt(generalPositions[capturedPlayer]) = BLOCK_CITY;
     if (LGset::modifier::Leapfrog) {
         // modifier Leap Frog
-        gmt(genCoo[p1]) = BLOCK_CITY;
-        gmt(genCoo[p2]) = BLOCK_GENERAL;
-        genCoo[p1] = genCoo[p2];
+        mapTypeAt(generalPositions[capturer]) = BLOCK_CITY;
+        mapTypeAt(generalPositions[capturedPlayer]) = BLOCK_GENERAL;
+        generalPositions[capturer] = generalPositions[capturedPlayer];
     }
-    lastTurn[p2] = coordS{-1, -1};
+    lastTurnPositions[capturedPlayer] = coordS{-1, -1};
 }
 
 /**
  * @brief Turn a key code into a queued move.
  *
- * @param id  player id
- * @param mv  -1 no-op; 0 focus back to the general; 1..4 move army
+ * @param playerId  player playerId
+ * @param moveCode  -1 no-op; 0 focus back to the general; 1..4 move army
  *            up/left/down/right; 5..8 move the focus only
- * @param coo in/out: the player's focus coordinate
+ * @param focusPosition in/out: the player's focus coordinate
  *
- * @return 0 applied, 1 out of bounds or unpassable, -1 unknown key code
+ * @return 0 applied, 1 out of bounds or impassable, -1 unknown key code
  */
-int LGgame::analyzeMove(int id, int mv, coordS& coo) {
-    switch (mv) {
+int LGgame::analyzeMove(int playerId, int moveCode, coordS& focusPosition) {
+    switch (moveCode) {
         case -1: break;
         case 0:
-            coo = LGgame::genCoo[id];
-            lastTurn[id] = coo;
+            focusPosition = LGgame::generalPositions[playerId];
+            lastTurnPositions[playerId] = focusPosition;
             break;
         case 1 ... 4: {
-            coordS newCoo{coo.x + dx[mv], coo.y + dy[mv]};
-            if (newCoo.x < 1 || newCoo.x > mapH || newCoo.y < 1 ||
-                newCoo.y > mapW || unpassable(gameMap[newCoo.x][newCoo.y].type))
+            coordS targetPosition{focusPosition.x + dx[moveCode], focusPosition.y + dy[moveCode]};
+            if (targetPosition.x < 1 || targetPosition.x > mapH || targetPosition.y < 1 ||
+                targetPosition.y > mapW || impassable(gameMap[targetPosition.x][targetPosition.y].type))
                 return 1;
-            moveS insMv{
-                id,
+            moveS queuedMove{
+                playerId,
                 true,
-                coo,
-                newCoo,
+                focusPosition,
+                targetPosition,
             };
-            LGgame::inlineMove.push_back(insMv);
-            coo = newCoo;
-            lastTurn[id] = coo;
+            LGgame::pendingMoves.push_back(queuedMove);
+            focusPosition = targetPosition;
+            lastTurnPositions[playerId] = focusPosition;
             break;
         }
         case 5 ... 8: {
-            coordS newCoo{coo.x + dx[mv - 4], coo.y + dy[mv - 4]};
-            if (newCoo.x < 1 || newCoo.x > mapH || newCoo.y < 1 ||
-                newCoo.y > mapW)
+            coordS targetPosition{focusPosition.x + dx[moveCode - 4], focusPosition.y + dy[moveCode - 4]};
+            if (targetPosition.x < 1 || targetPosition.x > mapH || targetPosition.y < 1 ||
+                targetPosition.y > mapW)
                 return 1;
-            coo = newCoo;
-            lastTurn[id] = coo;
+            focusPosition = targetPosition;
+            lastTurnPositions[playerId] = focusPosition;
             break;
         }
         default: return -1;
@@ -101,18 +102,18 @@ int LGgame::analyzeMove(int id, int mv, coordS& coo) {
 /**
  * @brief Check whether a move may be queued.
  *
- * @return 0 valid; 2 out of bounds or (when takeArmy) unpassable; 3 takeArmy
+ * @return 0 valid; 2 out of bounds or (when takeArmy) impassable; 3 takeArmy
  *         but not 4-adjacent; 4 from == to; 5 invalid player. 1 is unused.
  */
 int LGgame::checkMove(moveS mv) {
-    if (mv.id < 1 || mv.id > LGgame::playerCnt) return 5;
+    if (mv.id < 1 || mv.id > LGgame::playerCount) return 5;
     if (mv.from == mv.to) return 4;
     if (mv.from.x < 1 || mv.from.x > mapH || mv.from.y < 1 || mv.from.y > mapW)
         return 2;
     if (mv.to.x < 1 || mv.to.x > mapH || mv.to.y < 1 || mv.to.y > mapW)
         return 2;
-    if (unpassable(gameMap[mv.from.x][mv.from.y].type) && mv.takeArmy) return 2;
-    if (unpassable(gameMap[mv.to.x][mv.to.y].type) && mv.takeArmy) return 2;
+    if (impassable(gameMap[mv.from.x][mv.from.y].type) && mv.takeArmy) return 2;
+    if (impassable(gameMap[mv.to.x][mv.to.y].type) && mv.takeArmy) return 2;
     if (abs(mv.to.x - mv.from.x) + abs(mv.to.y - mv.from.y) > 1 && mv.takeArmy)
         return 3;  // focus change
     return 0;
@@ -123,59 +124,59 @@ int LGgame::checkMove(moveS mv) {
  * The queue is drained from the front on odd turns and from the back on even
  * turns. Moves are not validated here; callers must run checkMove() first.
  *
- * A focus change only updates playerCoo. Otherwise 1 army stays behind on
+ * A focus change only updates playerPositions. Otherwise 1 army stays behind on
  * `from` and the rest is added to `to` if the player owns it, or subtracted
  * from it otherwise; the tile changes hands only when the defender's army
  * goes strictly below zero. Capturing a general calls capture().
  */
 void LGgame::flushMove() {
-    while (!LGgame::inlineMove.empty()) {
-        moveS cur;
+    while (!LGgame::pendingMoves.empty()) {
+        moveS currentMove;
         if (LGgame::curTurn & 1) {
-            cur = LGgame::inlineMove.front();
-            LGgame::inlineMove.pop_front();
+            currentMove = LGgame::pendingMoves.front();
+            LGgame::pendingMoves.pop_front();
         } else {
-            cur = LGgame::inlineMove.back();
-            LGgame::inlineMove.pop_back();
+            currentMove = LGgame::pendingMoves.back();
+            LGgame::pendingMoves.pop_back();
         }
-        if (!cur.takeArmy) {
-            LGgame::playerCoo[cur.id] = cur.to;
+        if (!currentMove.takeArmy) {
+            LGgame::playerPositions[currentMove.id] = currentMove.to;
             continue;
         }
-        if (!LGgame::isAlive[cur.id]) continue;
-        if (gameMap[cur.from.x][cur.from.y].player != cur.id &&
+        if (!LGgame::isAlive[currentMove.id]) continue;
+        if (gameMap[currentMove.from.x][currentMove.from.y].player != currentMove.id &&
             !LGset::enableGodPower)
             continue;
-        if (gameMap[cur.to.x][cur.to.y].player == cur.id) {
-            gameMap[cur.to.x][cur.to.y].army +=
-                gameMap[cur.from.x][cur.from.y].army - 1;
-            gameMap[cur.from.x][cur.from.y].army = 1;
+        if (gameMap[currentMove.to.x][currentMove.to.y].player == currentMove.id) {
+            gameMap[currentMove.to.x][currentMove.to.y].army +=
+                gameMap[currentMove.from.x][currentMove.from.y].army - 1;
+            gameMap[currentMove.from.x][currentMove.from.y].army = 1;
         } else {
-            gameMap[cur.to.x][cur.to.y].army -=
-                gameMap[cur.from.x][cur.from.y].army - 1;
-            gameMap[cur.from.x][cur.from.y].army = 1;
-            if (gameMap[cur.to.x][cur.to.y].army < 0) {
-                gameMap[cur.to.x][cur.to.y].army =
-                    -gameMap[cur.to.x][cur.to.y].army;
-                int p = gameMap[cur.to.x][cur.to.y].player;
-                gameMap[cur.to.x][cur.to.y].player = cur.id;
-                if (gameMap[cur.to.x][cur.to.y].type == BLOCK_GENERAL) {
+            gameMap[currentMove.to.x][currentMove.to.y].army -=
+                gameMap[currentMove.from.x][currentMove.from.y].army - 1;
+            gameMap[currentMove.from.x][currentMove.from.y].army = 1;
+            if (gameMap[currentMove.to.x][currentMove.to.y].army < 0) {
+                gameMap[currentMove.to.x][currentMove.to.y].army =
+                    -gameMap[currentMove.to.x][currentMove.to.y].army;
+                int p = gameMap[currentMove.to.x][currentMove.to.y].player;
+                gameMap[currentMove.to.x][currentMove.to.y].player = currentMove.id;
+                if (gameMap[currentMove.to.x][currentMove.to.y].type == BLOCK_GENERAL) {
                     /* general */
-                    capture(cur.id, p);
+                    capture(currentMove.id, p);
                 }
             }
         }
-        LGgame::playerCoo[cur.id] = cur.to;
+        LGgame::playerPositions[currentMove.id] = currentMove.to;
     }
 }
 // general init
-void LGgame::initGenerals(coordS coos[]) {
+void LGgame::initGenerals(coordS generalCoordinates[]) {
     std::deque<coordS> gens;
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j)
             if (gameMap[i][j].type == BLOCK_GENERAL)
                 gens.push_back(coordS{i, j});
-    while (gens.size() < static_cast<std::size_t>(LGgame::playerCnt)) {
+    while (gens.size() < static_cast<std::size_t>(LGgame::playerCount)) {
         std::mt19937 p(
             std::chrono::system_clock::now().time_since_epoch().count());
         int x, y;
@@ -191,10 +192,10 @@ void LGgame::initGenerals(coordS coos[]) {
         gens.begin(), gens.end(),
         std::mt19937(
             std::chrono::system_clock::now().time_since_epoch().count()));
-    for (int i = 1; i <= LGgame::playerCnt; ++i) {
-        coos[i] = lastTurn[i] = LGgame::genCoo[i] = gens[i - 1];
-        gameMap[coos[i].x][coos[i].y].player = i;
-        gameMap[coos[i].x][coos[i].y].army = 0;
+    for (int i = 1; i <= LGgame::playerCount; ++i) {
+        generalCoordinates[i] = lastTurnPositions[i] = LGgame::generalPositions[i] = gens[i - 1];
+        gameMap[generalCoordinates[i].x][generalCoordinates[i].y].player = i;
+        gameMap[generalCoordinates[i].x][generalCoordinates[i].y].army = 0;
     }
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j)
@@ -202,11 +203,11 @@ void LGgame::initGenerals(coordS coos[]) {
                 gameMap[i][j].player == 0)
                 gameMap[i][j].type = BLOCK_PLAIN;
     if (LGset::gameMode == 1) {
-        for (int i = 1; i <= LGgame::playerCnt; ++i)
-            gmt(LGgame::genCoo[i]) = BLOCK_CITY, gma(LGgame::genCoo[i]) = 1;
+        for (int i = 1; i <= LGgame::playerCount; ++i)
+            mapTypeAt(LGgame::generalPositions[i]) = BLOCK_CITY, mapArmyAt(LGgame::generalPositions[i]) = 1;
     } else if (LGset::gameMode == 2) {
-        for (int i = 1; i <= LGgame::playerCnt; ++i)
-            gmt(LGgame::genCoo[i]) = BLOCK_PLAIN, gma(LGgame::genCoo[i]) = 1;
+        for (int i = 1; i <= LGgame::playerCount; ++i)
+            mapTypeAt(LGgame::generalPositions[i]) = BLOCK_PLAIN, mapArmyAt(LGgame::generalPositions[i]) = 1;
     }
 }
 void LGgame::updateMap() {
@@ -286,30 +287,30 @@ void LGgame::updateMap() {
 }
 
 void LGgame::statistics() {
-    for (int i = 1; i <= LGgame::playerCnt; ++i)
-        gameStats[i].push_back(turnStatS());
-    for (int i = 1; i <= LGgame::playerCnt; ++i) gameStats[i].back().id = i;
-    for (int i = 1; i <= LGgame::playerCnt; ++i)
-        gameStats[i].back().focus = LGgame::playerFocus[i];
-    for (int i = 1; i <= LGgame::playerCnt; ++i)
-        gameStats[i].back().coo = LGgame::playerCoo[i];
+    for (int i = 1; i <= LGgame::playerCount; ++i)
+        gameStatistics[i].push_back(turnStatS());
+    for (int i = 1; i <= LGgame::playerCount; ++i) gameStatistics[i].back().id = i;
+    for (int i = 1; i <= LGgame::playerCount; ++i)
+        gameStatistics[i].back().focus = LGgame::playerFocus[i];
+    for (int i = 1; i <= LGgame::playerCount; ++i)
+        gameStatistics[i].back().position = LGgame::playerPositions[i];
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
-            if (gmp(i, j) == 0) continue;
-            gameStats[gmp(i, j)].back().army += gma(i, j);
-            if (gmt(i, j) == BLOCK_PLAIN)
-                gameStats[gmp(i, j)].back().plain += 1;
-            else if (gmt(i, j) == BLOCK_SWAMP)
-                gameStats[gmp(i, j)].back().swamp += 1;
-            else if (gmt(i, j) == BLOCK_MOUNTAIN)
-                gameStats[gmp(i, j)].back().mount += 1;
-            else if (gmt(i, j) == BLOCK_GENERAL)
+            if (mapPlayerAt(i, j) == 0) continue;
+            gameStatistics[mapPlayerAt(i, j)].back().army += mapArmyAt(i, j);
+            if (mapTypeAt(i, j) == BLOCK_PLAIN)
+                gameStatistics[mapPlayerAt(i, j)].back().plain += 1;
+            else if (mapTypeAt(i, j) == BLOCK_SWAMP)
+                gameStatistics[mapPlayerAt(i, j)].back().swamp += 1;
+            else if (mapTypeAt(i, j) == BLOCK_MOUNTAIN)
+                gameStatistics[mapPlayerAt(i, j)].back().mount += 1;
+            else if (mapTypeAt(i, j) == BLOCK_GENERAL)
                 /* a general counts as a city */
-                gameStats[gmp(i, j)].back().city += 1;
-            else if (gmt(i, j) == BLOCK_CITY)
-                gameStats[gmp(i, j)].back().city += 1;
-            else if (gmt(i, j) == BLOCK_DESERT)
-                gameStats[gmp(i, j)].back().desert += 1;
+                gameStatistics[mapPlayerAt(i, j)].back().city += 1;
+            else if (mapTypeAt(i, j) == BLOCK_CITY)
+                gameStatistics[mapPlayerAt(i, j)].back().city += 1;
+            else if (mapTypeAt(i, j) == BLOCK_DESERT)
+                gameStatistics[mapPlayerAt(i, j)].back().desert += 1;
         }
     }
 }
@@ -321,17 +322,17 @@ void LGgame::statistics() {
  */
 void LGgame::applyElimination() {
     if (LGset::gameMode == 1) {
-        for (int id = 1; id <= LGgame::playerCnt; ++id) {
-            if (LGgame::gameStats[id].back().city <= 0) {
+        for (int id = 1; id <= LGgame::playerCount; ++id) {
+            if (LGgame::gameStatistics[id].back().city <= 0) {
                 LGgame::isAlive[id] = 0;
                 for (int i = 1; i <= mapH; ++i)
                     for (int j = 1; j <= mapW; ++j)
-                        if (gmp(i, j) == id) gmp(i, j) = 0;
+                        if (mapPlayerAt(i, j) == id) mapPlayerAt(i, j) = 0;
             }
         }
     } else if (LGset::gameMode == 2) {
-        for (int id = 1; id <= LGgame::playerCnt; ++id)
-            if (LGgame::gameStats[id].back().gtot() <= 0)
+        for (int id = 1; id <= LGgame::playerCount; ++id)
+            if (LGgame::gameStatistics[id].back().totalLand() <= 0)
                 LGgame::isAlive[id] = 0;
     }
 }
@@ -339,19 +340,19 @@ void LGgame::applyElimination() {
 /**
  * @brief Queue a move from every living bot player.
  *
- * @param record also write each accepted move to the replay
+ * @param recordReplay also write each accepted move to the replay
  */
-void LGgame::queueBotMoves(bool record) {
-    for (int i = 2; i <= LGgame::playerCnt; ++i) {
+void LGgame::queueBotMoves(bool recordReplay) {
+    for (int i = 2; i <= LGgame::playerCount; ++i) {
         if (!LGgame::isAlive[i]) continue;
         if (const LGbot::Entry* bot = LGbot::find(LGgame::robotId[i])) {
             moveS mv = bot->calc(i, LGgame::playerFocus[i]);
             if (!LGgame::checkMove(mv)) {
-                if (record) {
+                if (recordReplay) {
                     LGreplay::Movement mov(mv);
-                    LGreplay::wreplay.newMove(mov);
+                    LGreplay::replayWriter.newMove(mov);
                 }
-                LGgame::inlineMove.push_back(mv);
+                LGgame::pendingMoves.push_back(mv);
                 LGgame::playerFocus[i] = mv.to;
             }
         }
@@ -364,18 +365,18 @@ void LGgame::ranklist(bool print) { LGview::ranklist(print); }
 void LGgame::printAnalysis() { LGview::printAnalysis(); }
 
 namespace LGgame {
-void init(int chtC, int pC, int gS) {
-    cheatCode = chtC;
-    playerCnt = pC;
-    gameSpeed = gS;
+void init(int initialCheatCode, int playerCountValue, int gameSpeedValue) {
+    cheatCode = initialCheatCode;
+    playerCount = playerCountValue;
+    gameSpeed = gameSpeedValue;
     inReplay = false;
     inCreate = false;
-    for (int i = 1; i <= pC; ++i) isAlive[i] = 1;
+    for (int i = 1; i <= playerCountValue; ++i) isAlive[i] = 1;
 }
 };  // namespace LGgame
 
 namespace LGlocal {
-int GAME() {
+int runLocalGame() {
     // gong sound
     if (LGset::enableGongSound) {
         MUSIC gongsound;
@@ -389,7 +390,7 @@ int GAME() {
 
     cleardevice();
     setrendermode(RENDER_MANUAL);
-    LGGraphics::inputMapData(std::min(900 / mapH, 900 / mapW),
+    LGGraphics::setMapMetrics(std::min(900 / mapH, 900 / mapW),
                              std::min(900 / mapH, 900 / mapW), mapH, mapW);
     LGGraphics::init();
 
@@ -428,7 +429,7 @@ int GAME() {
     std::mt19937 mtrd(std::random_device{}());
     std::uniform_int_distribution<int> botid_dis(0, 799);
     LGgame::robotId[1] = -100;
-    for (int i = 2; i <= LGgame::playerCnt; ++i) {
+    for (int i = 2; i <= LGgame::playerCount; ++i) {
         // LGgame::robotId[i] = mtrd() % 100 + 300 + (i % 3) * 100;
         LGgame::robotId[i] = botid_dis(mtrd);
         // LGgame::robotId[i] = mtrd() % 400 + 300;
@@ -448,28 +449,28 @@ int GAME() {
     }
 
     // init generals
-    LGgame::initGenerals(LGgame::playerCoo);
+    LGgame::initGenerals(LGgame::playerPositions);
 
-    for (int i = 1; i <= LGgame::playerCnt; ++i)
-        LGgame::playerFocus[i] = LGgame::playerCoo[i] = LGgame::genCoo[i];
+    for (int i = 1; i <= LGgame::playerCount; ++i)
+        LGgame::playerFocus[i] = LGgame::playerPositions[i] = LGgame::generalPositions[i];
     std::deque<moveS> movement;
     LGgame::updateMap();
-    Zip();
-    LGreplay::wreplay.initReplay();
-    printMap(LGgame::cheatCode, LGgame::playerCoo[1]);
+    encodeMap();
+    LGreplay::replayWriter.initReplay();
+    printMap(LGgame::cheatCode, LGgame::playerPositions[1]);
     LGgame::curTurn = 0;
     bool gameEnd = 0;
-    LGgame::beginTime = std::chrono::steady_clock::now().time_since_epoch();
+    LGgame::gameStartTime = std::chrono::steady_clock::now().time_since_epoch();
     flushkey();
     flushmouse();
-    int midact = 0;
-    LGGraphics::windowData.maplocX = -(LGgame::genCoo[1].y) * blockWidth +
+    int mouseHeld = 0;
+    LGGraphics::windowData.mapOffsetX = -(LGgame::generalPositions[1].y) * blockWidth +
                                      800 * LGGraphics::windowData.zoomX;
-    LGGraphics::windowData.maplocY = -(LGgame::genCoo[1].x) * blockHeight +
+    LGGraphics::windowData.mapOffsetY = -(LGgame::generalPositions[1].x) * blockHeight +
                                      450 * LGGraphics::windowData.zoomY;
-    int smsx = 0, smsy = 0;
+    int lastMouseX = 0, lastMouseY = 0;
     bool moved = false;
-    std::chrono::steady_clock::duration prsttm;
+    std::chrono::steady_clock::duration pressTime;
     bool toNextTurn = true, gamePaused = false;
     std::chrono::nanoseconds pauseBeginTime, pauseEndTime;
     bool shiftPressed = false;
@@ -481,61 +482,61 @@ int GAME() {
             if (msg.is_wheel()) {
                 int msx = msg.x, msy = msg.y;
                 int blx =
-                    (msg.y - LGGraphics::windowData.maplocY) / blockHeight;
-                int bly = (msg.x - LGGraphics::windowData.maplocX) / blockWidth;
+                    (msg.y - LGGraphics::windowData.mapOffsetY) / blockHeight;
+                int bly = (msg.x - LGGraphics::windowData.mapOffsetX) / blockWidth;
                 blockWidth += msg.wheel / 120 * 2;
                 blockHeight += msg.wheel / 120 * 2;
                 blockWidth = max(blockWidth, 10);
                 blockHeight = max(blockHeight, 10);
-                LGGraphics::windowData.maplocX = msx - bly * blockWidth;
-                LGGraphics::windowData.maplocY = msy - blx * blockHeight;
+                LGGraphics::windowData.mapOffsetX = msx - bly * blockWidth;
+                LGGraphics::windowData.mapOffsetY = msy - blx * blockHeight;
             }
             if (msg.is_move()) {
-                if (midact == 1) {
-                    int delta_x = msg.x - smsx, delta_y = msg.y - smsy;
+                if (mouseHeld == 1) {
+                    int delta_x = msg.x - lastMouseX, delta_y = msg.y - lastMouseY;
                     if (hypot(delta_x, delta_y) > 5.0) {
-                        LGGraphics::windowData.maplocX += delta_x;
-                        LGGraphics::windowData.maplocY += delta_y;
-                        smsx = msg.x, smsy = msg.y;
+                        LGGraphics::windowData.mapOffsetX += delta_x;
+                        LGGraphics::windowData.mapOffsetY += delta_y;
+                        lastMouseX = msg.x, lastMouseY = msg.y;
                         moved = true;
                     }
                 }
             } else if (msg.is_left()) {
                 if (msg.is_down()) {
-                    prsttm =
+                    pressTime =
                         std::chrono::steady_clock::now().time_since_epoch();
-                    midact = 1;
-                    smsx = msg.x, smsy = msg.y;
+                    mouseHeld = 1;
+                    lastMouseX = msg.x, lastMouseY = msg.y;
                     moved = false;
                 } else {
-                    midact = 0;
+                    mouseHeld = 0;
                     std::chrono::steady_clock::duration now =
                         std::chrono::steady_clock::now().time_since_epoch();
-                    if (!moved && now - prsttm < 200ms) {
-                        if (msg.x >= LGGraphics::windowData.maplocX &&
-                            msg.y >= LGGraphics::windowData.maplocY &&
+                    if (!moved && now - pressTime < 200ms) {
+                        if (msg.x >= LGGraphics::windowData.mapOffsetX &&
+                            msg.y >= LGGraphics::windowData.mapOffsetY &&
                             msg.x <=
-                                LGGraphics::windowData.maplocX +
+                                LGGraphics::windowData.mapOffsetX +
                                     int(blockWidth + LGGraphics::zoomX(2)) *
                                         mapW &&
                             msg.y <=
-                                LGGraphics::windowData.maplocY +
+                                LGGraphics::windowData.mapOffsetY +
                                     int(blockHeight + LGGraphics::zoomY(2)) *
                                         mapH) {
                             int lin =
                                 (msg.y + blockHeight + LGGraphics::zoomX(2) -
-                                 1 - LGGraphics::windowData.maplocY) /
+                                 1 - LGGraphics::windowData.mapOffsetY) /
                                 int(blockHeight + LGGraphics::zoomX(2));
                             int col =
                                 (msg.x + blockWidth + LGGraphics::zoomY(2) - 1 -
-                                 LGGraphics::windowData.maplocX) /
+                                 LGGraphics::windowData.mapOffsetX) /
                                 int(blockWidth + LGGraphics::zoomY(2));
                             moveS mv{1, false, LGgame::playerFocus[1],
                                      coordS{lin, col}};
                             if (!LGgame::checkMove(mv)) {
                                 LGreplay::Movement mov(mv);
-                                LGreplay::wreplay.newMove(mov);
-                                LGgame::inlineMove.push_back(mv);
+                                LGreplay::replayWriter.newMove(mov);
+                                LGgame::pendingMoves.push_back(mv);
                                 LGgame::playerFocus[1] = mv.to;
                             }
                         }
@@ -558,7 +559,7 @@ int GAME() {
                     gamePaused = false;
                     pauseEndTime =
                         std::chrono::steady_clock::now().time_since_epoch();
-                    LGgame::beginTime += pauseEndTime - pauseBeginTime;
+                    LGgame::gameStartTime += pauseEndTime - pauseBeginTime;
                 }
             }
             if (ch.key == key_shift) {
@@ -616,9 +617,9 @@ int GAME() {
 
                 case int('g'): {
                     movement.push_back(
-                        {1, false, LGgame::playerFocus[1], LGgame::genCoo[1]});
-                    LGgame::playerFocus[1] = LGgame::playerCoo[1] =
-                        LGgame::genCoo[1];
+                        {1, false, LGgame::playerFocus[1], LGgame::generalPositions[1]});
+                    LGgame::playerFocus[1] = LGgame::playerPositions[1] =
+                        LGgame::generalPositions[1];
                     movement.clear();
                 } break;
                 case int('e'): {
@@ -630,7 +631,7 @@ int GAME() {
                 } break;
                 case int('q'): {
                     movement.clear();
-                    LGgame::playerFocus[1] = LGgame::playerCoo[1];
+                    LGgame::playerFocus[1] = LGgame::playerPositions[1];
                 } break;
                 case 27: { /*[ESC]*/
                     LGnotice::alert(L"EXIT",
@@ -644,9 +645,9 @@ int GAME() {
                         std::chrono::steady_clock::now().time_since_epoch();
                     const bool confirmSur = LGnotice::confirm(
                         L"CONFIRM SURRENDER", L"ARE YOU SURE TO SURRENDER?");
-                    std::chrono::nanoseconds ed =
+                    std::chrono::nanoseconds aliveMask =
                         std::chrono::steady_clock::now().time_since_epoch();
-                    LGgame::beginTime += ed - bg;
+                    LGgame::gameStartTime += aliveMask - bg;
                     if (!confirmSur) break;
                     LGgame::isAlive[1] = 0;
                     for (int i = 1; i <= mapH; ++i) {
@@ -658,7 +659,7 @@ int GAME() {
                             }
                         }
                     }
-                    lastTurn[1] = coordS{-1, -1};
+                    lastTurnPositions[1] = coordS{-1, -1};
                     break;
                 }
             }
@@ -666,15 +667,15 @@ int GAME() {
         if (gamePaused) toNextTurn = false;
         if (toNextTurn) {
             LGgame::updateMap();
-            LGreplay::wreplay.newTurn();
+            LGreplay::replayWriter.newTurn();
             moveS mv;
             while (!movement.empty() && LGgame::checkMove(movement.front()))
                 movement.pop_front();
             if (!movement.empty()) {
                 mv = movement.front();
                 LGreplay::Movement mov(mv);
-                LGreplay::wreplay.newMove(mov);
-                LGgame::inlineMove.push_back(mv);
+                LGreplay::replayWriter.newMove(mov);
+                LGgame::pendingMoves.push_back(mv);
                 movement.pop_front();
             }
             LGgame::queueBotMoves(true);
@@ -684,7 +685,7 @@ int GAME() {
         }
         if (LGgame::cheatCode != 1048575) {
             int alldead = 0;
-            for (int i = 1; i <= LGgame::playerCnt && !alldead; ++i) {
+            for (int i = 1; i <= LGgame::playerCount && !alldead; ++i) {
                 if (LGgame::cheatCode & (1 << i))
                     if (LGgame::isAlive[i]) alldead = 1;
             }
@@ -698,20 +699,20 @@ int GAME() {
             }
         }
         if (!gameEnd) {
-            int ed = 0;
-            for (int i = 1; i <= LGgame::playerCnt; ++i)
-                ed |= (LGgame::isAlive[i] << i);
-            if (__builtin_popcount(ed) == 1) {
+            int aliveMask = 0;
+            for (int i = 1; i <= LGgame::playerCount; ++i)
+                aliveMask |= (LGgame::isAlive[i] << i);
+            if (__builtin_popcount(aliveMask) == 1) {
                 std::chrono::nanoseconds bg =
                     std::chrono::steady_clock::now().time_since_epoch();
                 LGnotice::alert(
                     L"GAME OVER",
-                    L"PLAYER " + playerInfo[std::__lg(ed)].name + L" WON!\n" +
+                    L"PLAYER " + playerInfo[std::__lg(aliveMask)].name + L" WON!\n" +
                         L"THE GAME WILL CONTINUE.\n" +
                         L"YOU CAN PRESS [ESC] TO EXIT.");
                 std::chrono::nanoseconds eed =
                     std::chrono::steady_clock::now().time_since_epoch();
-                LGgame::beginTime += eed - bg;
+                LGgame::gameStartTime += eed - bg;
                 gameEnd = 1;
                 LGgame::cheatCode = 1048575;
             }
@@ -720,7 +721,7 @@ int GAME() {
             toNextTurn = true;
             std::chrono::nanoseconds timePassed =
                 std::chrono::steady_clock::now().time_since_epoch() -
-                LGgame::beginTime;
+                LGgame::gameStartTime;
             int needFlushToTurn = ceill(timePassed.count() / 1'000'000'000.0L *
                                         LGgame::gameSpeed);
             int lackTurn = needFlushToTurn - LGgame::curTurn;
@@ -742,7 +743,7 @@ int GAME() {
                          (timePassed.count() / 1'000'000'000.0L)});
                 timePassed =
                     std::chrono::steady_clock::now().time_since_epoch() -
-                    LGgame::beginTime;
+                    LGgame::gameStartTime;
                 needFlushToTurn = ceil(timePassed.count() / 1'000'000'000.0L *
                                        LGgame::gameSpeed);
                 lackTurn = LGgame::curTurn - needFlushToTurn;

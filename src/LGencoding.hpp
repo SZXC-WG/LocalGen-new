@@ -16,7 +16,7 @@
 
 #include "LGdef.hpp"
 
-std::wstring wcharTransfer(const wstring& ws) {
+std::wstring decodeUtf8Text(const wstring& ws) {
     std::wstring res;
     for (int i = 0; i < ws.size(); ++i) {
         if (ws[i] >> 7) {

@@ -186,7 +186,7 @@ constexpr int LEN_ZIP = 100005, CHAR_AD = 48, LEN_MOVE = 30005,
 constexpr int SSN = 205, SSL = 100005;
 constexpr int SKPORT = 14514;
 constexpr int MAX_PLAYERS = 16, MAX_MAP_SIZE = 500;
-/// Largest map the editor may create; keeps Zip() inside strZip[LEN_ZIP].
+/// Largest map the editor may create; keeps encodeMap() inside strZip[LEN_ZIP].
 constexpr int MAX_EDIT_MAP_SIZE = 100;
 constexpr int MAX_REPLAY_TURNS = 1000000;
 
@@ -242,16 +242,16 @@ enum special_map_id_e {
  */
 struct MapInfoS {
     int id;           // map id in storage
-    wstring chiname;  // chinese(or other languages) name of map
-    wstring engname;  // english name of map (generic)
-    wstring auth;     // author of the map
+    wstring chineseName;  // chinese(or other languages) name of map
+    wstring englishName;  // english name of map (generic)
+    wstring author;     // author of the map
     int height;       // map height
     int width;        // map width
-    int generalcnt;   // count of generals of map
-    int swampcnt;     // count of swamps of map
-    int citycnt;      // count of cities of map
-    int mountaincnt;  // count of mountains of map
-    int plaincnt;     // count of plains of map
+    int generalCount;   // count of generals of map
+    int swampCount;     // count of swamps of map
+    int cityCount;      // count of cities of map
+    int mountainCount;  // count of mountains of map
+    int plainCount;     // count of plains of map
     string mapFile;   // map file name (stored in 'maps' folder)
 };
 
@@ -331,8 +331,8 @@ struct BlockView {
                     // no lit field 'cause it's useless
 };
 
-inline BlockView view(int Code, int x, int y);
-inline BlockView view(int Code, coordS position);
+inline BlockView view(int visibilityMask, int x, int y);
+inline BlockView view(int visibilityMask, coordS position);
 
 /**
  * @brief Struct saving a player move (in game).
@@ -347,7 +347,7 @@ struct moveS {
 //====value====//
 
 SZXC_DEPRECATED string username;  // game user's name
-PIMAGE pimg[55];                  // software used images
+PIMAGE uiImages[55];                  // software used images
 MapInfoS mapInfo[5005];           // storing all imported maps
 Block gameMap[505][505];          /* current game map; maximum 500*500 */
 playerS playerInfo[64] = {
@@ -365,7 +365,7 @@ playerS playerInfo[64] = {
 
 int mapH, mapW;               // height and width of map
 int blockWidth, blockHeight;  // block height and width when printing
-int mapNum;                   // count of imported maps
+int mapCount;                   // count of imported maps
 
 char strZipStatus[LEN_ZIP];
 char strZip[LEN_ZIP];               // storing the zipped map
@@ -377,23 +377,23 @@ char strStatusZip[LEN_ZIP << 2];    // storing the zipped game status
 char strdeStatusZip[LEN_ZIP << 2];  // storing the to-be-dezipped game status
 
 std::vector<passS> passId[505][505];  // every block's passing info
-coordS lastTurn[20];  // every player's last turn coordinate (in game)
+coordS lastTurnPositions[20];  // every player's last turn coordinate (in game)
 
 int failSock;
 
 /**** ALL functions ****/
 
 // quick game map functions
-inline int& gmp(int x, int y) { return gameMap[x][y].player; }
-inline int& gmt(int x, int y) { return gameMap[x][y].type; }
-inline long long& gma(int x, int y) { return gameMap[x][y].army; }
-inline bool& gml(int x, int y) { return gameMap[x][y].lit; }
-inline int& gmp(coordS c) { return gameMap[c.x][c.y].player; }
-inline int& gmt(coordS c) { return gameMap[c.x][c.y].type; }
-inline long long& gma(coordS c) { return gameMap[c.x][c.y].army; }
-inline bool& gml(coordS c) { return gameMap[c.x][c.y].lit; }
+inline int& mapPlayerAt(int x, int y) { return gameMap[x][y].player; }
+inline int& mapTypeAt(int x, int y) { return gameMap[x][y].type; }
+inline long long& mapArmyAt(int x, int y) { return gameMap[x][y].army; }
+inline bool& mapLitAt(int x, int y) { return gameMap[x][y].lit; }
+inline int& mapPlayerAt(coordS c) { return gameMap[c.x][c.y].player; }
+inline int& mapTypeAt(coordS c) { return gameMap[c.x][c.y].type; }
+inline long long& mapArmyAt(coordS c) { return gameMap[c.x][c.y].army; }
+inline bool& mapLitAt(coordS c) { return gameMap[c.x][c.y].lit; }
 
-std::wstring wcharTransfer(const wstring& ws);
+std::wstring decodeUtf8Text(const wstring& ws);
 
 /**
  * @brief Function for checking whether the username is valid.
@@ -420,45 +420,45 @@ inline void exitExe() {
 }
 
 /**
- * @brief Check whether the block is visible according to the Code.
+ * @brief Check whether the block is visible according to the visibilityMask.
  *
  * @return true
  * @return false
  */
-bool isVisible(int x, int y, int Code);
+bool isVisible(int x, int y, int visibilityMask);
 /**
  * @brief Print a block's army number.
  *
  * @param visible whether the block is visible
  * @param army army number
  * @param player player occupying the block
- * @param curx block coordinate on x-axis
- * @param cury block coordinate on y-axis
+ * @param cellRow block coordinate on x-axis
+ * @param cellColumn block coordinate on y-axis
  */
-void printBlockNum(bool visible, long long army, int player, int curx,
-                   int cury);
+void printBlockNum(bool visible, long long army, int player, int cellRow,
+                   int cellColumn);
 
-void createRandomMap(int crtH,
-                     int crtW);  // generate random map (special) with H and W
+void createRandomMap(int height,
+                     int width);  // generate random map (special) with H and W
 void createStandardMap(
-    int crtH, int crtW);  // generate standard map (special) with H and W
+    int height, int width);  // generate standard map (special) with H and W
 void createMazeMap(
-    int crtH, int crtW, int ringTYPE,
+    int height, int width, int ringTYPE,
     int routeTYPE);  // generate labyrinth map (special) with H and W
-void createFullCityMap(int crtH, int crtW, long long armyMN, long long armyMX,
-                       int plCnt);
-void createFullPlainMap(int crtH, int crtW, int plCnt);
+void createFullCityMap(int height, int width, long long armyMN, long long armyMX,
+                       int playerCount);
+void createFullPlainMap(int height, int width, int playerCount);
 
 void getAllFiles(string path, std::vector<string>& files, string fileExt);
 void initMaps();
 void readMap(int mid);                // read map and copy to gameMap
-void printMap(int Code, coordS coo);  // print the current gameMap
-void createOptions(int type, int h);
+void printMap(int visibilityMask, coordS focusPosition);  // print the current gameMap
+void drawMapTypeOptions(int selectedType, int top);
 
-inline long long PMod(long long& x);
-std::pair<long long, long long> bin_search(long long curTurn);
-void Zip();    // zip map
-void deZip();  // dezip map
+inline long long extractSixBits(long long& x);
+std::pair<long long, long long> binarySearch(long long curTurn);
+void encodeMap();    // zip map
+void decodeMap();  // dezip map
 
 bool initSock();  // initialize socket web
 
@@ -470,7 +470,7 @@ const wstring settingFileExt = L".lgsts";
 const wstring settingFile = L"_settings" + settingFileExt;
 const wstring replayFileExt = L".lgr";
 
-static size_t settingLength = 0;
+static size_t settingsLength = 0;
 
 wstring userName((L"Anonymous"s + wstring(16, 0)).c_str(), 16);
 bool enableGodPower = false;  // god power - originated from v1.0.0 bug
@@ -519,10 +519,10 @@ bool NeutralResist = false;  // neutral troops increase half to one
 }  // namespace game
 
 inline namespace file {
-inline vector<wchar_t> getBuf();
-inline bool check();
-inline void read();
-inline void write();
+inline vector<wchar_t> serializeSettings();
+inline bool createIfMissing();
+inline void load();
+inline void save();
 }  // namespace file
 }  // namespace LGset
 
@@ -541,19 +541,19 @@ constexpr color_t mainColor = theme::primary;  // main color
 constexpr color_t errorColor = 0xfffbbbbb;    // error color
 PIMAGE iconImg;                             // favicon image
 string fileName;                            // ???
-SZXC_DEPRECATED int stDel = 1;  // temporary variable for speed (deprecated)
-int plCnt = 0;                  // temporary variable for count of players
+SZXC_DEPRECATED int optionGameSpeed = 1;  // temporary variable for speed (deprecated)
+int optionPlayerCount = 0;                  // temporary variable for count of players
 int mapSelected = 0;            // ID of the map selected
 int cheatCode = 0;              // binary code of visibility in game
 /**
  * @brief Struct for storing printing info of map.
  */
-struct WindowDataS {
+struct WindowData {
     int heightPerBlock;    // block height in printing
     int widthPerBlock;     // block width in printing
-    int height, width;     // ???
+    int mapHeight, mapWidth;  // map dimensions
     double zoomX, zoomY;   // window size zoom (relative to 1600x900)
-    int maplocX, maplocY;  // location of map in printing
+    int mapOffsetX, mapOffsetY;  // location of map in printing
 } windowData;              // storing variable
 inline __attribute__((always_inline)) double zoomX(double X) {
     return X * windowData.zoomX;
@@ -573,13 +573,13 @@ inline void zoomBlocks(int wheel) {
 /**
  * @brief Pan the map while a drag is in progress.
  *
- * @param smsx,smsy in/out: last mouse position
+ * @param lastMouseX,lastMouseY in/out: last mouse position
  * @param moved      set to true when provided
  */
-inline void dragMap(const mouse_msg& msg, int& smsx, int& smsy, bool* moved) {
-    windowData.maplocX += msg.x - smsx;
-    windowData.maplocY += msg.y - smsy;
-    smsx = msg.x, smsy = msg.y;
+inline void dragMap(const mouse_msg& msg, int& lastMouseX, int& lastMouseY, bool* moved) {
+    windowData.mapOffsetX += msg.x - lastMouseX;
+    windowData.mapOffsetY += msg.y - lastMouseY;
+    lastMouseX = msg.x, lastMouseY = msg.y;
     if (moved) *moved = true;
 }
 void WelcomePage();
@@ -591,8 +591,8 @@ void replayPage();
 void doMapSelect();
 void importGameSettings(bool hasPreview = false,
                         std::function<void()> refreshPreview = nullptr);
-void inputMapData(int a, int b, int c, int d);
-int select = 0;
+void setMapMetrics(int blockHeight, int blockWidth, int mapHeight, int mapWidth);
+int selectedWindowSizeIndex = 0;
 void initWindowSize();
 bool cheatCodeSelected[13];
 void init();
@@ -615,62 +615,62 @@ bool inServer;
 bool inClient;
 int curTurn;
 int cheatCode;
-int playerCnt;
+int playerCount;
 int isAlive[64];
 int robotId[64];
 int gameSpeed;
 int gameMesC;
 string playerNames[64];
 std::vector<int> team[64];
-coordS genCoo[64];
-std::deque<moveS> inlineMove;
-coordS playerCoo[64];
+coordS generalPositions[64];
+std::deque<moveS> pendingMoves;
+coordS playerPositions[64];
 coordS playerFocus[64];
-std::chrono::nanoseconds beginTime;
+std::chrono::nanoseconds gameStartTime;
 struct turnStatS {
     int id;
     int plain, city, mount, swamp, desert;
     long long army;
-    coordS focus, coo;
-    inline int gtot() const { return plain + city + mount + swamp + desert; }
-    inline long long gaih() const {
-        if (gmp(coo) != id) return 0;
-        return gma(coo);
+    coordS focus, position;
+    inline int totalLand() const { return plain + city + mount + swamp + desert; }
+    inline long long armyInHand() const {
+        if (mapPlayerAt(position) != id) return 0;
+        return mapArmyAt(position);
     }
 };
-vector<turnStatS> gameStats[64];
+vector<turnStatS> gameStatistics[64];
 
-void init(int chtC, int pC, int gS);
-bool unpassable(int t);
-void capture(int p1, int p2);
+void init(int initialCheatCode, int playerCountValue, int gameSpeedValue);
+bool impassable(int blockType);
+void capture(int capturer, int capturedPlayer);
 SZXC_DEPRECATED_S("Will be deleted in ver.5.")
-int analyzeMove(int id, int mv, coordS& coo);
-int checkMove(moveS coo);
+int analyzeMove(int playerId, int moveCode, coordS& focusPosition);
+int checkMove(moveS move);
 void flushMove();
-void initGenerals(coordS coos[]);
+void initGenerals(coordS generalCoordinates[]);
 void updateMap();
 void statistics();
 void applyElimination();
-void queueBotMoves(bool record);
+void queueBotMoves(bool recordReplay);
 void ranklist(bool print);
 void printAnalysis();
 }  // namespace LGgame
-using LGgame::unpassable;
+using LGgame::impassable;
 
 namespace LGreplay {
 const string replayFileName = "replay";
-char ntoc(int x);
-int cton(char x);
-string ntos(int x, int len = -1);
-int ston(char* s, int len = -1);
-string zipBlock(Block B);
+char toBase64Char(int x);
+int fromBase64Char(char x);
+string encodeBase64Number(int x, int len = -1);
+int decodeBase64Number(char* s, int len = -1);
+string encodeBlock(Block B);
 struct Movement {
     moveS move;
     Movement();
     Movement(moveS c);
     string zip();
 };
-Movement readMove(char* buf);
+Movement decodeMove(char* buf);
 struct WReplay {
     string Filename;
     FILE* file = nullptr;
@@ -680,15 +680,15 @@ struct WReplay {
     void initReplay(string Fname = replayFileName);
     void newTurn();
     void newMove(Movement mov);
-} wreplay;
-string ts(int x);
+} replayWriter;
+string toDecimalString(int x);
 Block readBlock(FILE* fp);
-int QwQ(Movement mov);
+int queueReplayMove(Movement mov);
 struct RReplay {
     string Filename;
     FILE* file = nullptr;
-    int totTurn = 0, replaySize = 0, curTurn = 0;
-    vector<int> turnPos;  ///< file offset of each turn's leading '_' marker
+    int totalTurns = 0, replaySize = 0, curTurn = 0;
+    vector<int> turnOffsets;  ///< file offset of each turn's leading '_' marker
     Block startMap[505][505];
     coordS startGenCoo[64];
     RReplay(string Fname = replayFileName);
@@ -697,11 +697,11 @@ struct RReplay {
     bool gotoTurn(int turnid);
     bool preTurn();
     bool initReplay(string Fname = replayFileName);
-} rreplay;
+} replayReader;
 }  // namespace LGreplay
 
 namespace LGlocal {
-int GAME();
+int runLocalGame();
 };
 
 namespace LGserver {
@@ -717,12 +717,12 @@ void sockListen();
 void procMessage(int sockID);
 void sockBroadcast();
 void sockCollect();
-int GAME();
+int runHostGame();
 };  // namespace LGserver
 
 namespace LGclient {
 std::mutex mLock;
-char sendBuf[SSL], recvBuf[SSL], IP[25];
+char sendBuf[SSL], recvBuf[SSL], hostAddress[25];
 int playerNumber;
 SOCKET clientSocket;
 bool lisCon;
@@ -733,7 +733,7 @@ void procMessage();
 void sockMessage();
 bool sockCollect();
 void quitGame();
-int GAME();
+int runClientGame();
 };  // namespace LGclient
 
 namespace LGnotice {

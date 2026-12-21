@@ -33,7 +33,7 @@ int dfs(int id, coordS coord) {
         int ToX = coord.x + dx[x];
         int ToY = coord.y + dy[x];
         if (ToX < 1 || ToX > mapH || ToY < 1 || ToY > mapW) continue;
-        if (unpassable(gameMap[ToX][ToY].type)) continue;
+        if (impassable(gameMap[ToX][ToY].type)) continue;
         if (gameMap[ToX][ToY].type == 3 && gameMap[ToX][ToY].player != id) {
             operation[id].push_back(x);
             previousPos[id] = coord;
@@ -53,7 +53,7 @@ int dfs(int id, coordS coord) {
         int ToX = coord.x + dx[x];
         int ToY = coord.y + dy[x];
         if (ToX < 1 || ToX > mapH || ToY < 1 || ToY > mapW) continue;
-        if (unpassable(gameMap[ToX][ToY].type)) continue;
+        if (impassable(gameMap[ToX][ToY].type)) continue;
         if (gameMap[ToX][ToY].type == 4 &&
             gameMap[ToX][ToY].army <= gameMap[coord.x][coord.y].army &&
             gameMap[ToX][ToY].player != id) {
@@ -68,7 +68,7 @@ int dfs(int id, coordS coord) {
         int ToX = coord.x + dx[x];
         int ToY = coord.y + dy[x];
         if (ToX < 1 || ToX > mapH || ToY < 1 || ToY > mapW) continue;
-        if (unpassable(gameMap[ToX][ToY].type)) continue;
+        if (impassable(gameMap[ToX][ToY].type)) continue;
         if (vis[id][ToX][ToY]) continue;
         operation[id].push_back(x);
         previousPos[id] = coord;
@@ -80,7 +80,7 @@ int dfs(int id, coordS coord) {
         int ToX = coord.x + dx[x];
         int ToY = coord.y + dy[x];
         if (ToX < 1 || ToX > mapH || ToY < 1 || ToY > mapW) continue;
-        if (unpassable(gameMap[ToX][ToY].type)) continue;
+        if (impassable(gameMap[ToX][ToY].type)) continue;
         if (previousPos[id].x == ToX && previousPos[id].y == ToY) continue;
         operation[id].push_back(x);
         previousPos[id] = coord;
@@ -97,8 +97,8 @@ moveS calcNextMove(int id, coordS coord) {
         otherRobotProtection[id] = std::max(
             0, std::min((int)operation[id].size() - 10, (int)mtrd() % 10));
         sendArmyProcess[id] = 1;
-        // return moveS{ id, false, coord, LGgame::genCoo[id] };
-        coord = LGgame::genCoo[id];
+        // return moveS{ id, false, coord, LGgame::generalPositions[id] };
+        coord = LGgame::generalPositions[id];
     }
     if (sendArmyProcess[id]) {
         if (sendArmyProcess[id] > operation[id].size()) {

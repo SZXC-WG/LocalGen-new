@@ -76,9 +76,9 @@ inline Rect& Rect::draw() {
     }
     return *this;
 }
-inline Rect& Rect::display(ege::PIMAGE pimg) {
+inline Rect& Rect::display(ege::PIMAGE uiImages) {
     draw();
-    ege::putimage(pimg, locationX, locationY, boxImage);
+    ege::putimage(uiImages, locationX, locationY, boxImage);
     return *this;
 }
 inline int Rect::gwidth() { return boxWidth; }
@@ -200,9 +200,9 @@ inline RectWithText& RectWithText::draw() {
                   totH / 2 - textH / 2, textImage);
     return *this;
 }
-inline RectWithText& RectWithText::display(int _X, int _Y, ege::PIMAGE pimg) {
+inline RectWithText& RectWithText::display(int _X, int _Y, ege::PIMAGE uiImages) {
     draw();
-    ege::putimage(pimg, _X, _Y, textImage);
+    ege::putimage(uiImages, _X, _Y, textImage);
     return *this;
 }
 

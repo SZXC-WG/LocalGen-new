@@ -137,7 +137,7 @@ inline void roundRectPath(int x, int y, int w, int h, int r,
 
 /// Fill a rounded rectangle, without touching the caller's pen state.
 inline void fillRoundRect(int x, int y, int w, int h, int r,
-                          ege::color_t color, ege::PIMAGE pimg = nullptr) {
+                          ege::color_t color, ege::PIMAGE uiImages = nullptr) {
     if (w <= 0 || h <= 0) return;
     std::vector<int> pts;
     roundRectPath(x, y, w, h, r, pts);
@@ -146,14 +146,14 @@ inline void fillRoundRect(int x, int y, int w, int h, int r,
     for (size_t i = 0; i + 1 < pts.size(); i += 2)
         epts.push_back(ege::ege_point{static_cast<float>(pts[i]),
                                       static_cast<float>(pts[i + 1])});
-    ege::setfillcolor(color, pimg);
-    ege::ege_fillpoly(static_cast<int>(epts.size()), epts.data(), pimg);
+    ege::setfillcolor(color, uiImages);
+    ege::ege_fillpoly(static_cast<int>(epts.size()), epts.data(), uiImages);
 }
 
 /// Stroke a rounded rectangle with the given colour and width.
 inline void strokeRoundRect(int x, int y, int w, int h, int r,
                             ege::color_t color, int width = 1,
-                            ege::PIMAGE pimg = nullptr) {
+                            ege::PIMAGE uiImages = nullptr) {
     if (w <= 0 || h <= 0 || width <= 0) return;
     std::vector<int> pts;
     roundRectPath(x, y, w, h, r, pts);
@@ -162,34 +162,34 @@ inline void strokeRoundRect(int x, int y, int w, int h, int r,
     for (size_t i = 0; i + 1 < pts.size(); i += 2)
         epts.push_back(ege::ege_point{static_cast<float>(pts[i]),
                                       static_cast<float>(pts[i + 1])});
-    ege::setcolor(color, pimg);
-    ege::setlinewidth(width, pimg);
-    ege::ege_drawpoly(static_cast<int>(epts.size()), epts.data(), pimg);
+    ege::setcolor(color, uiImages);
+    ege::setlinewidth(width, uiImages);
+    ege::ege_drawpoly(static_cast<int>(epts.size()), epts.data(), uiImages);
 }
 
 /// Fill a circle; (cx, cy) is the centre and r its radius.
 inline void fillCircle(int cx, int cy, int r, ege::color_t color,
-                       ege::PIMAGE pimg = nullptr) {
+                       ege::PIMAGE uiImages = nullptr) {
     if (r <= 0) return;
-    ege::setfillcolor(color, pimg);
+    ege::setfillcolor(color, uiImages);
     ege::ege_fillcircle(static_cast<float>(cx), static_cast<float>(cy),
-                        static_cast<float>(r), pimg);
+                        static_cast<float>(r), uiImages);
 }
 
 /// Stroke a circle; (cx, cy) is the centre and r its radius.
 inline void strokeCircle(int cx, int cy, int r, ege::color_t color,
-                         int width = 1, ege::PIMAGE pimg = nullptr) {
+                         int width = 1, ege::PIMAGE uiImages = nullptr) {
     if (r <= 0 || width <= 0) return;
-    ege::setcolor(color, pimg);
-    ege::setlinewidth(width, pimg);
+    ege::setcolor(color, uiImages);
+    ege::setlinewidth(width, uiImages);
     ege::ege_ellipse(static_cast<float>(cx - r), static_cast<float>(cy - r),
-                     static_cast<float>(r * 2), static_cast<float>(r * 2), pimg);
+                     static_cast<float>(r * 2), static_cast<float>(r * 2), uiImages);
 }
 
 /// A small filled capsule used as a section marker.
 inline void accentBar(int x, int y, int w, int h, ege::color_t color,
-                      ege::PIMAGE pimg = nullptr) {
-    fillRoundRect(x, y, w, h, std::min(w, h) / 2, color, pimg);
+                      ege::PIMAGE uiImages = nullptr) {
+    fillRoundRect(x, y, w, h, std::min(w, h) / 2, color, uiImages);
 }
 }  // namespace draw
 
@@ -251,11 +251,11 @@ namespace images {
 void copy(ege::PIMAGE& dstimg, ege::PIMAGE& srcimg);
 /**
  * @brief Zoom a image.
- * @param pimg target image
+ * @param uiImages target image
  * @param zoomWidth target width
  * @param zoomHeight target height
  */
-void zoom(ege::PIMAGE& pimg, int zoomWidth, int zoomHeight);
+void zoom(ege::PIMAGE& uiImages, int zoomWidth, int zoomHeight);
 
 /**
  * @brief Set the Window Transparent object
@@ -419,7 +419,7 @@ class Rect {
     Rect(Rect&& but);
     Rect(const Rect& but);
     inline Rect& draw();
-    inline Rect& display(ege::PIMAGE pimg = nullptr);
+    inline Rect& display(ege::PIMAGE uiImages = nullptr);
     inline Rect& size(int _width, int _height);
     inline Rect& bgcolor(ege::color_t _color);
     inline Rect& textcolor(ege::color_t _color);
@@ -472,7 +472,7 @@ class Circ {
     Circ(Circ&& but);
     Circ(const Circ& but);
     inline Circ& draw();
-    inline Circ& display(ege::PIMAGE pimg = nullptr);
+    inline Circ& display(ege::PIMAGE uiImages = nullptr);
     inline Circ& radius(int _radius);
     inline Circ& bgcolor(ege::color_t _color);
     inline Circ& textcolor(ege::color_t _color);
@@ -517,7 +517,7 @@ class Rect {
     explicit Rect();
     ~Rect();
     inline Rect& draw();
-    inline Rect& display(ege::PIMAGE pimg = nullptr);
+    inline Rect& display(ege::PIMAGE uiImages = nullptr);
     inline int gwidth();
     inline int gheight();
     inline std::pair<int, int> gsize();
@@ -550,7 +550,7 @@ struct RectWithText {
     SZXC_DEPRECATED inline RectWithText& detect();
     inline bool detect(ege::mouse_msg _mouse);
     inline RectWithText& draw();
-    inline RectWithText& display(int _X, int _Y, ege::PIMAGE pimg = nullptr);
+    inline RectWithText& display(int _X, int _Y, ege::PIMAGE uiImages = nullptr);
 };
 
 }  // namespace checkbox
@@ -666,7 +666,7 @@ class Page {
     // draw page backstage
     inline Page& draw();
     // draw page frontstage (including backstage)
-    inline Page& display(ege::PIMAGE pimg);
+    inline Page& display(ege::PIMAGE uiImages);
 
     // get the content itself
     inline ctn_t& gContent();

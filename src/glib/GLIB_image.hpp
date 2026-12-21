@@ -25,17 +25,17 @@ void copy(ege::PIMAGE& dstimg, ege::PIMAGE& srcimg) {
     if (dstimg == nullptr || srcimg == nullptr) return;
     getimage(dstimg, srcimg, 0, 0, getwidth(srcimg), getheight(srcimg));
 }
-void zoom(ege::PIMAGE& pimg, int zoomWidth, int zoomHeight) {
-    if ((pimg == nullptr) ||
-        (zoomWidth == getwidth(pimg) && zoomHeight == getheight(pimg)))
+void zoom(ege::PIMAGE& uiImages, int zoomWidth, int zoomHeight) {
+    if ((uiImages == nullptr) ||
+        (zoomWidth == getwidth(uiImages) && zoomHeight == getheight(uiImages)))
         return;
 
     ege::PIMAGE zoomImage = ege::newimage(zoomWidth, zoomHeight);
-    putimage(zoomImage, 0, 0, zoomWidth, zoomHeight, pimg, 0, 0, getwidth(pimg),
-             getheight(pimg));
-    delimage(pimg);
+    putimage(zoomImage, 0, 0, zoomWidth, zoomHeight, uiImages, 0, 0, getwidth(uiImages),
+             getheight(uiImages));
+    delimage(uiImages);
 
-    pimg = zoomImage;
+    uiImages = zoomImage;
 }
 
 void setWindowTransparent(bool enable, int alpha) {

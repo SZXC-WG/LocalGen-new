@@ -34,7 +34,7 @@ class Bot {
 
     static inline bool isValidPosition(int x, int y) {
         return x >= 1 && x <= mapH && y >= 1 && y <= mapW &&
-               !unpassable(gameMap[x][y].type);
+               !impassable(gameMap[x][y].type);
     }
 
     static inline int approxDist(coordS st, coordS dest) {
@@ -87,7 +87,7 @@ class Bot {
 
     coordS maxArmyPos() {
         ll maxArmy = 0;
-        coordS maxCoo = LGgame::genCoo[id];
+        coordS maxCoo = LGgame::generalPositions[id];
         for (int i = 1; i <= mapH; ++i)
             for (int j = 1; j <= mapW; ++j) {
                 if (gameMap[i][j].player == id) {
@@ -133,7 +133,7 @@ class Bot {
                             : (seenArmy + army[i][j]) / 2;
                 } else if (!knownBlockType[i][j]) {
                     int type = gameMap[i][j].type;
-                    if (unpassable(type) || type == 4)
+                    if (impassable(type) || type == 4)
                         blockType[i][j] = 5;
                     else if (type == 3)
                         blockType[i][j] = 0;
@@ -162,10 +162,10 @@ class Bot {
         // Attack if possible
         ll minArmy = INF;
         int targetId = -1;
-        for (int i = 1; i <= LGgame::playerCnt; ++i) {
+        for (int i = 1; i <= LGgame::playerCount; ++i) {
             if (i != id && seenGeneral[i] != coordS(-1, -1) &&
                 LGgame::isAlive[i]) {
-                ll thatArmy = LGgame::gameStats[i].back().army;
+                ll thatArmy = LGgame::gameStatistics[i].back().army;
                 if (thatArmy < minArmy) minArmy = thatArmy, targetId = i;
             }
         }
@@ -199,7 +199,7 @@ class Bot {
             for (int i = 1; i <= mapH; ++i)
                 for (int j = 1; j <= mapW; ++j)
                     if (gameMap[i][j].player != id && dist[i][j] < 500 &&
-                        !unpassable(blockType[i][j])) {
+                        !impassable(blockType[i][j])) {
                         ll blockValue = blockTypeValue[blockType[i][j]] +
                                         eval[i][j] / 5 -
                                         (dist[i][j] + army[i][j] / 2);
@@ -211,7 +211,7 @@ class Bot {
                     }
             int x = prevTarget.x, y = prevTarget.y;
             if (x != -1 && gameMap[x][y].player != id &&
-                !unpassable(blockType[x][y])) {
+                !impassable(blockType[x][y])) {
                 ll prevBlockValue = blockTypeValue[blockType[x][y]] +
                                     eval[x][y] / 5 -
                                     (dist[x][y] + army[x][y] / 2);

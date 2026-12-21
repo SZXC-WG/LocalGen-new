@@ -52,8 +52,8 @@ use the C++17 standard.
 int main(int argc, char** argv) {
     // FreeConsole();
     initMaps();
-    LGset::read();
-    LGset::write();
+    LGset::load();
+    LGset::save();
     // init_console();
     // show_console();
     MainPage();  // start main page

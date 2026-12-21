@@ -17,7 +17,7 @@
 #include "LGdef.hpp"
 
 namespace LGreplay {
-char ntoc(int x) {
+char toBase64Char(int x) {
     switch (x) {
         case 0 ... 25:  return x + 65;
         case 26 ... 51: return x + 71;
@@ -27,7 +27,7 @@ char ntoc(int x) {
         default:        return '_';
     }
 }
-int cton(char x) {
+int fromBase64Char(char x) {
     switch (x) {
         case 65 ... 90:  return x - 65;
         case 97 ... 122: return x - 71;
@@ -37,10 +37,10 @@ int cton(char x) {
         default:         return 0;
     }
 }
-string ntos(int x, int len) {
+string encodeBase64Number(int x, int len) {
     string res = "";
     while (x) {
-        res += ntoc(x & 63);
+        res += toBase64Char(x & 63);
         x >>= 6;
     }
     if (len != -1)
@@ -49,17 +49,17 @@ string ntos(int x, int len) {
     for (int i = 0; i < len / 2; ++i) std::swap(res[i], res[len - i - 1]);
     return res;
 }
-int ston(char* s, int len) {
+int decodeBase64Number(char* s, int len) {
     if (len == -1) len = strlen(s);
     int res = 0;
-    for (int i = 0; i < len; ++i) res = res << 6 | cton(s[i]);
+    for (int i = 0; i < len; ++i) res = res << 6 | fromBase64Char(s[i]);
     return res;
 }
-string zipBlock(Block B) {
+string encodeBlock(Block B) {
     string res = "";
-    res += ntoc(B.lit << 3 | B.type);
-    res += ntoc(B.player << 1 | (B.army < 0));
-    res += ntos(std::abs(B.army), 4);
+    res += toBase64Char(B.lit << 3 | B.type);
+    res += toBase64Char(B.player << 1 | (B.army < 0));
+    res += encodeBase64Number(std::abs(B.army), 4);
     return res;
 }
 
@@ -67,18 +67,18 @@ Movement::Movement() {}
 Movement::Movement(moveS m) { move = m; }
 string Movement::zip() {
     string res = "";
-    res += ntoc(move.id << 1 | move.takeArmy);
-    res += ntos(move.from.x, 2);
-    res += ntos(move.from.y, 2);
-    res += ntos(move.to.x, 2);
-    res += ntos(move.to.y, 2);
+    res += toBase64Char(move.id << 1 | move.takeArmy);
+    res += encodeBase64Number(move.from.x, 2);
+    res += encodeBase64Number(move.from.y, 2);
+    res += encodeBase64Number(move.to.x, 2);
+    res += encodeBase64Number(move.to.y, 2);
     return res;
 }
-Movement readMove(char* buf) {
+Movement decodeMove(char* buf) {
     Movement mov;
-    mov.move = moveS{(cton(buf[0]) >> 1), bool(cton(buf[0]) & 1),
-                     coordS{ston(buf + 1, 2), ston(buf + 3, 2)},
-                     coordS{ston(buf + 5, 2), ston(buf + 7, 2)}};
+    mov.move = moveS{(fromBase64Char(buf[0]) >> 1), bool(fromBase64Char(buf[0]) & 1),
+                     coordS{decodeBase64Number(buf + 1, 2), decodeBase64Number(buf + 3, 2)},
+                     coordS{decodeBase64Number(buf + 5, 2), decodeBase64Number(buf + 7, 2)}};
     return mov;
 }
 
@@ -126,13 +126,13 @@ void WReplay::initReplay(string Fname) {
         return;
     }
     string info = "";
-    info += ntoc(REPLAY_VERSION);
-    info += ntoc(LGgame::playerCnt);
-    info += ntos(mapH, 2);
-    info += ntos(mapW, 2);
-    info += ntos(modifierBits(), 2);
+    info += toBase64Char(REPLAY_VERSION);
+    info += toBase64Char(LGgame::playerCount);
+    info += encodeBase64Number(mapH, 2);
+    info += encodeBase64Number(mapW, 2);
+    info += encodeBase64Number(modifierBits(), 2);
     for (int i = 1; i <= mapH; ++i)
-        for (int j = 1; j <= mapW; ++j) info += zipBlock(gameMap[i][j]);
+        for (int j = 1; j <= mapW; ++j) info += encodeBlock(gameMap[i][j]);
     fwrite(info.data(), 1, info.size(), file);
     fflush(file);
 }
@@ -149,7 +149,7 @@ void WReplay::newMove(Movement mov) {
     }
 }
 
-string ts(int x) {
+string toDecimalString(int x) {
     string s = " ";
     while (x) {
         s = (char)(x % 10 + 48) + s;
@@ -159,13 +159,13 @@ string ts(int x) {
 }
 Block decodeBlock(char* readBuf) {
     Block B;
-    B.lit = cton(readBuf[0]) >> 3;
-    B.type = cton(readBuf[0]) & 7;
-    int t = cton(readBuf[1]);
+    B.lit = fromBase64Char(readBuf[0]) >> 3;
+    B.type = fromBase64Char(readBuf[0]) & 7;
+    int t = fromBase64Char(readBuf[1]);
     B.player = t >> 1;
-    int nega = 1;
-    if (t & 1) nega = -1;
-    B.army = ston(readBuf + 2, 4) * nega;
+    int armySign = 1;
+    if (t & 1) armySign = -1;
+    B.army = decodeBase64Number(readBuf + 2, 4) * armySign;
     return B;
 }
 Block readBlock(FILE* fp) {
@@ -177,41 +177,41 @@ bool replayChar(char c) {
     return ('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z') ||
            ('0' <= c && c <= '9') || c == '+' || c == '/';
 }
-int QwQ(Movement mov) {
-    if (!LGgame::checkMove(mov.move)) LGgame::inlineMove.push_back(mov.move);
+int queueReplayMove(Movement mov) {
+    if (!LGgame::checkMove(mov.move)) LGgame::pendingMoves.push_back(mov.move);
     return 0;
 }
 RReplay::RReplay(string Fname) { Filename = Fname; }
 void RReplay::resetGame() {
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j) gameMap[i][j] = startMap[i][j];
-    for (auto& stats : LGgame::gameStats) stats.clear();
-    for (int i = 1; i <= LGgame::playerCnt; ++i) {
+    for (auto& stats : LGgame::gameStatistics) stats.clear();
+    for (int i = 1; i <= LGgame::playerCount; ++i) {
         LGgame::isAlive[i] = 1;
-        lastTurn[i] = startGenCoo[i];
-        LGgame::playerCoo[i] = startGenCoo[i];
+        lastTurnPositions[i] = startGenCoo[i];
+        LGgame::playerPositions[i] = startGenCoo[i];
         LGgame::playerFocus[i] = startGenCoo[i];
-        LGgame::genCoo[i] = startGenCoo[i];
+        LGgame::generalPositions[i] = startGenCoo[i];
     }
     curTurn = 0;
     LGgame::curTurn = 0;
-    LGgame::inlineMove.clear();
+    LGgame::pendingMoves.clear();
     LGgame::statistics();
 }
 bool RReplay::nextTurn() {
-    if (curTurn >= totTurn) return false;
+    if (curTurn >= totalTurns) return false;
     LGgame::updateMap();
     curTurn = LGgame::curTurn;
-    if (curTurn < 1 || curTurn > totTurn) return false;
+    if (curTurn < 1 || curTurn > totalTurns) return false;
 
-    const int begin = turnPos[curTurn - 1] + 1;
-    const int end = curTurn < totTurn ? turnPos[curTurn] : replaySize;
+    const int begin = turnOffsets[curTurn - 1] + 1;
+    const int end = curTurn < totalTurns ? turnOffsets[curTurn] : replaySize;
     if ((end - begin) % 9 != 0) return false;
     if (fseek(file, begin, SEEK_SET) != 0) return false;
     char moveBuf[9];
     for (int pos = begin; pos < end; pos += 9) {
         if (fread(moveBuf, 1, 9, file) != 9) return false;
-        QwQ(readMove(moveBuf));
+        queueReplayMove(decodeMove(moveBuf));
     }
     LGgame::flushMove();
     LGgame::statistics();
@@ -219,7 +219,7 @@ bool RReplay::nextTurn() {
     return true;
 }
 bool RReplay::gotoTurn(int turnid) {
-    if (turnid < 0 || turnid > totTurn) return false;
+    if (turnid < 0 || turnid > totalTurns) return false;
     resetGame();
     while (curTurn < turnid)
         if (!nextTurn()) return false;
@@ -251,12 +251,12 @@ bool RReplay::initReplay(string Fname) {
         return fail(L"Corrupted replay file!");
     for (char c : readBuf)
         if (!replayChar(c)) return fail(L"Corrupted replay file!");
-    if (ston(readBuf, 1) != REPLAY_VERSION)
+    if (decodeBase64Number(readBuf, 1) != REPLAY_VERSION)
         return fail(L"Unsupported replay version!");
-    LGgame::playerCnt = ston(readBuf + 1, 1);
-    mapH = ston(readBuf + 2, 2);
-    mapW = ston(readBuf + 4, 2);
-    if (LGgame::playerCnt < 1 || LGgame::playerCnt > MAX_PLAYERS ||
+    LGgame::playerCount = decodeBase64Number(readBuf + 1, 1);
+    mapH = decodeBase64Number(readBuf + 2, 2);
+    mapW = decodeBase64Number(readBuf + 4, 2);
+    if (LGgame::playerCount < 1 || LGgame::playerCount > MAX_PLAYERS ||
         mapH < 1 || mapH > MAX_MAP_SIZE || mapW < 1 || mapW > MAX_MAP_SIZE) {
         return fail(L"Corrupted replay file!");
     }
@@ -270,11 +270,11 @@ bool RReplay::initReplay(string Fname) {
                 return fail(L"Corrupted replay file!");
             for (char c : blockBuf)
                 if (!replayChar(c)) return fail(L"Corrupted replay file!");
-            if (cton(blockBuf[0]) > 15)
+            if (fromBase64Char(blockBuf[0]) > 15)
                 return fail(L"Corrupted replay file!");
             Block B = decodeBlock(blockBuf);
             if (B.type < BLOCK_PLAIN || B.type > BLOCK_OBSERVATORY ||
-                B.player < 0 || B.player > LGgame::playerCnt ||
+                B.player < 0 || B.player > LGgame::playerCount ||
                 B.army < -(1 << 24) || B.army > (1 << 24) - 1)
                 return fail(L"Corrupted replay file!");
             startMap[i][j] = gameMap[i][j] = B;
@@ -286,7 +286,7 @@ bool RReplay::initReplay(string Fname) {
             }
         }
     }
-    for (int i = 1; i <= LGgame::playerCnt; ++i)
+    for (int i = 1; i <= LGgame::playerCount; ++i)
         if (!hasGen[i]) return fail(L"Corrupted replay file!");
 
     fseek(file, 0, SEEK_END);
@@ -295,16 +295,16 @@ bool RReplay::initReplay(string Fname) {
     if (fileSize < mapEnd || fileSize > 0x7fffffffL)
         return fail(L"Corrupted replay file!");
     replaySize = static_cast<int>(fileSize);
-    turnPos.clear();
+    turnOffsets.clear();
     int pos = static_cast<int>(mapEnd);
     if (fseek(file, pos, SEEK_SET) != 0)
         return fail(L"Corrupted replay file!");
     while (pos < replaySize) {
-        if (static_cast<int>(turnPos.size()) >= MAX_REPLAY_TURNS)
+        if (static_cast<int>(turnOffsets.size()) >= MAX_REPLAY_TURNS)
             return fail(L"Replay has too many turns!");
         int c = fgetc(file);
         if (c != '_') return fail(L"Corrupted replay file!");
-        turnPos.push_back(pos);
+        turnOffsets.push_back(pos);
         ++pos;
         while (pos < replaySize) {
             int c2 = fgetc(file);
@@ -322,9 +322,9 @@ bool RReplay::initReplay(string Fname) {
             for (int k = 1; k < 9; ++k)
                 if (!replayChar(moveBuf[k]))
                     return fail(L"Corrupted replay file!");
-            Movement movement = readMove(moveBuf);
+            Movement movement = decodeMove(moveBuf);
             const moveS& mv = movement.move;
-            if (mv.id < 1 || mv.id > LGgame::playerCnt ||
+            if (mv.id < 1 || mv.id > LGgame::playerCount ||
                 mv.from.x < 1 || mv.from.x > mapH ||
                 mv.from.y < 1 || mv.from.y > mapW ||
                 mv.to.x < 1 || mv.to.x > mapH ||
@@ -333,8 +333,8 @@ bool RReplay::initReplay(string Fname) {
             pos += 9;
         }
     }
-    totTurn = static_cast<int>(turnPos.size());
-    setModifierBits(ston(readBuf + 6, 2));
+    totalTurns = static_cast<int>(turnOffsets.size());
+    setModifierBits(decodeBase64Number(readBuf + 6, 2));
     // Local games are only recorded in the normal mode; restore that rule
     // when the replay is opened from a different settings selection.
     LGset::gameMode = 0;

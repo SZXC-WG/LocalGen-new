@@ -229,9 +229,9 @@ inline Page& Page::draw() {
     }
     return *this;
 }
-inline Page& Page::display(ege::PIMAGE pimg) {
+inline Page& Page::display(ege::PIMAGE uiImages) {
     draw();
-    putimage(pimg, locX, locY, dispSize.lX, dispSize.lY, pageImage, 0, 0, sizeX,
+    putimage(uiImages, locX, locY, dispSize.lX, dispSize.lY, pageImage, 0, 0, sizeX,
              sizeY);
     return *this;
 }

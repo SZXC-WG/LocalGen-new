@@ -16,20 +16,20 @@
 
 #include "LGdef.hpp"
 
-inline long long PMod(long long& x) {
+inline long long extractSixBits(long long& x) {
     long long res = x & 63;
     x >>= 6;
     return res;
 }
 
-void Zip() {
+void encodeMap() {
     int p = 0, i, j;
     if (4 + 10LL * mapH * mapW >= LEN_ZIP) return;  // would overflow strZip
     long long k1 = mapH, k2 = mapW;
-    strZip[p++] = PMod(k1) + CHAR_AD;
-    strZip[p++] = PMod(k1) + CHAR_AD;
-    strZip[p++] = PMod(k2) + CHAR_AD;
-    strZip[p++] = PMod(k2) + CHAR_AD;
+    strZip[p++] = extractSixBits(k1) + CHAR_AD;
+    strZip[p++] = extractSixBits(k1) + CHAR_AD;
+    strZip[p++] = extractSixBits(k2) + CHAR_AD;
+    strZip[p++] = extractSixBits(k2) + CHAR_AD;
 
     for (i = 1; i <= mapH; i++)
         for (j = 1; j <= mapW; j++) {
@@ -43,12 +43,12 @@ void Zip() {
             } else
                 strZip[p++] += CHAR_AD;
 
-            for (k2 = 1; k2 <= 8; k2++) strZip[p++] = PMod(k1) + CHAR_AD;
+            for (k2 = 1; k2 <= 8; k2++) strZip[p++] = extractSixBits(k1) + CHAR_AD;
         }
     strZip[p] = '\0';
 }
 
-void deZip() {
+void decodeMap() {
     int i, j, k = 4;
     int f, p = 0;
 

@@ -13,7 +13,7 @@ moveS calcNextMove(int id, coordS coo) {
     static deque<coordS> lastCoord[20];
     if (gameMap[coo.x][coo.y].player != id || gameMap[coo.x][coo.y].army == 0) {
         long long mxArmy = 0;
-        coordS mxCoo = LGgame::genCoo[id];
+        coordS mxCoo = LGgame::generalPositions[id];
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {
                 if (gameMap[i][j].player == id) {
@@ -38,7 +38,7 @@ moveS calcNextMove(int id, coordS coo) {
     for (int i = 1; i <= 4; ++i) {
         int nx = coo.x + dx[i], ny = coo.y + dy[i];
         if (nx < 1 || nx > mapH || ny < 1 || ny > mapW ||
-            unpassable(gameMap[nx][ny].type))
+            impassable(gameMap[nx][ny].type))
             continue;
         p[++pl] = {gameMap[nx][ny].type, gameMap[nx][ny].player,
                    gameMap[nx][ny].army, i,

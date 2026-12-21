@@ -25,7 +25,7 @@ moveS calcNextMove(int ind, coordS player) {
         gameMap[player.x][player.y].player != id) {
         memset(visitTime[id], 0, sizeof(visitTime[id]));
         long long mxArmy = 0;
-        coordS mxCoo = LGgame::genCoo[id];
+        coordS mxCoo = LGgame::generalPositions[id];
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {
                 if (gameMap[i][j].player == id) {
@@ -55,7 +55,7 @@ moveS calcNextMove(int ind, coordS player) {
         des.direction = i;
         des.x = player.x + dx[i];
         des.y = player.y + dy[i];
-        if (unpassable(gameMap[des.x][des.y].type)) continue;
+        if (impassable(gameMap[des.x][des.y].type)) continue;
         if (des.x < 1 || des.x > mapH || des.y < 1 || des.y > mapW) continue;
         okDir = i;
         des.type = gameMap[des.x][des.y].type;
@@ -82,7 +82,7 @@ moveS calcNextMove(int ind, coordS player) {
         des.direction = i;
         des.x = player.x + dx[i];
         des.y = player.y + dy[i];
-        if (unpassable(gameMap[des.x][des.y].type)) continue;
+        if (impassable(gameMap[des.x][des.y].type)) continue;
         if (des.x < 1 || des.x > mapH || des.y < 1 || des.y > mapW) continue;
         des.type = gameMap[des.x][des.y].type;
         des.Army = gameMap[des.x][des.y].army;

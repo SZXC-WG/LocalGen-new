@@ -18,6 +18,8 @@
 #include "LGdef.hpp"
 
 #include <iomanip>
+#include <ranges>
+#include <span>
 #include <sstream>
 
 /**
@@ -228,8 +230,10 @@ inline void ranklist(bool print) {
 
     RankRow rklst[64];
     computeRanking(rklst);
-    std::sort(rklst + 1, rklst + LGgame::playerCount + 1,
-              [](const RankRow& a, const RankRow& b) { return a.army > b.army; });
+    std::ranges::sort(std::span<RankRow>(rklst + 1, LGgame::playerCount),
+                      [](const RankRow& a, const RankRow& b) {
+                          return a.army > b.army;
+                      });
     drawRanking(rklst, showBotNames, showArmyInHand);
 }
 /**

@@ -49,13 +49,12 @@ string encodeBase64Number(int x, int len) {
     for (int i = 0; i < len / 2; ++i) std::swap(res[i], res[len - i - 1]);
     return res;
 }
-int decodeBase64Number(char* s, int len) {
-    if (len == -1) len = strlen(s);
+int decodeBase64Number(std::span<const char> digits) {
     int res = 0;
-    for (int i = 0; i < len; ++i) res = res << 6 | fromBase64Char(s[i]);
+    for (char digit : digits) res = res << 6 | fromBase64Char(digit);
     return res;
 }
-string encodeBlock(Tile B) {
+string encodeBlock(const Tile& B) {
     string res = "";
     res += toBase64Char(B.lit << 3 | B.type);
     res += toBase64Char(B.player << 1 | (B.army < 0));
@@ -74,11 +73,13 @@ string Movement::zip() {
     res += encodeBase64Number(move.to.y, 2);
     return res;
 }
-Movement decodeMove(char* buf) {
+Movement decodeMove(std::span<const char> buf) {
     Movement mov;
     mov.move = Move{(fromBase64Char(buf[0]) >> 1), bool(fromBase64Char(buf[0]) & 1),
-                     Coord{decodeBase64Number(buf + 1, 2), decodeBase64Number(buf + 3, 2)},
-                     Coord{decodeBase64Number(buf + 5, 2), decodeBase64Number(buf + 7, 2)}};
+                     Coord{decodeBase64Number(buf.subspan(1, 2)),
+                           decodeBase64Number(buf.subspan(3, 2))},
+                     Coord{decodeBase64Number(buf.subspan(5, 2)),
+                           decodeBase64Number(buf.subspan(7, 2))}};
     return mov;
 }
 
@@ -157,7 +158,7 @@ string toDecimalString(int x) {
     }
     return s;
 }
-Tile decodeBlock(char* readBuf) {
+Tile decodeBlock(std::span<const char> readBuf) {
     Tile B;
     B.lit = fromBase64Char(readBuf[0]) >> 3;
     B.type = fromBase64Char(readBuf[0]) & 7;
@@ -165,12 +166,12 @@ Tile decodeBlock(char* readBuf) {
     B.player = t >> 1;
     int armySign = 1;
     if (t & 1) armySign = -1;
-    B.army = decodeBase64Number(readBuf + 2, 4) * armySign;
+    B.army = decodeBase64Number(readBuf.subspan(2, 4)) * armySign;
     return B;
 }
 Tile readBlock(FILE* fp) {
-    char readBuf[6];
-    fread(readBuf, 1, 6, fp);
+    std::array<char, 6> readBuf{};
+    fread(readBuf.data(), 1, readBuf.size(), fp);
     return decodeBlock(readBuf);
 }
 bool replayChar(char c) {
@@ -251,11 +252,11 @@ bool ReplayEngine::initReplay(string Fname) {
         return fail(L"Corrupted replay file!");
     for (char c : readBuf)
         if (!replayChar(c)) return fail(L"Corrupted replay file!");
-    if (decodeBase64Number(readBuf, 1) != REPLAY_VERSION)
+    if (decodeBase64Number(std::span<const char>(readBuf, 1)) != REPLAY_VERSION)
         return fail(L"Unsupported replay version!");
-    LGgame::playerCount = decodeBase64Number(readBuf + 1, 1);
-    mapH = decodeBase64Number(readBuf + 2, 2);
-    mapW = decodeBase64Number(readBuf + 4, 2);
+    LGgame::playerCount = decodeBase64Number(std::span<const char>(readBuf + 1, 1));
+    mapH = decodeBase64Number(std::span<const char>(readBuf + 2, 2));
+    mapW = decodeBase64Number(std::span<const char>(readBuf + 4, 2));
     if (LGgame::playerCount < 1 || LGgame::playerCount > MAX_PLAYERS ||
         mapH < 1 || mapH > MAX_MAP_SIZE || mapW < 1 || mapW > MAX_MAP_SIZE) {
         return fail(L"Corrupted replay file!");
@@ -334,7 +335,7 @@ bool ReplayEngine::initReplay(string Fname) {
         }
     }
     totalTurns = static_cast<int>(turnOffsets.size());
-    setModifierBits(decodeBase64Number(readBuf + 6, 2));
+    setModifierBits(decodeBase64Number(std::span<const char>(readBuf + 6, 2)));
     // Local games are only recorded in the normal mode; restore that rule
     // when the replay is opened from a different settings selection.
     LGset::gameMode = 0;

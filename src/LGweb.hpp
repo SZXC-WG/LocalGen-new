@@ -16,9 +16,13 @@
 
 #include "LGdef.hpp"
 
+#include <array>
+#include <concepts>
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <ranges>
+#include <span>
 #include <vector>
 
 namespace webwire {
@@ -37,28 +41,27 @@ enum Message : uint8_t {
     LEAVE = 6,
 };
 
-template <class T>
-inline void writeValue(Bytes& b, T v) {
-    const char* p = reinterpret_cast<const char*>(&v);
-    b.insert(b.end(), p, p + sizeof(T));
+template <std::integral T>
+inline void writeValue(Bytes& out, T value) {
+    const char* bytes = reinterpret_cast<const char*>(&value);
+    out.insert(out.end(), bytes, bytes + sizeof(T));
 }
 
 struct Reader {
-    const char* p;
-    const char* end;
-    explicit Reader(const Bytes& b) : p(b.data()), end(b.data() + b.size()) {}
+    std::span<const char> remaining;
+    explicit Reader(std::span<const char> bytes) : remaining(bytes) {}
 
-    template <class T>
-    bool readValue(T& v) {
-        if (static_cast<size_t>(end - p) < sizeof(T)) return false;
-        std::memcpy(&v, p, sizeof(T));
-        p += sizeof(T);
+    template <std::integral T>
+    bool readValue(T& value) {
+        if (remaining.size() < sizeof(T)) return false;
+        std::memcpy(&value, remaining.data(), sizeof(T));
+        remaining = remaining.subspan(sizeof(T));
         return true;
     }
-    bool atEnd() const { return p == end; }
+    bool atEnd() const noexcept { return remaining.empty(); }
 };
 
-inline Bytes makeFrame(uint8_t type, const Bytes& payload) {
+inline Bytes makeFrame(uint8_t type, std::span<const char> payload) {
     Bytes frame;
     frame.reserve(5 + payload.size());
     writeValue<uint32_t>(frame, static_cast<uint32_t>(payload.size() + 1));
@@ -71,12 +74,15 @@ inline Bytes makeFrame(uint8_t type, const Bytes& payload) {
 inline int takeFrame(Bytes& in, uint8_t& type, Bytes& payload) {
     if (in.size() < 4) return 0;
     uint32_t len;
-    std::memcpy(&len, in.data(), 4);
+    std::memcpy(&len, in.data(), sizeof(len));
     if (len < 1 || len > MAX_FRAME_SIZE) return -1;
-    if (in.size() < static_cast<size_t>(4) + len) return 0;
-    type = static_cast<uint8_t>(in[4]);
-    payload.assign(in.begin() + 5, in.begin() + 4 + len);
-    in.erase(in.begin(), in.begin() + 4 + len);
+    const std::size_t frameSize = 4 + static_cast<std::size_t>(len);
+    if (in.size() < frameSize) return 0;
+    const std::span<const char> frame(in.data(), frameSize);
+    type = static_cast<uint8_t>(frame[4]);
+    payload.assign(frame.begin() + 5, frame.end());
+    in.erase(in.begin(),
+             in.begin() + static_cast<std::ptrdiff_t>(frameSize));
     return 1;
 }
 
@@ -100,12 +106,13 @@ inline bool setNonBlocking(SOCKET s) {
     return ioctlsocket(s, FIONBIO, &one) == 0;
 }
 
-inline bool sendAll(SOCKET s, const char* data, size_t len) {
-    size_t off = 0;
-    while (off < len) {
-        int n = send(s, data + off, static_cast<int>(len - off), 0);
+inline bool sendAll(SOCKET s, std::span<const char> data) {
+    size_t sent = 0;
+    while (sent < data.size()) {
+        const auto remaining = data.subspan(sent);
+        int n = send(s, remaining.data(), static_cast<int>(remaining.size()), 0);
         if (n > 0) {
-            off += static_cast<size_t>(n);
+            sent += static_cast<size_t>(n);
             continue;
         }
         if (n == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK) {
@@ -120,18 +127,19 @@ inline bool sendAll(SOCKET s, const char* data, size_t len) {
     return true;
 }
 
-inline bool sendFrame(SOCKET s, uint8_t type, const Bytes& payload) {
+inline bool sendFrame(SOCKET s, uint8_t type,
+                      std::span<const char> payload) {
     Bytes frame = makeFrame(type, payload);
-    return sendAll(s, frame.data(), frame.size());
+    return sendAll(s, frame);
 }
 
 /// Read all currently available data. Returns false on disconnect/error.
-inline bool drainSocket(SOCKET s, Bytes& in) {
+inline bool drainSocket(SOCKET s, Bytes& incoming) {
     for (;;) {
-        char buf[16384];
-        int n = recv(s, buf, sizeof(buf), 0);
+        std::array<char, 16384> buffer{};
+        int n = recv(s, buffer.data(), static_cast<int>(buffer.size()), 0);
         if (n > 0) {
-            in.insert(in.end(), buf, buf + n);
+            incoming.insert(incoming.end(), buffer.begin(), buffer.begin() + n);
             continue;
         }
         if (n == 0) return false;
@@ -266,11 +274,8 @@ void closePeer(std::vector<ServerPeer>& peers, int seat) {
     peers[seat].handshakeComplete = false;
 }
 
-webwire::Bytes rejectMessage(const char* text) {
-    webwire::Bytes b;
-    const size_t n = std::strlen(text);
-    b.assign(text, text + n);
-    return b;
+webwire::Bytes rejectMessage(std::string_view text) {
+    return webwire::Bytes(text.begin(), text.end());
 }
 }  // namespace
 
@@ -331,17 +336,16 @@ int runHostGame() {
     for (; is_run() && !startRequested && !cancelled; delay_fps(60)) {
         // Accept newcomers only into a seat that is not already in use.
         for (;;) {
-            int seat = 0;
-            for (int i = 1; i <= LGgame::playerCount; ++i)
-                if (peers[i].sock == INVALID_SOCKET) {
-                    seat = i;
-                    break;
-                }
-            if (!seat) break;
-            SOCKET s = accept(listenSock, nullptr, nullptr);
-            if (s == INVALID_SOCKET) break;
-            webwire::setNonBlocking(s);
-            peers[seat].sock = s;
+            const auto freeSeat = std::ranges::find_if(
+                peers.begin() + 1, peers.end(), [](const ServerPeer& peer) {
+                    return peer.sock == INVALID_SOCKET;
+                });
+            if (freeSeat == peers.end()) break;
+            const int seat = static_cast<int>(freeSeat - peers.begin());
+            SOCKET clientSocket = accept(listenSock, nullptr, nullptr);
+            if (clientSocket == INVALID_SOCKET) break;
+            webwire::setNonBlocking(clientSocket);
+            peers[seat].sock = clientSocket;
             peers[seat].incoming.clear();
             peers[seat].handshakeComplete = false;
         }
@@ -409,9 +413,10 @@ int runHostGame() {
         }
         if (startRequested) break;
 
-        connectedPlayerCount = 0;
-        for (int i = 1; i <= LGgame::playerCount; ++i)
-            if (peers[i].sock != INVALID_SOCKET && peers[i].handshakeComplete) ++connectedPlayerCount;
+        connectedPlayerCount = static_cast<int>(std::ranges::count_if(
+            peers.begin() + 1, peers.end(), [](const ServerPeer& peer) {
+                return peer.sock != INVALID_SOCKET && peer.handshakeComplete;
+            }));
 
         cleardevice();
         setbkmode(TRANSPARENT);

@@ -9,7 +9,7 @@
 #   * CMake must use "build" as its binary directory, because LocalGen.rc.in
 #     resolves ../img/* relative to it.
 #   * The C++ standard is pinned explicitly: the compiler default may be newer
-#     than C++17, and a silent upgrade breaks the build.
+#     than C++20, and a silent upgrade breaks the build.
 
 name: MinGW Build
 
@@ -123,7 +123,7 @@ jobs:
           set -euo pipefail
           cmake -S . -B "$BUILD_DIR" -G "${{ matrix.generator }}" \
             -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
-            -DCMAKE_CXX_STANDARD=17 \
+            -DCMAKE_CXX_STANDARD=20 \
             -DCMAKE_CXX_STANDARD_REQUIRED=ON \
             2>&1 | tee configure.log
 
@@ -138,12 +138,13 @@ jobs:
           if [ -f "$BUILD_DIR/CMakeFiles/LGen.dir/flags.make" ]; then
             flags="$BUILD_DIR/CMakeFiles/LGen.dir/flags.make"
           fi
-          std_flags="$(grep -oE -- '-std=[a-z]+\+\+[0-9]+' "$flags" | sort -u || true)"
+          # CMake maps cxx_std_20 to gnu++2a on older GCC (e.g. GCC 10).
+          std_flags="$(grep -oE -- '-std=[a-z]+\+\+[0-9a-z]+' "$flags" | sort -u || true)"
           echo "compiler standard flags: ${std_flags:-<none>} (from $flags)"
           case "$std_flags" in
-            *17*) echo "OK: C++17 is pinned." ;;
+            *20*|*2a*) echo "OK: C++20 is pinned." ;;
             *)
-              echo "::error title=C++ standard not pinned::Expected a -std=...17 flag in $flags but got '${std_flags:-<none>}'."
+              echo "::error title=C++ standard not pinned::Expected a -std=...20 (or gnu++2a on older GCC) flag in $flags but got '${std_flags:-<none>}'."
               exit 1
               ;;
           esac

@@ -16,18 +16,20 @@
 
 #include "LGdef.hpp"
 
-std::wstring decodeUtf8Text(const wstring& ws) {
+#include <string_view>
+
+std::wstring decodeUtf8Text(std::wstring_view text) {
     std::wstring res;
-    for (int i = 0; i < ws.size(); ++i) {
-        if (ws[i] >> 7) {
+    for (int i = 0; i < text.size(); ++i) {
+        if (text[i] >> 7) {
             int c = 1;
-            while (ws[i] >> (8 - c - 1) & 1) ++c;
-            wchar_t ret = ws[i] & ((1 << (8 - c)) - 1);
+            while (text[i] >> (8 - c - 1) & 1) ++c;
+            wchar_t ret = text[i] & ((1 << (8 - c)) - 1);
             for (int j = i + 1; j < i + c; ++j)
-                ret = (ret << 6) | (ws[j] & ((1 << 6) - 1));
+                ret = (ret << 6) | (text[j] & ((1 << 6) - 1));
             res.push_back(ret);
             i = i + c - 1;
-        } else res.push_back(ws[i]);
+        } else res.push_back(text[i]);
     }
     return res;
 }

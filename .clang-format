@@ -116,7 +116,7 @@ IndentWidth: 4
 #   Maximum: -1
 # SpacesInParens: Never
 # SpacesInSquareBrackets: false
-Standard: c++17
+Standard: c++20
 TabWidth: 4
 UseTab: Never
 ---

@@ -9,7 +9,7 @@
 
 Welcome to Local Generals.io, branch for ver. 5.
 
-This branch contains the source code of LocalGen Version 5. Its GUI is built with the [EGE Graphics library](https://xege.org) (v25.11), and the project builds as C++17 with MinGW-w64.
+This branch contains the source code of LocalGen Version 5. Its GUI is built with the [EGE Graphics library](https://xege.org) (v25.11), and the project builds as C++20 with MinGW-w64.
 
 > [!IMPORTANT]
 > **Version 5 is in maintenance mode.** LocalGen v6 — a cross-platform rewrite built with Qt 6.7+ and C++20 — is under active development on the [`master` branch](https://github.com/SZXC-WG/LocalGen-new/tree/master), with beta builds published on the [releases page](https://github.com/SZXC-WG/LocalGen-new/releases).
@@ -21,7 +21,7 @@ This branch contains the source code of LocalGen Version 5. Its GUI is built wit
 
 ## Build instructions
 
-LocalGen v5 targets Windows and is built with [CMake](https://cmake.org/) 3.10+ and a C++17 MinGW-w64 toolchain.
+LocalGen v5 targets Windows and is built with [CMake](https://cmake.org/) 3.10+ and a C++20 MinGW-w64 toolchain.
 
 > [!IMPORTANT]
 > The EGE 25.11 x86_64 archive targets UCRT, so use the **UCRT64** environment in [MSYS2](https://www.msys2.org/). This branch's CI builds x86_64 only; for 32-bit builds EGE requires building a matching library from source as described in the [EGE build guide](https://github.com/x-ege/xege/blob/master/BUILD.md).

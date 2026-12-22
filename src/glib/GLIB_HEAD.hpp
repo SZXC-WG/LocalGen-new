@@ -32,6 +32,7 @@
 #include <cmath>
 #include <deque>
 #include <functional>
+#include <numbers>
 #include <string>
 #include <utility>
 #include <vector>
@@ -101,8 +102,6 @@ constexpr ege::color_t onColor(ege::color_t background) {
 }  // namespace theme
 
 namespace draw {
-constexpr double pi = 3.14159265358979323846;
-
 /**
  * @brief Build a rounded-rectangle outline as a flat list of point pairs.
  *
@@ -125,7 +124,8 @@ inline void roundRectPath(int x, int y, int w, int h, int r,
     const int a0[4] = {180, 270, 0, 90};
     for (int k = 0; k < 4; ++k)
         for (int i = 0; i <= steps; ++i) {
-            const double a = (a0[k] + 90.0 * i / steps) * (pi / 180.0);
+            const double a =
+                (a0[k] + 90.0 * i / steps) * (std::numbers::pi / 180.0);
             pts.push_back(
                 static_cast<int>(std::lround(cx[k] + r * std::cos(a))));
             pts.push_back(

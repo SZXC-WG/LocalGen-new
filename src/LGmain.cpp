@@ -14,13 +14,13 @@
 #ifndef LGMAIN_CPP_
 #define LGMAIN_CPP_
 
-#if __cplusplus < 201703L
-#	error This program should be compiled under the C++17\
+#if __cplusplus < 202002L
+#	error This program should be compiled under the C++20\
 standard or higher. If you use the C++ standard under\
 it, please use a standard greater. In G++, you can\
-compile with option -std=c++17 or -std=gnu++17 to\
-use the C++17 standard.
-#endif  // < C++17
+compile with option -std=c++20 or -std=gnu++20 to\
+use the C++20 standard.
+#endif  // < C++20
 
 /*************** header files ***************/
 

@@ -92,10 +92,10 @@ void initWindowSize() {
     setcolor(WHITE);
     xyprintf(250, 250, L"Please Select Window Size:");
     settextjustify(LEFT_TEXT, TOP_TEXT);
-    button::Rect windowSizeButtons[13];
-    constexpr int windowSizeCount = 12,
-                  windowWidths[] = {480,  640,  800,  854,  960,  1024,
-                                    1280, 1366, 1600, 1920, 2160, 3840};
+    std::array<button::Rect, 13> windowSizeButtons;
+    constexpr std::array<int, 12> windowWidths = {
+        480, 640, 800, 854, 960, 1024, 1280, 1366, 1600, 1920, 2160, 3840};
+    constexpr int windowSizeCount = static_cast<int>(windowWidths.size());
     for (int i = 0; i < windowSizeCount; ++i) {
         windowSizeButtons[i].enableShadow = 0;
         windowSizeButtons[i].size(400.0 / 3.0, 50);
@@ -143,7 +143,7 @@ void initWindowSize() {
     }
     flushmouse();
 finishSelect:
-    if (selectedWindowSizeIndex == 12) {
+    if (selectedWindowSizeIndex == windowSizeCount) {
         movewindow(0, 0, false);
         resizewindow(-1, -1);
         FullScreen(getHWnd());
@@ -1738,7 +1738,8 @@ void doMapSelect() {
 /**
  * @brief Rebuild the small map preview and its terrain tile counts.
  */
-void paintMapPreview(PIMAGE img, int width, int height, int terrainCounts[8]) {
+void paintMapPreview(PIMAGE img, int width, int height,
+                     std::span<int, 8> terrainCounts) {
     for (int i = 0; i < 8; ++i) terrainCounts[i] = 0;
     if (!img || width <= 0 || height <= 0 || mapH <= 0 || mapW <= 0) return;
     ege::setbkcolor(theme::bg, img);
@@ -1801,7 +1802,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
     const double z = min(zx, zy);
     const int chipW = int(68 * zx), chipH = int(46 * zy);
 
-    int tileCount[8] = {};
+    std::array<int, 8> tileCount{};
     const bool importedMap = hasPreview && mapSelected == 0;
     const wstring mapName =
         importedMap ? wstring(L"Imported map") : mapInfo[mapSelected].chineseName;

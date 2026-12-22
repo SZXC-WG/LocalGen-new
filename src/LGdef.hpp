@@ -40,6 +40,9 @@
 /** C++ STL **/
 #include <algorithm>
 #include <functional>
+#include <ranges>
+#include <span>
+#include <string_view>
 /** used containers (other than string) **/
 #include <array>
 #include <deque>
@@ -395,7 +398,7 @@ inline int& mapTypeAt(Coord c) { return gameMap[c.x][c.y].type; }
 inline long long& mapArmyAt(Coord c) { return gameMap[c.x][c.y].army; }
 inline bool& mapLitAt(Coord c) { return gameMap[c.x][c.y].lit; }
 
-std::wstring decodeUtf8Text(const wstring& ws);
+std::wstring decodeUtf8Text(std::wstring_view text);
 
 /**
  * @brief Function for checking whether the username is valid.
@@ -664,15 +667,15 @@ const string replayFileName = "replay";
 char toBase64Char(int x);
 int fromBase64Char(char x);
 string encodeBase64Number(int x, int len = -1);
-int decodeBase64Number(char* s, int len = -1);
-string encodeBlock(Tile B);
+int decodeBase64Number(std::span<const char> digits);
+string encodeBlock(const Tile& B);
 struct Movement {
     Move move;
     Movement();
     Movement(Move c);
     string zip();
 };
-Movement decodeMove(char* buf);
+Movement decodeMove(std::span<const char> buf);
 struct ReplayRecorder {
     string Filename;
     FILE* file = nullptr;

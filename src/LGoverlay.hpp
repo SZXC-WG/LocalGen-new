@@ -102,11 +102,9 @@ inline void toast(const wstring& title, const wstring& message, int tone,
 inline void paint() {
     auto& items = detail::toasts();
     const auto now = std::chrono::steady_clock::now();
-    items.erase(std::remove_if(items.begin(), items.end(),
-                               [&](const detail::ToastItem& item) {
-                                   return item.expires <= now;
-                               }),
-                items.end());
+    std::erase_if(items, [&](const detail::ToastItem& item) {
+        return item.expires <= now;
+    });
     if (items.empty()) return;
 
     const double zx = LGGraphics::windowData.zoomX;

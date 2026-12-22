@@ -79,4 +79,4 @@ target_link_libraries(${TARGET_NAME} -static -static-libgcc -mwindows
     graphics gdiplus gdi32 imm32 msimg32 ole32 oleaut32 winmm uuid ws2_32)
 
 # set cxx standard
-target_compile_features(${TARGET_NAME} PRIVATE cxx_std_17)
+target_compile_features(${TARGET_NAME} PRIVATE cxx_std_20)

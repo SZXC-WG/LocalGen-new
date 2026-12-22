@@ -186,10 +186,11 @@ void LGgame::initGenerals(Coord generalCoordinates[]) {
         gameMap[x][y].type = BLOCK_GENERAL;
         gameMap[x][y].army = 0;
     }
-    sort(gens.begin(), gens.end(),
-         [](Coord a, Coord b) { return a.x == b.x ? a.y < b.y : a.x < b.x; });
-    std::shuffle(
-        gens.begin(), gens.end(),
+    std::ranges::sort(gens, [](const Coord& a, const Coord& b) {
+        return a.x == b.x ? a.y < b.y : a.x < b.x;
+    });
+    std::ranges::shuffle(
+        gens,
         std::mt19937(
             std::chrono::system_clock::now().time_since_epoch().count()));
     for (int i = 1; i <= LGgame::playerCount; ++i) {

@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
@@ -505,6 +506,12 @@ class GameState {
         vision.view(board, player, out);
     }
     BoardView view(index_t player) const { return vision.view(board, player); }
+
+    TileView tileView(index_t player, Coord pos) const noexcept {
+        assert(board.isValidPos(pos));
+        return {board.tileAt(pos),
+                !isValidPlayer(player) || vision.visible(board, pos, player)};
+    }
 
     void unionView(uint16_t playerMask, BoardView& out) const {
         vision.unionView(board, playerMask, out);

@@ -5,7 +5,7 @@
  * @file main.cpp
  *
  * LocalGen Replay Utility CLI (`localgen-replay`).
- * Inspect `.lgr` replay headers and verify deterministic re-simulation.
+ * Inspect, verify, and play `.lgr` replays.
  */
 
 #include <QByteArray>
@@ -14,6 +14,7 @@
 #include <QFileInfo>
 #include <QString>
 #include <QStringList>
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <iostream>
@@ -25,6 +26,7 @@
 #include "common/cliUtils.hpp"
 #include "core/replay.hpp"
 #include "core/replayIO.hpp"
+#include "play.hpp"
 
 namespace {
 
@@ -127,6 +129,11 @@ TableRow makeReplaySummaryRow(const QString& file, const ReplayHeaderInfo& h) {
     };
 }
 
+bool loadEngine(const QString& file, ReplayEngine& engine, QString& errMsg) {
+    ReplayData replay = loadReplay(file, errMsg);
+    return errMsg.isEmpty() && engine.load(std::move(replay), errMsg);
+}
+
 // ---- Subcommands ------------------------------------------------------------
 
 int runInfoCommand(const QStringList& args) {
@@ -190,9 +197,8 @@ int runVerifyCommand(const QStringList& args) {
         QElapsedTimer timer;
         timer.start();
         QString errMsg;
-        ReplayData replay = loadReplay(file, errMsg);
         ReplayEngine engine;
-        if (!errMsg.isEmpty() || !engine.load(std::move(replay), errMsg)) {
+        if (!loadEngine(file, engine, errMsg)) {
             reporter.report(file, {errMsg.toStdString()});
             continue;
         }
@@ -222,6 +228,51 @@ int runVerifyCommand(const QStringList& args) {
     return reporter.finish("Verified", "replay", files.size(), strict);
 }
 
+int runPlayCommand(const QStringList& args) {
+    CliParser parser(
+        "Play one .lgr replay in an interactive terminal. Space pauses or "
+        "resumes, arrows step or change speed, ? shows controls, Q quits.");
+    bool paused = false;
+    double speed = 0;
+    int start = 0;
+    int pov = -1;
+    parser.addFlag({"paused"}, "Start paused", paused);
+    parser.addDouble({"speed"}, "X",
+                     "Playback speed (0.5-64, default: recorded)", speed, 0.5,
+                     64.0);
+    parser.addInt({"start"}, "N", "Start at half-turn N (default: 0)", start,
+                  0);
+    parser.addInt({"pov"}, "ID",
+                  "View as player ID (zero-based, default: full map)", pov, 0);
+    parser.addPositional("file", "Input .lgr replay", "<file>");
+
+    QStringList paths;
+    if (const int rc = parser.parse(args, &paths); rc >= 0) return rc;
+    if (paths.size() != 1) {
+        return parser.usageError(args[0],
+                                 "Exactly one replay file is required.");
+    }
+
+    QString errMsg;
+    ReplayEngine engine;
+    if (!loadEngine(cleanCliPath(paths[0]), engine, errMsg)) {
+        std::cerr << "Error loading '" << paths[0].toStdString()
+                  << "': " << errMsg.toStdString() << '\n';
+        return 2;
+    }
+    if (static_cast<turn_t>(start) > engine.totalHalfTurns()) {
+        return parser.usageError(args[0], "--start exceeds the replay length.");
+    }
+    engine.seekTo(start);
+    if (pov >= 0 && !engine.isAlive(pov)) {
+        return parser.usageError(
+            args[0],
+            "--pov must select a living player at the starting half-turn.");
+    }
+    if (speed == 0) speed = engine.data().metadata.initialSpeed;
+    return playReplay(engine, std::clamp(speed, 0.5, 64.0), paused, pov);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -230,6 +281,8 @@ int main(int argc, char** argv) {
          runInfoCommand},
         {"verify", "Re-simulate .lgr replays and check final state hashes",
          runVerifyCommand},
+        {"play", "Play a .lgr replay in an interactive terminal",
+         runPlayCommand},
     };
     return runSubcommandCli(argc, argv, "localgen-replay", kCommands);
 }

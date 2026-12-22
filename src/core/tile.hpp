@@ -76,6 +76,7 @@ struct TileView {
     army_t army = 0;
 
     constexpr TileView() noexcept = default;
+    constexpr bool operator==(const TileView&) const = default;
     constexpr TileView(const Tile& tile, bool vis) noexcept {
         updateFrom(tile, vis);
     }

@@ -41,7 +41,7 @@ LocalGen v6（`master` 分支）基于 **C++20** 与 **Qt 6.7+** 全新跨平台
 - **丰富的 Modifiers（游戏变体）** — 已支持 9 项规则变体：*Watchtower*、*Misty Veil*、*Crystal Clear*、*Fading Smog*、*Leapfrog*、*City State*、*Defenseless*、*Slippery* 与 *Silent War*。
 - **对局录制与交互式回放（Replay Viewer）** — 支持将本地对局保存为紧凑的统一 `.lgr` 文件（可独立选择是否包含聊天消息与每回合移动队列）；内置 `0.5x`–`64x` 变速播放、时间轴事件标记与瞬时拖拽跳转、全图/任意玩家战争迷雾视角切换以及可点击跳转的兵力/领地趋势图。
 - **内置地图编辑器（Map Creator）** — 支持可视化绘制与元数据编辑，支持打开与保存 `.lgmp` / 旧版 `.lg`，打开官方 `.json` 地图，并支持按地图名称直接从 `generals.io` 在线导入。
-- **无界面命令行工具集（CLI Tools）** — 提供多线程 Bot 对战评测与回放录制（`localgen-sim`）、地图信息查看/校验/转换/生成（`localgen-map`）以及 `.lgr` 回放浏览与确定性重演校验（`localgen-replay`）。
+- **命令行工具集（CLI Tools）** — 提供多线程 Bot 对战评测与回放录制（`localgen-sim`）、地图查看、校验、转换与生成（`localgen-map`），以及回放信息查看与确定性重演校验（`localgen-replay`）。运行 `localgen-replay play game.lgr`，还能用 LocalGen v1 风格的彩色字符地图在终端里看回放。
 
 > [!NOTE]
 > LocalGen v6 目前处于活跃开发阶段（`6.0.0-dev`）。**网络/局域网联机（Web Game）**、**音效系统**以及 **Defection** 变体仍在规划中，暂未在 v6 中开放。
@@ -97,7 +97,7 @@ cmake --build build --config Release
 构建完成后，会在 `build/Release/` 目录下生成桌面主程序与命令行工具（并自动将 `maps/` 与 `fonts/` 拷贝至 `LocalGen-new` 可执行文件同级目录：Windows/Linux 下位于 `build/Release/`，macOS 下位于 `LocalGen-new.app/Contents/MacOS/`）：
 
 - `LocalGen-new`（Windows 下为 `LocalGen-new.exe`，macOS 下为 `LocalGen-new.app`）——Qt 桌面主程序
-- `tools/localgen-sim`、`tools/localgen-map`、`tools/localgen-replay`（Windows 下带 `.exe` 后缀）——无界面命令行工具集（详见 [CLI Tools Reference](./tools/README.md)）
+- `tools/localgen-sim`、`tools/localgen-map`、`tools/localgen-replay`（Windows 下带 `.exe` 后缀）——命令行工具集（详见 [CLI Tools Reference](./tools/README.md)）
 
 ### 平台打包说明
 

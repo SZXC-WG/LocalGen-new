@@ -525,6 +525,10 @@ class ReplayEngine {
     }
 
     const Board& currentBoard() const { return state_.getBoard(); }
+    /// Same projection as playerView(), restricted to one board position.
+    TileView tileView(index_t player, Coord pos) const noexcept {
+        return state_.tileView(player, pos);
+    }
     const std::vector<RankItem>& currentRanklist() const noexcept {
         static const std::vector<RankItem> kEmpty;
         if (!loaded_ || currentHalfTurn_ >= rankHistory_.size()) {

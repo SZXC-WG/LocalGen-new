@@ -16,7 +16,7 @@ if(POLICY CMP0156)
 endif()
 
 option(LOCALGEN_BUILD_GUI "Build the Qt desktop GUI application" ON)
-option(LOCALGEN_BUILD_CLI "Build headless CLI tools (localgen-sim, localgen-map, localgen-replay)" ON)
+option(LOCALGEN_BUILD_CLI "Build CLI tools (localgen-sim, localgen-map, localgen-replay)" ON)
 option(LOCALGEN_UNITY_BUILD "Enable Unity Build for UI sources" ON)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -276,6 +276,12 @@ if(LOCALGEN_BUILD_CLI)
         list(APPEND LOCALGEN_CLI_TARGETS ${_target})
     endforeach()
     target_link_libraries(localgen-sim PRIVATE localgen_bots)
+    target_sources(localgen-replay PRIVATE
+        tools/replay/play.cpp
+        tools/replay/play.hpp
+        tools/replay/terminal.cpp
+        tools/replay/terminal.hpp
+    )
 
     add_custom_target(localgen_cli
         DEPENDS ${LOCALGEN_CLI_TARGETS}

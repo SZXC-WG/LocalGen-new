@@ -1,12 +1,12 @@
 # LocalGen CLI Tools (`tools/`)
 
-LocalGen v6 ships three lightweight, headless command-line utilities built directly on `src/core/` (requiring only `Qt6::Core`, no GUI dependencies):
+LocalGen v6 ships three lightweight command-line utilities built directly on `src/core/` (requiring only `Qt6::Core`, no GUI dependencies):
 
 | Binary | Responsibility | Subcommands |
 | --- | --- | --- |
 | `localgen-sim` | Multi-threaded bot-vs-bot evaluation, Elo rating, latency profiling, and `.lgr` replay recording | `match`, `list` |
 | `localgen-map` | Map inspection, validation, format conversion, and procedural `.lgmp` generation | `info`, `validate`, `convert`, `gen` |
-| `localgen-replay` | Fast `.lgr` replay header inspection and deterministic re-simulation verification | `info`, `verify` |
+| `localgen-replay` | Inspect `.lgr` headers, verify deterministic re-simulation, and watch matches in the terminal | `info`, `verify`, `play` |
 
 ## Building
 
@@ -171,10 +171,54 @@ Loads each `.lgr` file and deterministically re-simulates the entire match with 
 ./build/Release/tools/localgen-replay verify ./replays_out --strict
 ```
 
+### `localgen-replay play [options] <file>`
+
+Watch one `.lgr` match in an interactive ANSI terminal. The team colors, `R A N K L I S T` and optional classic tiles are a nod to LocalGen v1. The viewer uses the same `ReplayEngine` as the desktop app and requires only Qt Core.
+
+```bash
+./build/Release/tools/localgen-sim match XiaruizeBot KutuBot --games 1 --seed 42 --save-replay ./replays_out
+./build/Release/tools/localgen-replay play ./replays_out/game_1.lgr
+./build/Release/tools/localgen-replay play --paused --start 10 --pov 0 --speed 4 ./replays_out/game_1.lgr
+```
+
+Playback starts at half-turn 0 with the full map visible. At `1x`, a half-turn takes 500 ms. The timeline shows progress and marks captures, surrenders and victories with `*`. The last frame stays on screen until you replay, seek or quit.
+
+| Option | Effect |
+| --- | --- |
+| `--paused` | Open on a still frame. |
+| `--start N` | Seek to half-turn N, inclusive of the last frame. |
+| `--speed X` | Set playback speed from `0.5` to `64`. Defaults to the recorded speed, capped at `64x`. |
+| `--pov ID` | Start with the fog of war of a living player. IDs match `info` and start at 0. Elimination restores the full map. |
+
+| Keys | Action |
+| --- | --- |
+| Space | Pause, resume or restart at the end |
+| Left / Right or `,` / `.` | Pause and step one half-turn backward / forward |
+| Page Up / Page Down | Pause and jump back / ahead ten half-turns |
+| Home / End | Pause on the first / last frame |
+| `P` / `N` | Pause on the previous / next marked event |
+| Up / Down or `+` / `-` | Double / halve speed |
+| `V` or Tab / `F` | Cycle through living players / return to the full map |
+| `WASD` / `G` | Pan / center on the selected general |
+| `C` | Center the map after panning |
+| `L` | Toggle the classic five-character map |
+| `?` or `H` | Toggle the controls and terrain key. Playback waits while help is open. |
+| `Q` or Esc | Quit and restore the terminal |
+
+The viewer automatically selects the largest layout that fits the entire map whenever you resize the terminal. A 20×20 map fits in an 80×24 terminal with **2-column, 1-row** tiles. At 110×44 or larger, the same map uses **4-column, 2-row** tiles, with terrain above the army count. Shrinking either dimension below that threshold restores compact tiles. Both layouts keep the tiles close to square in typical terminal fonts.
+
+If the map still exceeds the window, use `WASD` to pan. The row and column beside `WASD pan` identify the top-left visible tile. Below 68×12, playback waits for the terminal to grow.
+
+Compact mode highlights generals with reversed colors and underlines cities. Press `L` for the original fixed-width `$  1$`, `[ 40]` and `#####` symbols. Press it again to resume automatic sizing. A `>` in the standings marks the current perspective and `x` marks an eliminated player.
+
+Large troop counts are rounded down to fit. In two columns, `1h` means hundreds and `1k` means thousands. Between `9k` and `1M`, the display uses `k+` for 10,000–99,999 and `<M` for 100,000–999,999. The same pattern repeats for larger units. Classic cities and generals have three columns for counts, so they can show `10k` and `.1M`.
+
+The line below the map shows the latest visible event or chat message. The top bar shows `[RULES]` if the replay uses a different rules version and `[DESYNC]` if the simulated final state differs from the recorded hash. Use `verify` for a full diagnostic.
+
 #### Exit Codes
 
 | Code | Meaning |
 | :---: | --- |
 | `0` | Success (or `--help` / `--version`) |
 | `1` | Invalid CLI arguments |
-| `2` | Replay load failure, simulation desync, or strict warning failure |
+| `2` | Replay load failure, verification failure, or no interactive terminal for `play` (both stdin and stdout are required) |

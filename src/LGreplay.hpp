@@ -16,6 +16,9 @@
 
 #include "LGdef.hpp"
 
+#include <format>
+#include <optional>
+
 namespace LGreplay {
 char toBase64Char(int x) {
     switch (x) {
@@ -109,6 +112,17 @@ ReplayRecorder::~ReplayRecorder() {
         file = nullptr;
     }
 }
+std::optional<string> formatReplayTimestamp(
+    std::chrono::system_clock::time_point timePoint) {
+    try {
+        const std::chrono::zoned_time localTime{
+            std::chrono::current_zone(),
+            std::chrono::floor<std::chrono::seconds>(timePoint)};
+        return std::format("{:%Y%m%d%H%M%S}", localTime);
+    } catch (...) {
+        return std::nullopt;
+    }
+}
 void ReplayRecorder::initReplay(string Fname) {
     if (file) {
         fclose(file);
@@ -116,11 +130,13 @@ void ReplayRecorder::initReplay(string Fname) {
     }
     recording = LGset::gameMode == 0;
     if (!recording) return;
-    Filename =
-        Fname + "_" +
-        std::to_string(
-            std::chrono::system_clock::now().time_since_epoch().count()) +
-        ".lgr";
+    const auto timestamp =
+        formatReplayTimestamp(std::chrono::system_clock::now());
+    if (!timestamp) {
+        recording = false;
+        return;
+    }
+    Filename = Fname + "_" + *timestamp + ".lgr";
     file = fopen(Filename.c_str(), "wb");
     if (!file) {
         recording = false;

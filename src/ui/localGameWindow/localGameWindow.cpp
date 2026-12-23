@@ -224,7 +224,7 @@ void LocalGameWindow::runHalfTurn() {
     if (!gameRunning || game == nullptr) {
         return;
     }
-    if (game->getAlivePlayerCount() <= 1) {
+    if (game->isOver()) {
         stopGameLoop();
         return;
     }
@@ -234,7 +234,7 @@ void LocalGameWindow::runHalfTurn() {
     replayRecorder.recordBeforeStep(*game);
     game->step();
     replayRecorder.recordAfterStep(*game);
-    const bool gameOver = game->getAlivePlayerCount() <= 1;
+    const bool gameOver = game->isOver();
     if (!game->isAlive(humanPlayerId) || gameOver) {
         gameMap->bindMoveQueue(nullptr);
         updateView(game->fullView());

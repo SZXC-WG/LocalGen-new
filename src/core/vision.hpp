@@ -358,7 +358,7 @@ class Vision {
     /// Tile visibility check for a player.
     constexpr bool visible(const Board& board, pos_t x, pos_t y,
                            index_t player) const noexcept {
-        if (board.isInvalidPos(x, y)) return false;
+        assert(board.isValidPos(x, y));
         const pos_t t = x * board.stride() + y;
         return vision[t] >> player & 1;
     }

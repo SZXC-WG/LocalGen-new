@@ -187,10 +187,6 @@ class GameState {
 
     /// Turn all tiles of `player` neutral and mark their general as captured.
     void neutralize(index_t player) noexcept {
-        if (alive[player]) {
-            alive[player] = 0;
-            --aliveCount;
-        }
         for (Tile& tile : board.tiles()) {
             if (tile.occupier == player) {
                 tile.occupier = -1;
@@ -307,21 +303,18 @@ class GameState {
     /// Process surrenders, sort valid army moves by priority, and execute them.
     template <typename EmitFn>
     void resolveMoves(const std::vector<Move>& moves, EmitFn&& onEvent) {
+        assert(moves.size() == static_cast<std::size_t>(playerCount));
         std::array<Move, 16> activeMoves{};
         std::array<index_t, 16> moveOrder{};
         std::size_t moveCount = 0;
-        const index_t count =
-            std::min<index_t>({playerCount, static_cast<index_t>(moves.size()),
-                               static_cast<index_t>(16)});
 
-        for (index_t i = 0; i < count; ++i) {
+        for (index_t i = 0; i < playerCount; ++i) {
             if (!alive[i]) continue;
             const Move& move = moves[i];
             if (move.type == MoveType::MOVE_ARMY && isMoveAvailable(i, move)) {
                 activeMoves[i] = move;
                 moveOrder[moveCount++] = i;
             } else if (move.type == MoveType::SURRENDER) {
-                activeMoves[i] = move;
                 surrenderQueue.emplace_back(i, 50);
                 eliminatePlayer(i);
                 emitEvent(onEvent, GameMessageSurrender{i});
@@ -422,6 +415,7 @@ class GameState {
     template <typename EmitFn = std::nullptr_t>
     void step(const std::vector<Move>& moves, Vision::Scratch& scratch,
               EmitFn&& onEvent = nullptr) {
+        assert(!isOver());
         if (curTurn == 0 && curHalfTurnPhase == 0) {
             emitInitialNotices(onEvent);
         }
@@ -491,6 +485,7 @@ class GameState {
     constexpr index_t getAlivePlayerCount() const noexcept {
         return aliveCount;
     }
+    constexpr bool isOver() const noexcept { return aliveCount <= 1; }
     constexpr bool isAlive(index_t player) const noexcept {
         return isValidPlayer(player) && alive[player] != 0;
     }
@@ -680,6 +675,7 @@ class BasicGame {
 
     /// Advance the game by one half-turn.
     void step() {
+        assert(!state.isOver());
         collectMoves();
         state.step(lastMoves, visionScratch, [this](GameEvent event) {
             dispatchEvent(std::move(event));
@@ -712,6 +708,7 @@ class BasicGame {
     index_t getAlivePlayerCount() const noexcept {
         return state.getAlivePlayerCount();
     }
+    constexpr bool isOver() const noexcept { return state.isOver(); }
     bool isAlive(index_t player) const noexcept {
         return state.isAlive(player);
     }
@@ -755,11 +752,11 @@ class BasicGame {
     }
 
     void sendPlayerMessage(index_t sender, std::string text) {
+        assert(sender >= 0 && sender < getPlayerCount());
         auto notspace = [](unsigned char ch) noexcept {
             return std::isspace(ch) == 0;
         };
-        if (sender >= 0 && sender < getPlayerCount() &&
-            std::ranges::any_of(text, notspace)) {
+        if (std::ranges::any_of(text, notspace)) {
             broadcast(state.getCurTurn(),
                       GameMessageText{sender, std::move(text)});
         }

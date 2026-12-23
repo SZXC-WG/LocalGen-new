@@ -20,6 +20,7 @@
 #include <QString>
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -188,10 +189,8 @@ inline ReplayStateHash computeStateHash(const GameState& state) {
     const QByteArray digest =
         QCryptographicHash::hash(buf, QCryptographicHash::Sha256);
     ReplayStateHash out{};
-    if (digest.size() == static_cast<qsizetype>(out.size())) {
-        std::copy_n(reinterpret_cast<const uint8_t*>(digest.constData()),
-                    out.size(), out.begin());
-    }
+    std::copy_n(reinterpret_cast<const uint8_t*>(digest.constData()),
+                out.size(), out.begin());
     return out;
 }
 
@@ -231,7 +230,7 @@ class ReplayRecorder {
     /// Mark the start of `game.step()` and snapshot active players' move queues
     /// if queue recording is enabled.
     void recordBeforeStep(const BasicGame& game) {
-        if (!active_) return;
+        assert(active_);
         inStep_ = true;
         if (!data_.includesMoveQueues) return;
         pendingQueues_.clear();
@@ -266,7 +265,7 @@ class ReplayRecorder {
     /// Commit the executed moves (and captured queues) immediately after
     /// `game.step()`.
     void recordAfterStep(const BasicGame& game) {
-        if (!active_) return;
+        assert(active_);
         inStep_ = false;
 
         const std::vector<Move>& executedMoves = game.getLastMoves();
@@ -290,7 +289,7 @@ class ReplayRecorder {
     /// Compute and store the SHA-256 final state hash right before saving or
     /// exporting (avoids hashing on every half-turn during live gameplay).
     void updateFinalStateHash(const GameState& state) {
-        if (!active_) return;
+        assert(active_);
         data_.metadata.finalStateHash = computeStateHash(state);
     }
 
@@ -300,7 +299,7 @@ class ReplayRecorder {
 
     /// Hook for `BasicGame::setEventCallback`.
     void recordEvent(const GameEvent& event) {
-        if (!active_) return;
+        assert(active_);
 
         if (const auto* text = std::get_if<GameMessageText>(&event.data)) {
             if (data_.includesChat && text->sender >= 0) {
@@ -313,9 +312,7 @@ class ReplayRecorder {
                     {halfTurn, text->sender, text->text});
             }
         } else if (const auto* win = std::get_if<GameMessageWin>(&event.data)) {
-            if (data_.metadata.winner == -1) {
-                data_.metadata.winner = win->winner;
-            }
+            data_.metadata.winner = win->winner;
         }
     }
 
@@ -372,9 +369,9 @@ class ReplayEngine {
                 errMsg, "Replay has an invalid combination of modifiers.");
 
         GameState sim(replay.initialBoard, count, replay.modifiers);
-        if (!sim.init(visionScratch_))
-            return detail::setReplayError(
-                errMsg, "Failed to initialize replay simulation engine.");
+        const bool initialized = sim.init(visionScratch_);
+        assert(initialized);
+        (void)initialized;
 
         const turn_t total = replay.totalHalfTurns();
         const std::size_t snapshotBytes = std::max<std::size_t>(
@@ -394,7 +391,6 @@ class ReplayEngine {
         rankHistory_.push_back(sim.ranklist());
 
         turn_t activeStep = 0;
-        bool winMarked = false;
         auto onEvent = [&](GameEvent ev) {
             const auto* txt = std::get_if<GameMessageText>(&ev.data);
             const turn_t visibleAt =
@@ -411,9 +407,8 @@ class ReplayEngine {
                 markers_.push_back({activeStep + 1,
                                     ReplayTimelineMarker::Kind::Surrender,
                                     surr->player, -1});
-            } else if (const auto* win = std::get_if<GameMessageWin>(&ev.data);
-                       win != nullptr && !winMarked) {
-                winMarked = true;
+            } else if (const auto* win =
+                           std::get_if<GameMessageWin>(&ev.data)) {
                 markers_.push_back({activeStep + 1,
                                     ReplayTimelineMarker::Kind::Win,
                                     win->winner, -1});
@@ -426,6 +421,11 @@ class ReplayEngine {
         };
 
         for (turn_t h = 0; h < total; ++h) {
+            if (sim.isOver()) {
+                return detail::setReplayError(
+                    errMsg,
+                    "Replay contains moves after the match has already ended.");
+            }
             activeStep = h;
             fillStepMoves(replay.halfTurnMoves[h]);
             sim.step(stepBuffer_, visionScratch_, onEvent);
@@ -461,31 +461,27 @@ class ReplayEngine {
     bool isLoaded() const noexcept { return loaded_; }
     bool hasStateHashMismatch() const noexcept { return stateHashMismatch_; }
     bool hasRulesVersionMismatch() const noexcept {
-        return loaded_ && data_.metadata.rulesVersion != REPLAY_RULES_VERSION;
+        return data_.metadata.rulesVersion != REPLAY_RULES_VERSION;
     }
     const ReplayData& data() const noexcept { return data_; }
     turn_t currentHalfTurn() const noexcept { return currentHalfTurn_; }
     turn_t totalHalfTurns() const noexcept { return data_.totalHalfTurns(); }
-    turn_t currentTurn() const noexcept {
-        return loaded_ ? state_.getCurTurn() : 0;
-    }
+    turn_t currentTurn() const noexcept { return state_.getCurTurn(); }
     uint8_t currentHalfTurnPhase() const noexcept {
-        return loaded_ ? state_.getHalfTurnPhase() : 0;
+        return state_.getHalfTurnPhase();
     }
 
     bool stepForward() {
-        if (!loaded_ || currentHalfTurn_ >= data_.totalHalfTurns())
-            return false;
+        if (currentHalfTurn_ >= data_.totalHalfTurns()) return false;
         advanceOneStep();
         return true;
     }
 
     bool stepBackward() {
-        return loaded_ && currentHalfTurn_ > 0 && seekTo(currentHalfTurn_ - 1);
+        return currentHalfTurn_ > 0 && seekTo(currentHalfTurn_ - 1);
     }
 
     bool seekTo(turn_t targetHalfTurn) {
-        if (!loaded_) return false;
         targetHalfTurn = std::min(targetHalfTurn, data_.totalHalfTurns());
         if (targetHalfTurn == currentHalfTurn_) return true;
 
@@ -503,21 +499,17 @@ class ReplayEngine {
         return true;
     }
 
-    BoardView fullView() const {
-        return loaded_ ? state_.fullView() : BoardView{};
-    }
+    BoardView fullView() const { return state_.fullView(); }
 
     BoardView playerView(index_t player) const {
-        if (!loaded_ || player < 0 || player >= data_.playerCount()) {
-            return fullView();
-        }
+        if (player < 0 || player >= data_.playerCount())
+            return state_.fullView();
         return state_.view(player);
     }
 
     /// Return the union of perspectives for all players whose bit is set in
     /// `playerMask`, or the unobstructed full map when `playerMask == 0`.
     BoardView viewForMask(uint16_t playerMask) const {
-        if (!loaded_) return {};
         if (playerMask == 0) return state_.fullView();
         const uint16_t validMask =
             static_cast<uint16_t>((uint32_t(1) << data_.playerCount()) - 1u);
@@ -530,20 +522,13 @@ class ReplayEngine {
         return state_.tileView(player, pos);
     }
     const std::vector<RankItem>& currentRanklist() const noexcept {
-        static const std::vector<RankItem> kEmpty;
-        if (!loaded_ || currentHalfTurn_ >= rankHistory_.size()) {
-            return kEmpty;
-        }
         return rankHistory_[currentHalfTurn_];
     }
     bool isAlive(index_t player) const noexcept {
-        return loaded_ && state_.isAlive(player);
+        return state_.isAlive(player);
     }
 
     Coord findGeneral(index_t player) const noexcept {
-        if (!loaded_ || player < 0 || player >= data_.playerCount()) {
-            return {-1, -1};
-        }
         Coord found{-1, -1};
         state_.getBoard().forEachTile([&](Coord pos, const Tile& tile) {
             if (tile.occupier == player && tile.type == TILE_GENERAL) {

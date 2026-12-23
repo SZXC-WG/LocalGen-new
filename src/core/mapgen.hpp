@@ -226,8 +226,6 @@ class Generator {
                         erosionCandidates_[--candidateTail];
                     isCandidate_[u] = 0;
 
-                    if (grid_[u] != TILE_MOUNTAIN) continue;
-
                     grid_[u] = TILE_BLANK;
                     --currentMountains;
                     const int row = u / width_, col = u % width_;
@@ -322,7 +320,6 @@ class Generator {
                 }
 
                 for (int i = 0; i < searchSpawnCount_; ++i) {
-                    if (count_[i] == 0) continue;
                     sumRow_[i] /= count_[i];
                     sumCol_[i] /= count_[i];
                 }
@@ -330,7 +327,6 @@ class Generator {
                                   std::numeric_limits<long long>::max());
                 for (int v : maxConnectedComponent_) {
                     const int i = owner_[v];
-                    if (i < 0 || count_[i] == 0) continue;
                     const long long dr = v / width_ - sumRow_[i];
                     const long long dc = v % width_ - sumCol_[i];
                     const long long distSq = dr * dr + dc * dc;
@@ -410,9 +406,7 @@ class Generator {
         }
 
         grid_.swap(bestGrid_);
-        for (int i = 0;
-             i < outputSpawnCount_ && i < static_cast<int>(bestSpawns_.size());
-             ++i) {
+        for (int i = 0; i < outputSpawnCount_; ++i) {
             grid_[bestSpawns_[i]] = TILE_SPAWN;
         }
     }
@@ -491,9 +485,7 @@ class Generator {
             }
         }
         if (cityState_) {
-            const int spawnCount = std::min(
-                outputSpawnCount_, static_cast<int>(bestSpawns_.size()));
-            for (int i = 0; i < spawnCount; ++i) {
+            for (int i = 0; i < outputSpawnCount_; ++i) {
                 const int u = bestSpawns_[i];
                 const int row = u / width_, col = u % width_;
                 std::array<int, 4> candidates;

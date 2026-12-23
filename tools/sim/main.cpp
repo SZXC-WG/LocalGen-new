@@ -711,7 +711,7 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
             [&](const GameEvent& event) { recorder.recordEvent(event); });
     }
 
-    while (game.getAlivePlayerCount() > 1 && result.steps < options.maxSteps) {
+    while (!game.isOver() && result.steps < options.maxSteps) {
         if (recordReplay) recorder.recordBeforeStep(game);
         game.step();
         if (recordReplay) recorder.recordAfterStep(game);
@@ -733,7 +733,7 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
     }
 
     const std::vector<RankItem> finalRank = game.ranklist();
-    result.stepLimitReached = game.getAlivePlayerCount() > 1;
+    result.stepLimitReached = !game.isOver();
     for (std::size_t i = 0; i < botCount; ++i) {
         const RankItem& item = finalRank[i];
         const std::size_t botIndex = job.botIndices[item.player];

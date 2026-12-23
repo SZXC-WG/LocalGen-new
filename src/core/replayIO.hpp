@@ -213,8 +213,7 @@ inline constexpr Coord applyOrthoDir(Coord from, uint8_t dir) noexcept {
         case 0:  return {from.x - 1, from.y};
         case 1:  return {from.x + 1, from.y};
         case 2:  return {from.x, from.y - 1};
-        case 3:  return {from.x, from.y + 1};
-        default: return from;
+        default: return {from.x, from.y + 1};
     }
 }
 
@@ -443,11 +442,10 @@ enum class QueueDeltaOp : uint8_t {
 };
 
 inline void fillStepExecMoves(const std::vector<ReplayMoveEntry>& entries,
-                              index_t playerCount,
                               std::array<Move, MAX_REPLAY_PLAYERS>& out) {
     out.fill(Move{});
     for (const ReplayMoveEntry& e : entries) {
-        if (e.player >= 0 && e.player < playerCount) out[e.player] = e.move;
+        out[e.player] = e.move;
     }
 }
 
@@ -519,14 +517,10 @@ inline bool writeMoveQueues(
     quint32 opCount = 0;
 
     for (std::size_t h = 0; h < totalHalfTurns; ++h) {
-        fillStepExecMoves(executedMoves[h], playerCount, curExec);
+        fillStepExecMoves(executedMoves[h], curExec);
         actualPtrs.fill(&kEmptyQueue);
-        if (h < queues.size()) {
-            for (const ReplayPlayerQueueEntry& pq : queues[h]) {
-                if (pq.player >= 0 && pq.player < playerCount) {
-                    actualPtrs[pq.player] = &pq.queue;
-                }
-            }
+        for (const ReplayPlayerQueueEntry& pq : queues[h]) {
+            actualPtrs[pq.player] = &pq.queue;
         }
 
         for (index_t p = 0; p < playerCount; ++p) {
@@ -632,7 +626,7 @@ inline bool readMoveQueues(
     }
 
     for (quint32 h = 0; h < totalHalfTurns; ++h) {
-        fillStepExecMoves(executedMoves[h], playerCount, curExec);
+        fillStepExecMoves(executedMoves[h], curExec);
         for (index_t p = 0; p < playerCount; ++p) {
             advanceQueuePrediction(stateQueues[p], prevExec[p], curExec[p],
                                    h > 0);

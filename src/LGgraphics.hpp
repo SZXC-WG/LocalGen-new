@@ -51,6 +51,10 @@ inline void ege_fillcircle(int x, int y, int r) {
 }
 
 namespace LGGraphics {
+// The bundled logo PNG is 1440x1440; these are the fixed on-screen sizes.
+constexpr int logoIconSize = 256;
+constexpr double logoWelcomeScale = 1.8;
+
 void setMapMetrics(int blockHeight, int blockWidth, int mapHeightValue,
                     int mapWidthValue) {
     windowData.heightPerBlock = blockHeight;
@@ -79,7 +83,7 @@ void initWindowSize() {
     xyprintf(252, 152, L"generals.io");
     setcolor(WHITE);
     xyprintf(250, 150, L"generals.io");
-    images::zoom(iconImg, 256, 256);
+    images::zoom(iconImg, logoIconSize, logoIconSize);
     putimage_withalpha(nullptr, iconImg, 500, 10, 0, 0, getwidth(iconImg),
                        getheight(iconImg));
     setfont(20, 0, "Lucida Fax");
@@ -239,8 +243,8 @@ WelcomePageStartLabel:;
     cleardevice();
     PIMAGE zfavi = newimage();
     getimage(zfavi, "PNG", "IMAGE_FAVICON");
-    images::zoom(zfavi, 256 * 1.8 * windowData.zoomX,
-                 256 * 1.8 * windowData.zoomY);
+    images::zoom(zfavi, logoIconSize * logoWelcomeScale * windowData.zoomX,
+                 logoIconSize * logoWelcomeScale * windowData.zoomY);
     putimage_withalpha(nullptr, zfavi, 100 * windowData.zoomX,
                        50 * windowData.zoomY, 0, 0, getwidth(zfavi),
                        getheight(zfavi));

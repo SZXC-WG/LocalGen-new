@@ -117,10 +117,12 @@ std::vector<std::string> sortedBotNames() {
 
 class TimedBot : public BasicBot {
    public:
-    explicit TimedBot(BasicBot* inner) : inner_(inner) {}
+    explicit TimedBot(BasicBot* inner) : inner_(inner) {
+        inner_->setSendMessageCallback(
+            [this](const std::string& text) { sendMessage(text); });
+    }
 
     void init(index_t playerId, const GameConstantsPack& constants) override {
-        inner_->setSendMessageCallback(sendMessageCb);
         inner_->init(playerId, constants);
     }
 

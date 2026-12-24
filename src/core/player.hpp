@@ -48,9 +48,7 @@ class Player {
         sendMessageCb = std::move(cb);
     }
 
-    void sendMessage(const std::string& text) {
-        if (sendMessageCb) sendMessageCb(text);
-    }
+    void sendMessage(const std::string& text) { sendMessageCb(text); }
 
     virtual void init(index_t playerId, const GameConstantsPack& constants) = 0;
 

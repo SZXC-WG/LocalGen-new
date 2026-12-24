@@ -661,11 +661,14 @@ class BasicGame {
         const GameConstantsPack constants{
             state.getBoard().getHeight(), state.getBoard().getWidth(),
             getPlayerCount(), state.getModifiers()};
+        // Players may send messages to one another during initialization.
         for (index_t i = 0; i < getPlayerCount(); ++i) {
             players[i]->setSendMessageCallback(
                 [this, i](const std::string& text) {
                     sendPlayerMessage(i, text);
                 });
+        }
+        for (index_t i = 0; i < getPlayerCount(); ++i) {
             players[i]->init(i, constants);
         }
         return 0;

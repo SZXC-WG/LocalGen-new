@@ -77,10 +77,9 @@ static BotRegistrar<MyBot> myBot_reg("MyBot");
 Understanding the exact execution order inside `BasicGame::step()` ([`src/core/game.hpp`](../src/core/game.hpp)) helps avoid off-by-one turn bugs:
 
 1. **Initialization (`BasicGame::init()`):**
-   - Validates `Modifiers` and places player Generals.
-   - Connects each player's `sendMessage(...)` callback.
+   - Places player Generals and computes initial vision using the modifiers selected in the UI or validated by the CLI.
+   - Connects all players' `sendMessage(...)` callbacks.
    - Calls `init(playerId, constants)` once per player.
-   - Computes initial vision.
 2. **Each Half-Turn (`BasicGame::step()`):**
    1. On half-turn 0 (`curTurn == 0, curHalfTurnPhase == 0`), broadcasts system notices for modifiers and special tiles.
    2. Calls `step()` on each alive player to pop the next move from `moveQueue` (discarding illegal moves until a legal move is found or `moveQueue` is empty).

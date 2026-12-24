@@ -12,7 +12,7 @@
  */
 
 #include <concepts>
-#include <functional>
+#include <memory>
 #include <ranges>
 #include <string>
 #include <unordered_map>
@@ -25,7 +25,7 @@ class BasicBot : public Player {};
 /// Factory / Registry
 class BotFactory {
    public:
-    using Creator = std::function<BasicBot*()>;
+    using Creator = std::unique_ptr<BasicBot> (*)();
 
     static constexpr int kDefaultMaxPlayers = 16;
 
@@ -34,9 +34,10 @@ class BotFactory {
         return f;
     }
 
-    void registerBot(const std::string& name, Creator c,
-                     int maxPlayers = kDefaultMaxPlayers) {
-        entries[name] = {std::move(c), maxPlayers};
+    template <std::derived_from<BasicBot> T>
+        requires std::default_initializable<T>
+    void registerBot(const std::string& name, int maxPlayers) {
+        entries[name] = {&makeBot<T>, maxPlayers};
     }
 
     bool contains(const std::string& name) const {
@@ -52,11 +53,16 @@ class BotFactory {
         return {keys.begin(), keys.end()};
     }
 
-    [[nodiscard]] BasicBot* create(const std::string& name) const {
+    std::unique_ptr<BasicBot> create(const std::string& name) const {
         return entries.at(name).create();
     }
 
    private:
+    template <class T>
+    static std::unique_ptr<BasicBot> makeBot() {
+        return std::make_unique<T>();
+    }
+
     struct Entry {
         Creator create;
         int maxPlayers = kDefaultMaxPlayers;
@@ -69,7 +75,6 @@ template <std::derived_from<BasicBot> T>
 struct BotRegistrar {
     explicit BotRegistrar(const std::string& name,
                           int maxPlayers = BotFactory::kDefaultMaxPlayers) {
-        BotFactory::instance().registerBot(
-            name, [] { return new T(); }, maxPlayers);
+        BotFactory::instance().registerBot<T>(name, maxPlayers);
     }
 };

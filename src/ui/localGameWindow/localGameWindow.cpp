@@ -73,7 +73,7 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
         initialBoard = std::move(mapDoc.board);
     }
 
-    std::vector<Player*> players;
+    std::vector<std::unique_ptr<Player>> players;
     std::vector<std::string> names;
     std::vector<ReplayPlayerKind> playerKinds;
 
@@ -84,8 +84,9 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
     for (const QString& name : config.players) {
         names.push_back(name.toStdString());
         if (name == "Human") {
-            humanPlayer = new HumanPlayer(*this);
-            players.push_back(humanPlayer);
+            auto human = std::make_unique<HumanPlayer>(*this);
+            humanPlayer = human.get();
+            players.push_back(std::move(human));
             playerKinds.push_back(ReplayPlayerKind::Human);
         } else {
             players.push_back(BotFactory::instance().create(names.back()));

@@ -68,7 +68,7 @@ static BotRegistrar<MyBot> myBot_reg("MyBot");
 ```
 
 > [!IMPORTANT]
-> - **Do not define custom constructors requiring arguments** — `BotRegistrar<T>` instantiates your bot via `new T()`.
+> - **Do not define custom constructors requiring arguments** — `BotRegistrar<T>` instantiates your bot via `std::make_unique<T>()`.
 > - **Use `BotRegistrar` (not the removed `REGISTER_BOT` macro)** — `static BotRegistrar<MyBot> myBot_reg("MyBot");` registers your bot at startup with a unique name (duplicates overwrite earlier registrations).
 > - **Keep every bot self-contained in a single `.cpp` file** inside `src/bots/` and avoid exposing symbols that could collide across translation units (wrap helpers in an anonymous `namespace` or class scope).
 

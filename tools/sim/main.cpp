@@ -117,7 +117,8 @@ std::vector<std::string> sortedBotNames() {
 
 class TimedBot : public BasicBot {
    public:
-    explicit TimedBot(BasicBot* inner) : inner_(inner) {
+    explicit TimedBot(std::unique_ptr<BasicBot> inner)
+        : inner_(std::move(inner)) {
         inner_->setSendMessageCallback(
             [this](const std::string& text) { sendMessage(text); });
     }
@@ -668,19 +669,24 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
                                     options.modifiers.cityState)
                       : options.customBoard;
 
-    std::vector<Player*> players;
+    std::vector<std::unique_ptr<Player>> players;
+    std::vector<const TimedBot*> timedBots;
     std::vector<std::string> names;
     players.reserve(botCount);
     names.reserve(botCount);
     for (std::size_t idx : job.botIndices) {
         const std::string& botName = options.bots[idx];
-        BasicBot* bot = BotFactory::instance().create(botName);
-        if (options.measureLatency) bot = new TimedBot(bot);
-        players.push_back(bot);
+        auto bot = BotFactory::instance().create(botName);
+        if (options.measureLatency) {
+            auto timed = std::make_unique<TimedBot>(std::move(bot));
+            timedBots.push_back(timed.get());
+            bot = std::move(timed);
+        }
+        players.push_back(std::move(bot));
         names.push_back(botName);
     }
 
-    BasicGame game(players, std::move(names), std::move(board),
+    BasicGame game(std::move(players), std::move(names), std::move(board),
                    options.modifiers);
     game.setSpawnSeed(job.spawnSeed);
     if (game.init() != 0) {
@@ -756,8 +762,8 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
             .land = item.land,
         };
         if (options.measureLatency) {
-            const auto* timed = static_cast<const TimedBot*>(
-                players[static_cast<std::size_t>(item.player)]);
+            const TimedBot* timed =
+                timedBots[static_cast<std::size_t>(item.player)];
             st.totalLatencyMicroseconds += timed->totalMicroseconds();
             st.totalLatencyCalls += timed->callCount();
             pr.avgLatencyUs = st.avgLatencyUs();

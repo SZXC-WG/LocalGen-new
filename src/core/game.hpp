@@ -23,6 +23,7 @@
 #include <deque>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <random>
 #include <span>
 #include <string>
@@ -525,7 +526,7 @@ class BasicGame {
     Vision::Scratch visionScratch;
     std::mt19937 rng{std::random_device{}()};
 
-    std::vector<Player*> players;
+    std::vector<std::unique_ptr<Player>> players;
     std::vector<std::string> names;
     mutable std::vector<BoardView> playerViews;
     std::vector<Move> lastMoves;
@@ -602,7 +603,7 @@ class BasicGame {
     }
 
     void dispatchEvent(GameEvent event) {
-        for (Player* player : players) {
+        for (const auto& player : players) {
             player->onGameEvent(event);
         }
         if (eventCallback) eventCallback(event);
@@ -612,9 +613,10 @@ class BasicGame {
     // ---- Construction & Initialization --------------------------------------
 
     BasicGame() = delete;
+    BasicGame(BasicGame&&) = delete;
 
-    BasicGame(std::vector<Player*> _players, std::vector<std::string> name,
-              Board _board, Modifiers modifiers)
+    BasicGame(std::vector<std::unique_ptr<Player>> _players,
+              std::vector<std::string> name, Board _board, Modifiers modifiers)
         : state(std::move(_board), static_cast<index_t>(_players.size()),
                 modifiers),
           players(std::move(_players)),
@@ -623,11 +625,7 @@ class BasicGame {
                                                 state.getBoard().getWidth())),
           lastMoves(players.size()) {
         assert(!players.empty() && players.size() == names.size());
-        assert(std::ranges::find(players, nullptr) == players.end());
-    }
-
-    ~BasicGame() {
-        for (Player* player : players) delete player;
+        assert(std::ranges::none_of(players, std::logical_not{}));
     }
 
     /// Seed the RNG used by `initSpawn()` for deterministic spawn assignment.

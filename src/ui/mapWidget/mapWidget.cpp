@@ -38,18 +38,13 @@ bool MapWidget::event(QEvent* event) {
 void MapWidget::setMapWidth(int w) {
     if (w == _mapWidth) return;
 
-    if (_mapWidth > 0 && _mapHeight > 0) {
-        std::vector<DisplayTile> newTiles(_mapHeight * w);
-        int copyW = std::min(w, _mapWidth);
-        for (int r = 0; r < _mapHeight; ++r) {
-            auto first = displayTiles.begin() + r * _mapWidth;
-            std::move(first, first + copyW, newTiles.begin() + r * w);
-        }
-        displayTiles = std::move(newTiles);
-    } else {
-        displayTiles.resize(_mapHeight * w);
+    std::vector<DisplayTile> newTiles(_mapHeight * w);
+    const int copyW = std::min(w, _mapWidth);
+    for (int r = 0; r < _mapHeight; ++r) {
+        auto first = displayTiles.begin() + r * _mapWidth;
+        std::move(first, first + copyW, newTiles.begin() + r * w);
     }
-
+    displayTiles = std::move(newTiles);
     _mapWidth = w;
     update();
 }
@@ -153,12 +148,10 @@ QPixmap& MapWidget::getPixmapCache(int cacheId, int physicalSize) {
     px.setDevicePixelRatio(1.0);
     px.fill(Qt::transparent);
 
-    if (const char* path = kTileSvgPaths[cacheId]) {
-        QPainter p(&px);
-        p.setRenderHint(QPainter::Antialiasing);
-        QSvgRenderer renderer(QString::fromLatin1(path));
-        renderer.render(&p, QRectF(0, 0, physicalSize, physicalSize));
-    }
+    QPainter p(&px);
+    p.setRenderHint(QPainter::Antialiasing);
+    QSvgRenderer renderer(QString::fromLatin1(kTileSvgPaths[cacheId]));
+    renderer.render(&p, QRectF(0, 0, physicalSize, physicalSize));
     return px;
 }
 
@@ -375,14 +368,9 @@ void MapWidget::paintEvent(QPaintEvent*) {
         }
     };
 
-    if (moveQueue != nullptr && !moveQueue->empty()) {
-        drawMoveList(*moveQueue, Qt::white);
-    }
-    for (const MoveOverlay& overlay : moveOverlays) {
-        if (!overlay.moves.empty()) {
-            drawMoveList(overlay.moves, overlay.color);
-        }
-    }
+    if (moveQueue) drawMoveList(*moveQueue, Qt::white);
+    for (const MoveOverlay& overlay : moveOverlays)
+        drawMoveList(overlay.moves, overlay.color);
 
     // Text cache - prevent memory bloat
     qsizetype maxCacheSize =
@@ -393,8 +381,6 @@ void MapWidget::paintEvent(QPaintEvent*) {
 }
 
 void MapWidget::zoomAt(const QPointF& widgetPos, qreal zoomMultiplier) {
-    if (zoomMultiplier <= 0.0) return;
-
     const qreal previousScale = scale;
     const qreal nextScale =
         std::clamp(previousScale * zoomMultiplier, minScale, maxScale);
@@ -561,7 +547,7 @@ void MapWidget::keyPressEvent(QKeyEvent* event) {
         }
     }
 
-    if (focusRow != -1 && focusCol != -1) {
+    if (focusRow != -1) {
         int oldRow = focusRow, oldCol = focusCol;
         switch (key) {
             case Qt::Key_Left:

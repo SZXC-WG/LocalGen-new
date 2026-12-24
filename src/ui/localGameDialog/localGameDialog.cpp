@@ -84,9 +84,8 @@ LocalGameDialog::LocalGameDialog(QWidget* parent)
     playerSelector_ = new PlayerSelector(ui->playerLineup, ui->botPool, this);
     connect(ui->modeSwitch, &QAbstractButton::toggled, playerSelector_,
             &PlayerSelector::setSpectating);
-    connect(ui->btnStartGame, &QAbstractButton::clicked, this, [this] {
-        if (ui->btnStartGame->isEnabled()) accept();
-    });
+    connect(ui->btnStartGame, &QAbstractButton::clicked, this,
+            &QDialog::accept);
     connect(ui->btnCancel, &QPushButton::clicked, this, &QDialog::reject);
 
     setupModifiers();
@@ -323,12 +322,11 @@ void LocalGameDialog::updateMapControls() {
 }
 
 void LocalGameDialog::updateFileMapStatus() {
-    const bool valid = fileMapCapacity_.has_value();
     const int capacity = fileMapCapacity_.value_or(0);
     const int players = playerSelector_->playerCount();
-    const bool enough = valid && players <= capacity;
+    const bool enough = players <= capacity;
     ui->btnStartGame->setEnabled(enough);
-    const bool showStatus = valid && (!enough || capacity < kMaxMatchPlayers);
+    const bool showStatus = fileMapCapacity_ && capacity < kMaxMatchPlayers;
     ui->fileCapacity->setVisible(showStatus);
     if (!showStatus) return;
 
@@ -357,9 +355,7 @@ void LocalGameDialog::populateAvailableMaps() {
     for (const QFileInfo& fileInfo : mapFiles) {
         QString errMsg;
         const auto doc = openMap_v6(fileInfo.absoluteFilePath(), errMsg);
-        if (!errMsg.isEmpty() || doc.board.getWidth() <= 0 ||
-            doc.board.getHeight() <= 0)
-            continue;
+        if (!errMsg.isEmpty()) continue;
 
         QString displayName = doc.metadata.title.trimmed();
         if (displayName.isEmpty()) displayName = fileInfo.fileName();
@@ -389,9 +385,8 @@ void LocalGameDialog::populateAvailableMaps() {
 }
 
 void LocalGameDialog::onMapSelectionChanged(int index) {
-    if (index < 0) return;
-
     const auto* combo = ui->comboBox_gameMap;
+    Q_ASSERT(index >= 0 && index < combo->count());
     const bool random =
         combo->itemData(index, MapPathRole).toString().isEmpty();
     ui->mapDetails->setCurrentWidget(random ? ui->randomPage : ui->filePage);
@@ -414,9 +409,6 @@ void LocalGameDialog::showFileMap(int index) {
     QString error;
     const auto doc = openMap_v6(path, error);
     const auto& board = doc.board;
-    if (error.isEmpty() && (board.getWidth() <= 0 || board.getHeight() <= 0))
-        error = tr("The selected map is empty or invalid.");
-
     const bool valid = error.isEmpty();
     fileMapCapacity_ =
         valid ? std::optional(spawnableCapacity(board)) : std::nullopt;

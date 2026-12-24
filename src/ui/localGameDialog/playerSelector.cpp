@@ -45,7 +45,8 @@ class SeatColor final : public QWidget {
         setFixedSize(kSeatPad + kColorSide, kColorSide);
         setAttribute(Qt::WA_TransparentForMouseEvents);
         const auto updateColor = [this, index](bool shuffled) {
-            color_ = game_display::playerColor(shuffled ? -1 : index);
+            color_ = shuffled ? QColor(128, 128, 128)
+                              : game_display::playerColor(index);
             update();
         };
         connect(shuffle, &QCheckBox::toggled, this, updateColor);
@@ -303,8 +304,7 @@ void PlayerSelector::selectSeat(int index) {
 
 void PlayerSelector::chooseBot(const QString& name) {
     const int index = botSeats_->checkedId();
-    if (index < firstBot() || index >= playerCount()) return;
-    seats_[index].bot->setText(name);
+    seats_.at(index).bot->setText(name);
     selectSeat(std::min(index + 1, playerCount() - 1));
 }
 
@@ -312,7 +312,7 @@ void PlayerSelector::fillBots(bool replaceAll) {
     QStringList eligible;
     for (auto* choice : choices_)
         if (choice->isEnabled()) eligible.append(choice->text());
-    if (eligible.isEmpty()) return;
+    if (eligible.isEmpty()) qFatal("No bot supports the selected player count");
 
     // Keep valid picks and balance counts across eligible bots before
     // repeating.

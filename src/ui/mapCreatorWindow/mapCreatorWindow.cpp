@@ -403,9 +403,6 @@ void MapCreatorWindow::setupMetadataSidebar() {
     sidebarAnimation->setEasingCurve(QEasingCurve::OutCubic);
     connect(sidebarAnimation, &QPropertyAnimation::finished, this,
             [this] { applyMetadataSidebarState(); });
-
-    setMapMetadata({});
-    updateMetadataSidebar();
 }
 
 void MapCreatorWindow::toggleMetadataSidebar() {
@@ -414,33 +411,21 @@ void MapCreatorWindow::toggleMetadataSidebar() {
 }
 
 void MapCreatorWindow::updateMetadataSidebar(bool animate) {
-    if (!sidebarContainer) return;
-
-    if (sidebarAnimation &&
-        sidebarAnimation->state() == QAbstractAnimation::Running) {
-        sidebarAnimation->stop();
-    }
-
+    sidebarAnimation->stop();
+    applyMetadataSidebarState();
+    sidebarContainer->raise();
+    const QRect target = metadataSidebarGeometry(metadataSidebarExpanded);
     if (!animate) {
-        applyMetadataSidebarState();
-        sidebarContainer->setGeometry(
-            metadataSidebarGeometry(metadataSidebarExpanded));
-        sidebarContainer->raise();
+        sidebarContainer->setGeometry(target);
         return;
     }
 
-    applyMetadataSidebarState();
     sidebarAnimation->setStartValue(sidebarContainer->geometry());
-    sidebarAnimation->setEndValue(
-        metadataSidebarGeometry(metadataSidebarExpanded));
-
-    sidebarContainer->raise();
+    sidebarAnimation->setEndValue(target);
     sidebarAnimation->start();
 }
 
 void MapCreatorWindow::applyMetadataSidebarState() {
-    if (!sidebarContainer || !sidebarPanel) return;
-
     sidebarToggleButton->setText(
         QString::fromUtf8(metadataSidebarExpanded ? "❯" : "❮"));
     sidebarContainer->setFixedWidth(SIDEBAR_WIDTH + TOGGLE_WIDTH);
@@ -463,17 +448,13 @@ QRect MapCreatorWindow::metadataSidebarGeometry(bool expanded) const {
 void MapCreatorWindow::setMapMetadata(const MapMetadata& metadata) {
     mapTitleEdit->setText(metadata.title);
     authorEdit->setText(metadata.author);
-    creationDateEdit->setDateTime(metadata.creationDateTime.isValid()
-                                      ? metadata.creationDateTime
-                                      : QDateTime::currentDateTime());
+    creationDateEdit->setDateTime(metadata.creationDateTime);
     descriptionEdit->setPlainText(metadata.description);
 }
 
 MapMetadata MapCreatorWindow::currentMetadata() const {
     return {mapTitleEdit->text(), authorEdit->text(),
-            creationDateEdit->dateTime().isValid()
-                ? creationDateEdit->dateTime()
-                : QDateTime::currentDateTime(),
+            creationDateEdit->dateTime(),
             descriptionEdit->toPlainText().trimmed()};
 }
 
@@ -596,40 +577,24 @@ void MapCreatorWindow::updateHintBar() {
 
 void MapCreatorWindow::resizeEvent(QResizeEvent* event) {
     QDialog::resizeEvent(event);
-    updateMetadataSidebar();
     repositionFloatingElements();
 }
 
 void MapCreatorWindow::repositionFloatingElements() {
-    if (sliderContainer && toolbar && hintContainer && sidebarContainer &&
-        map) {
-        const QRect canvasRect = map->geometry();
-        const int canvasTop = canvasRect.top(),
-                  canvasBottom = canvasRect.bottom(),
-                  canvasLeft = canvasRect.left(),
-                  canvasWidth = canvasRect.width(),
-                  canvasHeight = canvasRect.height();
+    const QRect canvas = map->geometry();
+    sliderContainer->move(
+        canvas.left() + (canvas.width() - sliderContainer->width()) / 2, 0);
+    sliderContainer->raise();
 
-        sliderContainer->move(
-            canvasLeft + (canvasWidth - sliderContainer->width()) / 2, 0);
-        sliderContainer->raise();
+    toolbar->move(canvas.left(),
+                  canvas.top() + (canvas.height() - toolbar->height()) / 2);
+    toolbar->raise();
 
-        toolbar->move(canvasLeft,
-                      canvasTop + (canvasHeight - toolbar->height()) / 2);
-        toolbar->raise();
-
-        hintContainer->move(
-            canvasLeft + (canvasWidth - hintContainer->width()) / 2,
-            canvasBottom - hintContainer->height() + 1);
-        hintContainer->raise();
-
-        if (!sidebarAnimation ||
-            sidebarAnimation->state() != QAbstractAnimation::Running) {
-            sidebarContainer->setGeometry(
-                metadataSidebarGeometry(metadataSidebarExpanded));
-        }
-        sidebarContainer->raise();
-    }
+    hintContainer->move(
+        canvas.left() + (canvas.width() - hintContainer->width()) / 2,
+        canvas.bottom() - hintContainer->height() + 1);
+    hintContainer->raise();
+    updateMetadataSidebar();
 }
 
 Board MapCreatorWindow::toBoard() const {
@@ -725,7 +690,9 @@ void MapCreatorWindow::onOpenMap() {
     if (fmt == u"lg") {
         const QFileInfo fileInfo(filename);
         doc.metadata.title = fileInfo.completeBaseName();
-        doc.metadata.creationDateTime = fileInfo.birthTime();
+        const auto created = fileInfo.birthTime();
+        doc.metadata.creationDateTime =
+            created.isValid() ? created : QDateTime::currentDateTime();
     }
 
     loadMapDocument(doc);

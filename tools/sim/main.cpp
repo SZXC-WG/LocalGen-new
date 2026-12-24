@@ -1055,8 +1055,14 @@ int runMatchCommand(const QStringList& args) {
             stats[i] += result.statsDelta[i];
         outcomes.push_back({result.order, result.blockId});
     }
-    const std::vector<SkillRating> ratings = computePlackettLuceRatings(
-        outcomes, options.bots.size(), options.paired);
+    std::vector<SkillRating> ratings;
+    try {
+        ratings = computePlackettLuceRatings(outcomes, options.bots.size(),
+                                             options.paired);
+    } catch (const std::runtime_error& ex) {
+        std::cerr << "Simulation failed: " << ex.what() << '\n';
+        return 4;
+    }
     const std::vector<std::optional<ConfidenceInterval>> winCis =
         computeWinRateCIs(results, stats, options);
 

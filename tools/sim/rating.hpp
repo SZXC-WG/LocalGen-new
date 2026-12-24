@@ -11,11 +11,13 @@
  */
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <numeric>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <vector>
 
 namespace localgen_sim {
@@ -37,7 +39,7 @@ struct SkillRating {
 
 struct RankedOutcomeView {
     std::span<const std::size_t> order;  // 0 = 1st place, ..., k-1 = last place
-    int clusterId = 0;  // Independent variance unit (game or paired block)
+    int clusterId = 0;  // Dense, zero-based game or paired block index
 };
 
 namespace detail {
@@ -46,12 +48,11 @@ namespace detail {
 /// expansion accurate to <2e-4 for df >= 7).
 constexpr double studentTCrit95(int df) noexcept {
     constexpr double kSmallDf[] = {
-        kConfidenceZ95,    12.706204736432095, 4.302652729911275,
-        3.182446305284263, 2.776445105197799,  2.570581836614739,
-        2.446911848791681,
+        12.706204736432095, 4.302652729911275, 3.182446305284263,
+        2.776445105197799,  2.570581836614739, 2.446911848791681,
     };
-    if (df <= 0) return kConfidenceZ95;
-    if (df <= 6) return kSmallDf[df];
+    assert(df > 0);
+    if (df <= 6) return kSmallDf[df - 1];
     constexpr double z = kConfidenceZ95;
     constexpr double z3 = z * z * z;
     constexpr double z5 = z3 * z * z;
@@ -66,7 +67,7 @@ constexpr double studentTCrit95(int df) noexcept {
 
 inline ConfidenceInterval wilsonInterval(double p, double effectiveN,
                                          double z = kConfidenceZ95) noexcept {
-    if (!(effectiveN > 0.0)) return {};
+    assert(effectiveN > 0.0);
     const double z2 = z * z;
     const double denom = 1.0 + z2 / effectiveN;
     const double center = (p + z2 / (2.0 * effectiveN)) / denom;
@@ -78,7 +79,6 @@ inline ConfidenceInterval wilsonInterval(double p, double effectiveN,
 }
 
 inline void centerZeroSum(std::vector<double>& v) noexcept {
-    if (v.empty()) return;
     const double mean = std::accumulate(v.begin(), v.end(), 0.0) /
                         static_cast<double>(v.size());
     for (double& x : v) x -= mean;
@@ -89,7 +89,7 @@ struct Cholesky {
     std::size_t n = 0;
     std::vector<double> l;
 
-    bool factorize(std::size_t dim, const std::vector<double>& a) {
+    void factorize(std::size_t dim, const std::vector<double>& a) {
         n = dim;
         l.assign(n * n, 0.0);
         for (std::size_t i = 0; i < n; ++i) {
@@ -98,14 +98,15 @@ struct Cholesky {
                 for (std::size_t p = 0; p < j; ++p)
                     sum -= l[i * n + p] * l[j * n + p];
                 if (i == j) {
-                    if (!(sum > 1e-15)) return false;
+                    if (!(sum > 1e-15))
+                        throw std::runtime_error(
+                            "Rating Hessian is not positive definite.");
                     l[i * n + j] = std::sqrt(sum);
                 } else {
                     l[i * n + j] = sum / l[j * n + j];
                 }
             }
         }
-        return true;
     }
 
     std::vector<double> solve(std::span<const double> rhs) const {
@@ -258,43 +259,22 @@ inline double evalMapObjective(std::span<const RankedOutcomeView> games,
 /// vectors `u_b = P H^{-1} (g_b - g_bar)`.
 inline std::vector<double> clusterSandwichVariance(
     std::span<const RankedOutcomeView> games, const std::vector<double>& theta,
-    const Cholesky& chol, const std::vector<double>& fallbackVar, PlScratch& ws,
-    int& outClusterCount) {
+    const Cholesky& chol, PlScratch& ws, int clusterCount) {
     const std::size_t k = theta.size();
-    int maxCluster = 0;
-    for (const RankedOutcomeView& g : games)
-        maxCluster = std::max(maxCluster, g.clusterId);
-
-    const std::size_t bucketCount = static_cast<std::size_t>(maxCluster) + 1;
-    std::vector<std::vector<double>> grads(bucketCount,
+    std::vector<std::vector<double>> grads(clusterCount,
                                            std::vector<double>(k, 0.0));
-    std::vector<int> counts(bucketCount, 0);
-    for (const RankedOutcomeView& g : games) {
-        const std::size_t c = static_cast<std::size_t>(g.clusterId);
-        ++counts[c];
-        addSymmetricPl(g.order, theta, nullptr, &grads[c], nullptr, ws);
-    }
-
-    // Compact to active clusters once so downstream loops stay branchless.
-    std::size_t active = 0;
-    for (std::size_t c = 0; c < bucketCount; ++c) {
-        if (counts[c] == 0) continue;
-        if (active != c) grads[active] = std::move(grads[c]);
-        ++active;
-    }
-    grads.resize(active);
-    outClusterCount = static_cast<int>(active);
-    if (active <= 1) return fallbackVar;
+    for (const RankedOutcomeView& g : games)
+        addSymmetricPl(g.order, theta, nullptr, &grads.at(g.clusterId), nullptr,
+                       ws);
 
     std::vector<double> gMean(k, 0.0);
     for (const auto& g : grads) {
         for (std::size_t i = 0; i < k; ++i) gMean[i] += g[i];
     }
-    const double invB = 1.0 / static_cast<double>(active);
+    const double invB = 1.0 / clusterCount;
     for (double& v : gMean) v *= invB;
 
-    const double scale =
-        static_cast<double>(active) / static_cast<double>(active - 1);
+    const double scale = static_cast<double>(clusterCount) / (clusterCount - 1);
     std::vector<double> diff(k), varSand(k, 0.0);
     for (const auto& g : grads) {
         for (std::size_t i = 0; i < k; ++i) diff[i] = g[i] - gMean[i];
@@ -309,7 +289,7 @@ inline std::vector<double> clusterSandwichVariance(
 }  // namespace detail
 
 inline ConfidenceInterval calculateWilsonCI(int wins, int totalGames) noexcept {
-    if (totalGames <= 0) return {};
+    assert(totalGames > 0);
     const double n = static_cast<double>(totalGames);
     return detail::wilsonInterval(static_cast<double>(wins) / n, n);
 }
@@ -320,7 +300,8 @@ inline ConfidenceInterval calculateWilsonCI(int wins, int totalGames) noexcept {
 inline std::optional<ConfidenceInterval> calculatePairedWinRateCI(
     std::span<const double> blockWinRates, int gamesPerBlock) noexcept {
     const std::size_t b = blockWinRates.size();
-    if (b < 2 || gamesPerBlock <= 0) return std::nullopt;
+    assert(gamesPerBlock > 0);
+    if (b < 2) return std::nullopt;
 
     const double p =
         std::accumulate(blockWinRates.begin(), blockWinRates.end(), 0.0) /
@@ -350,8 +331,7 @@ inline std::optional<ConfidenceInterval> calculatePairedWinRateCI(
 /// calibrated 95% CIs projected onto the zero-sum relative-skill subspace.
 inline std::vector<SkillRating> computePlackettLuceRatings(
     std::span<const RankedOutcomeView> games, std::size_t k, bool paired) {
-    std::vector<SkillRating> ratings(k);
-    if (games.empty() || k < 2) return ratings;
+    assert(!games.empty() && k >= 2);
 
     detail::PlScratch ws(k);
     detail::Cholesky chol;
@@ -360,7 +340,7 @@ inline std::vector<SkillRating> computePlackettLuceRatings(
     for (int iter = 0; iter < 30; ++iter) {
         const double curObj =
             detail::evalMapObjective(games, theta, &grad, &hess, ws);
-        if (!chol.factorize(k, hess)) break;
+        chol.factorize(k, hess);
 
         const std::vector<double> step = chol.solve(grad);
         double maxStep = 0.0;
@@ -386,16 +366,20 @@ inline std::vector<SkillRating> computePlackettLuceRatings(
     }
 
     detail::evalMapObjective(games, theta, nullptr, &hess, ws);
-    if (!chol.factorize(k, hess)) return ratings;
+    chol.factorize(k, hess);
 
     const std::vector<double> varModel =
         detail::projectedDiag(k, chol.inverse());
-    int clusterCount = 0;
-    const std::vector<double> varSand = detail::clusterSandwichVariance(
-        games, theta, chol, varModel, ws, clusterCount);
+    // The schedule assigns one cluster per game or per block of k rotations.
+    const int clusterCount = static_cast<int>(games.size() / (paired ? k : 1));
+    const std::vector<double> varSand =
+        clusterCount == 1 ? varModel
+                          : detail::clusterSandwichVariance(games, theta, chol,
+                                                            ws, clusterCount);
 
+    std::vector<SkillRating> ratings(k);
     for (std::size_t i = 0; i < k; ++i) {
-        if (paired && clusterCount < 2) {
+        if (paired && clusterCount == 1) {
             ratings[i] = {theta[i] * kEloScale, std::nullopt};
             continue;
         }

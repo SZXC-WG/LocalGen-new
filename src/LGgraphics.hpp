@@ -17,6 +17,14 @@
 #include "LGdef.hpp"
 #include "glib/GLIB_HEAD.hpp"
 
+/// Read an edit control into a string with the same termination as WM_GETTEXT.
+inline std::string readEditText(ege::sys_edit& editBox, size_t capacity) {
+    std::string text(capacity, '\0');
+    editBox.gettext(static_cast<int>(text.size()), text.data());
+    text.resize(text.find('\0'));
+    return text;
+}
+
 bool FullScreen(HWND hwnd, int fullscreenWidth, int fullscreenHeight,
                 int colourBits, int refreshRate) {
     DEVMODE fullscreenSettings;
@@ -196,9 +204,7 @@ void initname() {
     for (; is_run(); delay_fps(120)) {
         submitButton.detect().display();
         if (submitButton.status == 2) {
-            std::array<char, 100> s{};
-            nameBox.gettext(static_cast<int>(s.size()), s.data());
-            username = s.data();
+            username = readEditText(nameBox, 100);
             if (checkValidUsername(username))
                 return;
             else {
@@ -1104,9 +1110,8 @@ void replayPage() {
             }
         }
         if (doJump) {
-            std::array<char, 101> s{};
-            jumpbox.gettext(static_cast<int>(s.size()) - 1, s.data());
-            if (const auto toTurn = parseInteger(s.data());
+            const std::string input = readEditText(jumpbox, 100);
+            if (const auto toTurn = parseInteger(input);
                 toTurn && *toTurn >= 0 &&
                 *toTurn <= LGreplay::replayEngine.totalTurns)
                 LGreplay::replayEngine.seekTo(*toTurn);
@@ -1245,10 +1250,8 @@ void createMapPage() {
                                 saveButton.detect().display();
                                 cancelButton.detect().display();
                                 if (saveButton.status == 2) {
-                                    std::array<char, 100> s{};
-                                    savenameBox.gettext(static_cast<int>(s.size()),
-                                                        s.data());
-                                    string ss = s.data();
+                                    const string ss =
+                                        readEditText(savenameBox, 100);
                                     std::ofstream output(
                                         "maps/" + ss + ".lg",
                                         std::ios::binary | std::ios::trunc);
@@ -1284,10 +1287,8 @@ void createMapPage() {
                                 loadButton.detect().display();
                                 cancelButton.detect().display();
                                 if (loadButton.status == 2) {
-                                    std::array<char, 100> s{};
-                                    savenameBox.gettext(static_cast<int>(s.size()),
-                                                        s.data());
-                                    string ss = s.data();
+                                    const string ss =
+                                        readEditText(savenameBox, 100);
                                     std::ifstream input(
                                         "maps/" + ss + ".lg", std::ios::binary);
                                     if (!input) {
@@ -1459,9 +1460,9 @@ void createMapPage() {
             bar(screenWidth / 2 - zoomX(85), screenHeight - zoomY(110), screenWidth / 2 + zoomX(5),
                 screenHeight - zoomY(80));
             xyprintf(screenWidth / 2 - zoomX(40), screenHeight - zoomY(95), "City Strength:");
-            std::array<char, 10> s{};
-            citynumBox.gettext(static_cast<int>(s.size()), s.data());
-            if (const auto value = parseInteger(s.data())) citynum = *value;
+            if (const auto value =
+                    parseInteger(readEditText(citynumBox, 10)))
+                citynum = *value;
         } else
             citynumBox.visible(false);
         if (type == 4) {
@@ -1470,9 +1471,9 @@ void createMapPage() {
                 screenHeight - zoomY(80));
             xyprintf(screenWidth / 2 - zoomX(40), screenHeight - zoomY(95),
                      "Neutral Army Strength:");
-            std::array<char, 10> s{};
-            plainnumBox.gettext(static_cast<int>(s.size()), s.data());
-            if (const auto value = parseInteger(s.data())) plainnum = *value;
+            if (const auto value =
+                    parseInteger(readEditText(plainnumBox, 10)))
+                plainnum = *value;
         } else
             plainnumBox.visible(false);
         citynumBox.drawThemeBorder();
@@ -1582,20 +1583,19 @@ void doMapSelect() {
                 nextButton.detect(msg);
                 if (nextButton.status != 2) continue;
 
-                std::array<char, 64> hs{}, ws{}, ns{}, xs{};
-                heiinput.gettext(static_cast<int>(hs.size()), hs.data());
-                widinput.gettext(static_cast<int>(ws.size()), ws.data());
-                const auto nh = parseInteger(hs.data());
-                const auto nw = parseInteger(ws.data());
+                const std::string hs = readEditText(heiinput, 64);
+                const std::string ws = readEditText(widinput, 64);
+                const auto nh = parseInteger(hs);
+                const auto nw = parseInteger(ws);
                 const bool hOK = nh && *nh >= 1 && *nh <= MAX_MAP_SIZE;
                 const bool wOK = nw && *nw >= 1 && *nw <= MAX_MAP_SIZE;
                 if (!hOK || !wOK) {
                     error = L"Height and width must be between 1 and 100.";
                 } else if (mapSelected == MAP_CITY_ID) {
-                    amninput.gettext(static_cast<int>(ns.size()), ns.data());
-                    amxinput.gettext(static_cast<int>(xs.size()), xs.data());
-                    const auto nmin = parseInteger(ns.data());
-                    const auto nmax = parseInteger(xs.data());
+                    const std::string ns = readEditText(amninput, 64);
+                    const std::string xs = readEditText(amxinput, 64);
+                    const auto nmin = parseInteger(ns);
+                    const auto nmax = parseInteger(xs);
                     if (!nmin || !nmax) {
                         error = L"Army limits must be whole numbers.";
                     } else if (*nmin > *nmax) {
@@ -1942,10 +1942,9 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
                 checkOA.status = 1;
             }
             if (speedSubmit.status == 2) {
-                std::array<char, 105> s{};
-                speedBox.gettext(static_cast<int>(s.size()), s.data());
+                const std::string input = readEditText(speedBox, 105);
                 int t = optionGameSpeed;
-                const auto speed = parseInteger(s.data());
+                const auto speed = parseInteger(input);
                 if (speed)
                     optionGameSpeed = *speed;
                 else

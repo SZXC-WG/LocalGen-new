@@ -50,35 +50,28 @@ std::string encodeMap() {
 
 bool decodeMap(std::string_view encoded) {
     while (!encoded.empty() &&
-           (encoded.back() == '\r' || encoded.back() == '\n')) {
+           (encoded.back() == '\r' || encoded.back() == '\n'))
         encoded.remove_suffix(1);
-    }
-    if (encoded.size() < 4) {
+    const auto fail = [] {
         mapH = mapW = 0;
         return false;
-    }
+    };
+    if (encoded.size() < 4) return fail();
     const auto digit = [&encoded](size_t index) {
         return static_cast<unsigned char>(encoded[index]) - CHAR_AD;
     };
-    if (digit(0) > 63 || digit(1) > 63 || digit(2) > 63 || digit(3) > 63) {
-        mapH = mapW = 0;
-        return false;
-    }
+    for (size_t index = 0; index < 4; ++index)
+        if (digit(index) > 63) return fail();
 
     const int decodedHeight = (digit(1) << 6) + digit(0);
     const int decodedWidth = (digit(3) << 6) + digit(2);
     if (decodedHeight < 1 || decodedHeight > MAX_MAP_SIZE ||
-        decodedWidth < 1 || decodedWidth > MAX_MAP_SIZE) {
-        mapH = mapW = 0;
-        return false;
-    }
+        decodedWidth < 1 || decodedWidth > MAX_MAP_SIZE)
+        return fail();
     const size_t expectedSize =
         4 + 10ULL * static_cast<size_t>(decodedHeight) *
                 static_cast<size_t>(decodedWidth);
-    if (encoded.size() != expectedSize) {
-        mapH = mapW = 0;
-        return false;
-    }
+    if (encoded.size() != expectedSize) return fail();
 
     mapH = decodedHeight;
     mapW = decodedWidth;

@@ -140,18 +140,16 @@ constexpr int MAX_REPLAY_TURNS = 1000000;
 
 /// Parse an optional decimal integer, accepting surrounding ASCII whitespace.
 inline std::optional<int> parseInteger(std::string_view text) {
-    const auto isSpace = [](char ch) {
-        return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\v' ||
-               ch == '\f' || ch == '\r';
-    };
-    while (!text.empty() && isSpace(text.front())) text.remove_prefix(1);
-    while (!text.empty() && isSpace(text.back())) text.remove_suffix(1);
-    if (text.empty()) return std::nullopt;
+    constexpr std::string_view whitespace = " \t\n\v\f\r";
+    const size_t first = text.find_first_not_of(whitespace);
+    if (first == std::string_view::npos) return std::nullopt;
+    const size_t last = text.find_last_not_of(whitespace);
+    text = text.substr(first, last - first + 1);
     int value = 0;
-    const auto* begin = text.data();
-    const auto* end = begin + text.size();
-    const auto [parsedEnd, error] = std::from_chars(begin, end, value);
-    if (error != std::errc{} || parsedEnd != end) return std::nullopt;
+    const auto result =
+        std::from_chars(text.data(), text.data() + text.size(), value);
+    if (result.ec != std::errc{} || result.ptr != text.data() + text.size())
+        return std::nullopt;
     return value;
 }
 
@@ -658,7 +656,7 @@ int runHostGame();
 
 namespace LGclient {
 std::mutex mLock;
-char sendBuf[SSL], recvBuf[SSL], hostAddress[25];
+char sendBuf[SSL], recvBuf[SSL];
 int playerNumber;
 SOCKET clientSocket;
 bool lisCon;

@@ -47,6 +47,13 @@ inline void writeValue(Bytes& out, T value) {
     out.insert(out.end(), bytes.begin(), bytes.end());
 }
 
+template <std::integral T>
+inline T readValueFrom(std::span<const char> bytes) {
+    std::array<char, sizeof(T)> raw{};
+    std::ranges::copy(bytes.first(sizeof(T)), raw.begin());
+    return std::bit_cast<T>(raw);
+}
+
 struct Reader {
     std::span<const char> remaining;
     explicit Reader(std::span<const char> bytes) : remaining(bytes) {}
@@ -54,9 +61,7 @@ struct Reader {
     template <std::integral T>
     bool readValue(T& value) {
         if (remaining.size() < sizeof(T)) return false;
-        std::array<char, sizeof(T)> bytes{};
-        std::ranges::copy(remaining.first(sizeof(T)), bytes.begin());
-        value = std::bit_cast<T>(bytes);
+        value = readValueFrom<T>(remaining);
         remaining = remaining.subspan(sizeof(T));
         return true;
     }
@@ -75,9 +80,8 @@ inline Bytes makeFrame(uint8_t type, std::span<const char> payload) {
 /// 0 = need more data, 1 = one frame removed, -1 = malformed stream.
 inline int takeFrame(Bytes& in, uint8_t& type, Bytes& payload) {
     if (in.size() < 4) return 0;
-    std::array<char, sizeof(uint32_t)> lengthBytes{};
-    std::ranges::copy_n(in.begin(), sizeof(uint32_t), lengthBytes.begin());
-    const uint32_t len = std::bit_cast<uint32_t>(lengthBytes);
+    const uint32_t len =
+        readValueFrom<uint32_t>(std::span<const char>(in).first<4>());
     if (len < 1 || len > MAX_FRAME_SIZE) return -1;
     const std::size_t frameSize = 4 + static_cast<std::size_t>(len);
     if (in.size() < frameSize) return 0;
@@ -762,7 +766,10 @@ int runClientGame() {
             drawJoin();
         }
         if (!connectNow) break;
-        addressBox.gettext(25, hostAddress);
+        std::string hostAddress(25, '\0');
+        addressBox.gettext(static_cast<int>(hostAddress.size()),
+                           hostAddress.data());
+        hostAddress.resize(hostAddress.find('\0'));
         sock = socket(AF_INET, SOCK_STREAM, 0);
         if (sock == INVALID_SOCKET) {
             LGnotice::toast(L"CONNECTION FAILED",
@@ -771,7 +778,7 @@ int runClientGame() {
         }
         SOCKADDR_IN dst{};
         dst.sin_family = AF_INET;
-        dst.sin_addr.S_un.S_addr = inet_addr(hostAddress);
+        dst.sin_addr.S_un.S_addr = inet_addr(hostAddress.c_str());
         dst.sin_port = htons(SKPORT);
         if (connect(sock, reinterpret_cast<LPSOCKADDR>(&dst), sizeof(dst)) ==
             SOCKET_ERROR) {

@@ -753,7 +753,6 @@ void initMaps() {
         std::ifstream lgFS(mapInfo[mapCount].mapFile);
         std::string encoded;
         std::getline(lgFS, encoded);
-        lgFS.close();
         if (!decodeMap(encoded)) continue;
         mapInfo[mapCount].height = mapH, mapInfo[mapCount].width = mapW;
         for (int i = 1; i <= mapH; ++i) {

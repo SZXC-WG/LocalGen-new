@@ -24,8 +24,7 @@ inline void configureForManagedPopup(QComboBox* combo,
                                      int maxVisibleItems = 10) {
     combo->setMaxVisibleItems(maxVisibleItems);
 #ifdef Q_OS_LINUX
-    auto* popupStyle = new ManagedPopupStyle(
-        combo->style() ? combo->style()->name() : QString());
+    auto* popupStyle = new ManagedPopupStyle(combo->style()->name());
     popupStyle->setParent(combo);
     combo->setStyle(popupStyle);
 #endif

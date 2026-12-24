@@ -456,8 +456,7 @@ class DarkComboBox : public QComboBox {
         configurePopupAppearance();
         update();
         QComboBox::showPopup();
-        if (QWidget* popup = view() ? view()->window() : nullptr;
-            popup != nullptr && popup != window()) {
+        if (QWidget* popup = view()->window(); popup != window()) {
             QPalette pal = popup->palette();
             pal.setColor(QPalette::Window, theme::kPopupBg);
             pal.setColor(QPalette::Base, theme::kPopupBg);
@@ -526,22 +525,19 @@ class DarkComboBox : public QComboBox {
 
    private:
     void configurePopupAppearance() {
-        if (QAbstractItemView* v = view()) {
-            v->setFrameShape(QFrame::Box);
-            v->setAutoFillBackground(true);
-            QPalette vp = v->palette();
-            vp.setColor(QPalette::Base, theme::kPopupBg);
-            vp.setColor(QPalette::Window, theme::kPopupBg);
-            vp.setColor(QPalette::Text, theme::kTextPrimary);
-            vp.setColor(QPalette::WindowText, theme::kBorderControl);
-            vp.setColor(QPalette::Highlight, theme::kTeal);
-            vp.setColor(QPalette::HighlightedText, Qt::white);
-            v->setPalette(vp);
-            if (QWidget* viewport = v->viewport()) {
-                viewport->setAutoFillBackground(true);
-                viewport->setPalette(vp);
-            }
-        }
+        QAbstractItemView* v = view();
+        v->setFrameShape(QFrame::Box);
+        v->setAutoFillBackground(true);
+        QPalette vp = v->palette();
+        vp.setColor(QPalette::Base, theme::kPopupBg);
+        vp.setColor(QPalette::Window, theme::kPopupBg);
+        vp.setColor(QPalette::Text, theme::kTextPrimary);
+        vp.setColor(QPalette::WindowText, theme::kBorderControl);
+        vp.setColor(QPalette::Highlight, theme::kTeal);
+        vp.setColor(QPalette::HighlightedText, Qt::white);
+        v->setPalette(vp);
+        v->viewport()->setAutoFillBackground(true);
+        v->viewport()->setPalette(vp);
     }
 
     bool hovered_ = false;

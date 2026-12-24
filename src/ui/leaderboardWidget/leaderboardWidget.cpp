@@ -51,15 +51,6 @@ LeaderboardWidget::LeaderboardWidget(QWidget* parent) : QWidget(parent) {
 
 void LeaderboardWidget::setRows(std::vector<LeaderboardRow> rows) {
     this->rows = std::move(rows);
-    if (povSelectionEnabled && povMask_ != 0) {
-        uint16_t aliveMask = 0;
-        for (const auto& row : this->rows) {
-            if (row.isAlive && row.playerId >= 0 && row.playerId < 16) {
-                aliveMask |= static_cast<uint16_t>(1u << row.playerId);
-            }
-        }
-        povMask_ &= aliveMask;
-    }
     if (hoveredPovRow_ >= static_cast<int>(this->rows.size()) ||
         (hoveredPovRow_ >= 0 && !this->rows[hoveredPovRow_].isAlive)) {
         hoveredPovRow_ = -1;
@@ -95,13 +86,11 @@ void LeaderboardWidget::setPovMask(uint16_t mask) {
 }
 
 int LeaderboardWidget::povRowAt(const QPoint& pos) const noexcept {
-    if (!povSelectionEnabled || pos.x() < 0 || pos.x() >= layout.pov ||
-        pos.y() < layout.header || layout.row <= 0) {
+    if (pos.x() < 0 || pos.x() >= layout.pov || pos.y() < layout.header) {
         return -1;
     }
     const int rowIdx = (pos.y() - layout.header) / layout.row;
-    return (rowIdx >= 0 && rowIdx < static_cast<int>(rows.size())) ? rowIdx
-                                                                   : -1;
+    return rowIdx < static_cast<int>(rows.size()) ? rowIdx : -1;
 }
 
 bool LeaderboardWidget::event(QEvent* event) {
@@ -169,9 +158,7 @@ void LeaderboardWidget::paintEvent(QPaintEvent*) {
     for (int rowIdx = 0; rowIdx < static_cast<int>(rows.size()); ++rowIdx) {
         const auto& row = rows[rowIdx];
         if (povSelectionEnabled) {
-            const bool checked =
-                row.isAlive && row.playerId >= 0 && row.playerId < 16 &&
-                (povMask_ & static_cast<uint16_t>(1u << row.playerId)) != 0;
+            const bool checked = (povMask_ & (1u << row.playerId)) != 0;
             const QRectF box((layout.pov - rowCbSize) * 0.5,
                              y + (layout.row - rowCbSize) * 0.5, rowCbSize,
                              rowCbSize);
@@ -183,7 +170,7 @@ void LeaderboardWidget::paintEvent(QPaintEvent*) {
                          row.playerColor);
         painter.setPen(Qt::white);
 
-        if (row.hasKill && !skullPixmap_.isNull()) {
+        if (row.hasKill) {
             const int iconX =
                 playerColumnX + (collapsed ? (layout.player - killIconSize) / 2
                                            : killIconLeftPadding);
@@ -248,12 +235,9 @@ void LeaderboardWidget::mousePressEvent(QMouseEvent* event) {
         const int rowIdx = povRowAt(event->pos());
         if (rowIdx >= 0) {
             if (rows[rowIdx].isAlive) {
-                const index_t pid = rows[rowIdx].playerId;
-                if (pid >= 0 && pid < 16) {
-                    povMask_ ^= static_cast<uint16_t>(1u << pid);
-                    update();
-                    emit povMaskChanged(povMask_);
-                }
+                povMask_ ^= static_cast<uint16_t>(1u << rows[rowIdx].playerId);
+                update();
+                emit povMaskChanged(povMask_);
             }
             event->accept();
             return;
@@ -296,17 +280,12 @@ void LeaderboardWidget::leaveEvent(QEvent* event) {
 }
 
 void LeaderboardWidget::updateCachedPlayerWidth() {
-    bool dirty = (rows.size() != cachedNameCount_);
-    for (const auto& row : rows) {
-        if (row.playerId < 0 || row.playerId >= 16) {
-            dirty = true;
-            break;
-        }
-        if (cachedNamesById_[row.playerId] != row.playerName) {
-            dirty = true;
-        }
+    if (rows.size() == cachedNameCount_ &&
+        std::ranges::all_of(rows, [this](const LeaderboardRow& row) {
+            return cachedNamesById_.at(row.playerId) == row.playerName;
+        })) {
+        return;
     }
-    if (!dirty) return;
 
     cachedNameCount_ = rows.size();
     cachedNamesById_.fill(QString());
@@ -314,9 +293,7 @@ void LeaderboardWidget::updateCachedPlayerWidth() {
     const QFontMetrics metrics(font());
     int playerWidth = metrics.horizontalAdvance(QStringLiteral("Player"));
     for (const auto& row : rows) {
-        if (row.playerId >= 0 && row.playerId < 16) {
-            cachedNamesById_[row.playerId] = row.playerName;
-        }
+        cachedNamesById_.at(row.playerId) = row.playerName;
         playerWidth =
             std::max(playerWidth, metrics.horizontalAdvance(row.playerName));
     }
@@ -368,11 +345,10 @@ void LeaderboardWidget::rebuildGridLines() {
 
 void LeaderboardWidget::ensureSkullPixmap() {
     const qreal dpr = devicePixelRatioF();
-    if (!skullPixmap_.isNull() && qFuzzyCompare(skullPixmapDpr_, dpr)) return;
+    if (qFuzzyCompare(skullPixmapDpr_, dpr)) return;
 
     skullPixmapDpr_ = dpr;
-    const int phys =
-        std::max(1, static_cast<int>(std::ceil(killIconSize * dpr)));
+    const int phys = static_cast<int>(std::ceil(killIconSize * dpr));
     skullPixmap_ = QPixmap(phys, phys);
     skullPixmap_.setDevicePixelRatio(dpr);
     skullPixmap_.fill(Qt::transparent);

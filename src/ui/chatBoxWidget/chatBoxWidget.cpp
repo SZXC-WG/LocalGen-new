@@ -45,15 +45,11 @@ class ChatHistoryView : public QWidget {
         }
         messages_.push_back(std::move(rec));
 
-        while (static_cast<int>(messages_.size()) > capacity_) {
+        if (static_cast<int>(messages_.size()) > capacity_) {
             const int removedH = messages_.front().height;
             messages_.pop_front();
-            if (layoutWidth_ > 0) {
-                totalHeight_ = std::max(0, totalHeight_ - removedH);
-                if (!pinnedToBottom_) {
-                    scrollOffset_ = std::max(0, scrollOffset_ - removedH);
-                }
-            }
+            totalHeight_ -= removedH;
+            scrollOffset_ -= removedH;
         }
 
         if (pinnedToBottom_) {
@@ -198,8 +194,8 @@ class ChatHistoryView : public QWidget {
             const QRectF track = scrollbarTrackRect();
             const qreal contentH =
                 static_cast<qreal>(totalHeight_ + kPadTop + kPadBottom);
-            const qreal thumbH = std::max<qreal>(
-                20.0, track.height() * (height() / std::max(contentH, 1.0)));
+            const qreal thumbH =
+                std::max<qreal>(20.0, track.height() * (height() / contentH));
             const qreal ratio =
                 static_cast<qreal>(scrollOffset_) / static_cast<qreal>(limit);
             const qreal thumbY =
@@ -248,7 +244,7 @@ class ChatHistoryView : public QWidget {
     void dragToY(qreal y) {
         const QRectF track = scrollbarTrackRect();
         const int limit = maxScroll();
-        if (limit <= 0 || track.height() <= 0.0) return;
+        if (limit == 0) return;
         const qreal ratio =
             std::clamp((y - track.top()) / track.height(), 0.0, 1.0);
         scrollOffset_ = static_cast<int>(std::lround(ratio * limit));
@@ -319,7 +315,6 @@ class ChatHistoryView : public QWidget {
         };
 
         for (const ChatMessageSegment& seg : rec.entry.segments) {
-            if (seg.text.isEmpty()) continue;
             if (seg.isPlayerMention) {
                 const int w = kChipSize + kChipGap +
                               mentionFm.horizontalAdvance(seg.text);
@@ -329,13 +324,9 @@ class ChatHistoryView : public QWidget {
             }
         }
 
-        if (!rec.entry.turnText.isEmpty()) {
-            const int w = turnFm.horizontalAdvance(rec.entry.turnText);
-            placeToken(TokenKind::Turn, rec.entry.turnText, {}, w);
-        }
-
-        rec.height =
-            rec.tokens.empty() ? 0 : (curLine + 1) * lineHeight_ + kMessageGap;
+        const int w = turnFm.horizontalAdvance(rec.entry.turnText);
+        placeToken(TokenKind::Turn, rec.entry.turnText, {}, w);
+        rec.height = (curLine + 1) * lineHeight_ + kMessageGap;
     }
 
     static constexpr int kPadLeft = 10;
@@ -411,7 +402,6 @@ void ChatBoxWidget::appendMessage(const ChatMessageEntry& message) {
 void ChatBoxWidget::clearMessages() { historyView->clearMessages(); }
 
 void ChatBoxWidget::focusInput() {
-    if (!inputLine->isEnabled()) return;
     inputLine->setFocus(Qt::ShortcutFocusReason);
 }
 

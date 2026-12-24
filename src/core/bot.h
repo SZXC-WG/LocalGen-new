@@ -44,8 +44,7 @@ class BotFactory {
     }
 
     int maxPlayers(const std::string& name) const {
-        auto it = entries.find(name);
-        return it == entries.end() ? 0 : it->second.maxPlayers;
+        return entries.at(name).maxPlayers;
     }
 
     std::vector<std::string> list() const {
@@ -54,8 +53,7 @@ class BotFactory {
     }
 
     [[nodiscard]] BasicBot* create(const std::string& name) const {
-        auto it = entries.find(name);
-        return it == entries.end() ? nullptr : it->second.create();
+        return entries.at(name).create();
     }
 
    private:

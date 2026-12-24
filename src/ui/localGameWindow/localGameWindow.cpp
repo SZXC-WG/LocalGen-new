@@ -20,10 +20,29 @@
 #include "core/bot.h"
 #include "core/map.hpp"
 #include "core/mapgen.hpp"
+#include "core/player.hpp"
 #include "ui/utils/surrenderConfirmDialog.hpp"
 
+class LocalGameWindow::HumanPlayer final : public Player {
+   public:
+    explicit HumanPlayer(LocalGameWindow& window) : window(window) {}
+
+    void init(index_t id, const GameConstantsPack&) noexcept override {
+        playerId = id;
+    }
+    void requestMove(const BoardView& boardView,
+                     const std::vector<RankItem>&) override {
+        window.updateView(boardView);
+    }
+    using Player::surrender;
+    index_t playerId = -1;
+
+   private:
+    LocalGameWindow& window;
+};
+
 LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
-    : QDialog(parent) {
+    : QDialog(parent), halfTurnDurationMs(500.0 / config.gameSpeed) {
     setWindowFlags(windowFlags() | Qt::WindowMaximizeButtonHint |
                    Qt::WindowMinimizeButtonHint);
 
@@ -55,24 +74,6 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
         initialBoard = std::move(mapDoc.board);
     }
 
-    if (initialBoard.getWidth() <= 0 || initialBoard.getHeight() <= 0) {
-        QMessageBox::critical(this, "Local Game",
-                              "The selected map is empty or invalid.");
-        return;
-    }
-
-    gameMap = new MapWidget(this, initialBoard.getWidth(),
-                            initialBoard.getHeight(), true, 25);
-    gameMap->installEventFilter(this);
-    halfTurnTimer = new QTimer(this);
-    halfTurnTimer->setSingleShot(true);
-    halfTurnTimer->setTimerType(Qt::PreciseTimer);
-    connect(halfTurnTimer, &QTimer::timeout, this,
-            &LocalGameWindow::runHalfTurn);
-
-    halfTurnDurationMs =
-        500.0 / static_cast<double>(std::max(config.gameSpeed, 1));
-
     std::vector<Player*> players;
     std::vector<std::string> names;
     std::vector<ReplayPlayerKind> playerKinds;
@@ -82,25 +83,20 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
     playerKinds.reserve(numPlayers);
 
     for (const QString& name : config.players) {
+        names.push_back(name.toStdString());
         if (name == "Human") {
-            humanPlayer = new HumanPlayer();
-            humanPlayer->setBoardViewHandler(
-                [this](const BoardView& boardView) { updateView(boardView); });
+            humanPlayer = new HumanPlayer(*this);
             players.push_back(humanPlayer);
-            names.push_back("Human");
             playerKinds.push_back(ReplayPlayerKind::Human);
-            continue;
+        } else {
+            players.push_back(BotFactory::instance().create(names.back()));
+            playerKinds.push_back(ReplayPlayerKind::Bot);
         }
-        std::string stdName = name.toStdString();
-        BasicBot* bot = BotFactory::instance().create(stdName);
-        if (bot == nullptr) continue;
-        players.push_back(bot);
-        names.push_back(std::move(stdName));
-        playerKinds.push_back(ReplayPlayerKind::Bot);
     }
 
-    game = new BasicGame(std::move(players), std::move(names),
-                         std::move(initialBoard), config.modifiers);
+    game =
+        std::make_unique<BasicGame>(std::move(players), std::move(names),
+                                    std::move(initialBoard), config.modifiers);
     if (const int initResult = game->init()) {
         QString errMsg = "Failed to initialize local game.";
         if (initResult == 1) {
@@ -110,11 +106,13 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
                          .arg(numPlayers);
         }
         QMessageBox::critical(this, "Local Game", errMsg);
-        delete game;
-        game = nullptr;
-        humanPlayer = nullptr;
         return;
     }
+
+    halfTurnTimer.setSingleShot(true);
+    halfTurnTimer.setTimerType(Qt::PreciseTimer);
+    connect(&halfTurnTimer, &QTimer::timeout, this,
+            &LocalGameWindow::runHalfTurn);
 
     ReplayMetadata replayMeta;
     replayMeta.appVersion = QStringLiteral(APP_VERSION_STRING);
@@ -128,20 +126,26 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
     replayRecorder.begin(*game, std::move(replayMeta), std::move(playerKinds),
                          true, true);
 
+    gameMap = new MapWidget(this, game->getBoard().getWidth(),
+                            game->getBoard().getHeight());
+    gameMap->installEventFilter(this);
     QVBoxLayout* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(gameMap);
-    setLayout(layout);
-    resize(800, 600);
 
     turnBadge = new dark_ui::TurnBadge(this);
 
     chatBox = new ChatBoxWidget(this);
-    connect(chatBox, &ChatBoxWidget::messageSubmitted, this,
-            &LocalGameWindow::handleChatSubmission);
+    chatBox->setInputEnabled(humanPlayer != nullptr);
+    if (humanPlayer) {
+        gameMap->bindMoveQueue(&humanPlayer->getMoveQueue());
+        connect(chatBox, &ChatBoxWidget::messageSubmitted, this,
+                [this](const QString& message) {
+                    humanPlayer->sendMessage(message.toStdString());
+                });
+    }
 
-    const bool showScores = !config.modifiers.silentWar;
-    if (config.showAnalysis && showScores) {
+    if (config.showAnalysis) {
         std::vector<QColor> colors;
         std::vector<QString> playerNames;
         for (index_t i = 0; i < game->getPlayerCount(); ++i) {
@@ -152,38 +156,19 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
             this, game->getPlayerCount(), colors, playerNames);
     }
 
+    setupPostGameBar();
+    const bool showScores = !config.modifiers.silentWar;
     leaderboardWidget = new LeaderboardWidget(this);
     leaderboardWidget->setScoreVisibility(showScores, showScores);
     connect(leaderboardWidget, &LeaderboardWidget::preferredSizeChanged, this,
             &LocalGameWindow::positionFloatingWidgets);
 
-    setupPostGameBar();
-
-    if (humanPlayer != nullptr) {
-        gameMap->bindMoveQueue(humanPlayer->getMoveQueue());
-        humanPlayerId = humanPlayer->playerId;
-    }
-
     game->setEventCallback(
         [this](const GameEvent& event) { handleGameEvent(event); });
     updateLeaderboard(game->ranklist());
-    gameRunning = true;
-    chatBox->setInputEnabled(canHumanChat());
+    resize(800, 600);
     positionFloatingWidgets();
     scheduleNextHalfTurn(0.0);
-}
-
-LocalGameWindow::~LocalGameWindow() {
-    stopGameLoop();
-    if (game != nullptr) delete game;
-}
-
-bool LocalGameWindow::canHumanChat() const noexcept {
-    return game != nullptr && humanPlayerId >= 0;
-}
-
-void LocalGameWindow::handleChatSubmission(const QString& message) {
-    if (canHumanChat()) humanPlayer->sendMessage(message.toStdString());
 }
 
 void LocalGameWindow::handleGameEvent(const GameEvent& event) {
@@ -198,10 +183,7 @@ ChatMessageEntry LocalGameWindow::formatChatMessage(
 }
 
 QString LocalGameWindow::playerDisplayName(index_t playerId) const {
-    if (game != nullptr && playerId >= 0 && playerId < game->getPlayerCount()) {
-        return QString::fromStdString(game->getName(playerId));
-    }
-    return QString("Player %1").arg(playerId);
+    return QString::fromStdString(game->getName(playerId));
 }
 
 void LocalGameWindow::updateView(const BoardView& boardView) {
@@ -212,7 +194,7 @@ void LocalGameWindow::updateView(const BoardView& boardView) {
             const TileView& tileView = boardView.tileAt(r + 1, c + 1);
             gameMap->tileAt(r, c) = game_display::toDisplayTile(tileView);
             if (tileView.type == TILE_GENERAL &&
-                tileView.occupier == humanPlayerId) {
+                tileView.occupier == humanPlayer->playerId) {
                 generalRow = r, generalCol = c;
             }
         }
@@ -221,23 +203,15 @@ void LocalGameWindow::updateView(const BoardView& boardView) {
 }
 
 void LocalGameWindow::runHalfTurn() {
-    if (!gameRunning || game == nullptr) {
-        return;
-    }
-    if (game->isOver()) {
-        stopGameLoop();
-        return;
-    }
-
     QElapsedTimer elapsedTimer;
     elapsedTimer.start();
     replayRecorder.recordBeforeStep(*game);
     game->step();
     replayRecorder.recordAfterStep(*game);
     const bool gameOver = game->isOver();
-    if (!game->isAlive(humanPlayerId) || gameOver) {
+    if (gameOver || !humanPlayer || !game->isAlive(humanPlayer->playerId)) {
         gameMap->bindMoveQueue(nullptr);
-        updateView(game->fullView());
+        game_display::applyBoardView(*gameMap, game->fullView());
     }
     updateLeaderboard(game->ranklist());
 
@@ -247,11 +221,9 @@ void LocalGameWindow::runHalfTurn() {
     double elapsedMs = static_cast<double>(elapsedTimer.nsecsElapsed()) / 1e6;
 
     if (gameOver) {
-        stopGameLoop();
-        if (postGameBar != nullptr) {
-            postGameBar->show();
-            positionFloatingWidgets();
-        }
+        gameMap->setFocusEnabled(false);
+        postGameBar->show();
+        positionFloatingWidgets();
         return;
     }
 
@@ -259,20 +231,7 @@ void LocalGameWindow::runHalfTurn() {
 }
 
 void LocalGameWindow::scheduleNextHalfTurn(double delayMs) {
-    if (!gameRunning) return;
-    int waitMs = static_cast<int>(std::lround(delayMs));
-    halfTurnTimer->start(waitMs);
-}
-
-void LocalGameWindow::stopGameLoop() {
-    gameRunning = false;
-    if (halfTurnTimer != nullptr) {
-        halfTurnTimer->stop();
-    }
-    if (gameMap != nullptr) {
-        gameMap->bindMoveQueue(nullptr);
-        gameMap->setFocusEnabled(false);
-    }
+    halfTurnTimer.start(static_cast<int>(std::lround(delayMs)));
 }
 
 void LocalGameWindow::updateLeaderboard(const std::vector<RankItem>& rank) {
@@ -309,10 +268,8 @@ void LocalGameWindow::setupPostGameBar() {
 }
 
 void LocalGameWindow::onSaveReplayRequested() {
-    if (!replayRecorder.isActive()) return;
-
-    const bool resumeTimer = gameRunning && halfTurnTimer != nullptr;
-    if (resumeTimer) halfTurnTimer->stop();
+    const bool resumeTimer = halfTurnTimer.isActive();
+    halfTurnTimer.stop();
     replayRecorder.updateFinalStateHash(*game);
 
     const QString savedPath =
@@ -322,13 +279,10 @@ void LocalGameWindow::onSaveReplayRequested() {
             QString("Replay saved: %1").arg(QFileInfo(savedPath).fileName()));
     }
 
-    if (resumeTimer && gameRunning) {
-        scheduleNextHalfTurn(halfTurnDurationMs);
-    }
+    if (resumeTimer) scheduleNextHalfTurn(halfTurnDurationMs);
 }
 
 void LocalGameWindow::onWatchReplayRequested() {
-    if (!replayRecorder.isActive()) return;
     replayRecorder.updateFinalStateHash(*game);
 
     ReplayWindow replayWindow(this, replayRecorder.buildReplay({true, true}));
@@ -338,7 +292,6 @@ void LocalGameWindow::onWatchReplayRequested() {
 }
 
 void LocalGameWindow::appendLocalSystemNotice(const QString& text) {
-    if (chatBox == nullptr || game == nullptr) return;
     const GameEvent notice{game->getCurTurn(), game->getHalfTurnPhase(),
                            GameMessageText{-1, text.toStdString()}};
     chatBox->appendMessage(formatChatMessage(notice));
@@ -352,9 +305,8 @@ bool LocalGameWindow::eventFilter(QObject* watched, QEvent* event) {
             onSaveReplayRequested();
             return true;
         }
-        if (canHumanChat() && chatBox != nullptr &&
-            (keyEvent->key() == Qt::Key_Return ||
-             keyEvent->key() == Qt::Key_Enter)) {
+        if (humanPlayer && (keyEvent->key() == Qt::Key_Return ||
+                            keyEvent->key() == Qt::Key_Enter)) {
             chatBox->focusInput();
             return true;
         }
@@ -370,16 +322,14 @@ void LocalGameWindow::keyPressEvent(QKeyEvent* event) {
         return;
     }
     int key = event->key();
-    if (gameRunning && game->isAlive(humanPlayerId) && generalRow != -1) {
+    if (humanPlayer && !game->isOver() &&
+        game->isAlive(humanPlayer->playerId) && generalRow != -1) {
         if (key == Qt::Key_Escape) {
             SurrenderConfirmDialog dialog(this);
             const bool shouldSurrender = dialog.exec() == QDialog::Accepted;
-            if (gameRunning && game->isAlive(humanPlayerId) &&
-                shouldSurrender) {
-                auto moveQueue = humanPlayer->getMoveQueue();
-                moveQueue->clear();
-                moveQueue->emplace_back(MoveType::SURRENDER);
-            }
+            if (shouldSurrender && !game->isOver() &&
+                game->isAlive(humanPlayer->playerId))
+                humanPlayer->surrender();
             return;
         }
         if (key == Qt::Key_H) {

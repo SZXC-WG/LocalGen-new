@@ -12,6 +12,7 @@
 #include <QString>
 #include <QTimer>
 #include <QWidget>
+#include <memory>
 #include <vector>
 
 #include "../analysisChartWidget/analysisChartWidget.h"
@@ -21,43 +22,17 @@
 #include "../mapWidget/mapWidget.h"
 #include "../utils/darkWidgets.hpp"
 #include "core/game.hpp"
-#include "core/player.hpp"
 #include "core/replay.hpp"
-
-// Helper class
-class HumanPlayer : public Player {
-   public:
-    void init(index_t playerId, const GameConstantsPack&) noexcept override {
-        this->playerId = playerId;
-    }
-    void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>&) override {
-        if (boardViewHandler) {
-            boardViewHandler(boardView);
-        }
-    }
-    constexpr std::deque<Move>* getMoveQueue() noexcept { return &moveQueue; }
-    void setBoardViewHandler(
-        std::function<void(const BoardView&)> boardViewHandler) noexcept {
-        this->boardViewHandler = std::move(boardViewHandler);
-    }
-
-    index_t playerId = -1;
-
-   private:
-    std::function<void(const BoardView&)> boardViewHandler;
-};
 
 class LocalGameWindow : public QDialog {
     Q_OBJECT
 
    public:
     explicit LocalGameWindow(QWidget* parent, const LocalGameConfig& config);
-    ~LocalGameWindow() override;
 
    private:
-    bool canHumanChat() const noexcept;
-    void handleChatSubmission(const QString& message);
+    class HumanPlayer;
+
     void handleGameEvent(const GameEvent& event);
     ChatMessageEntry formatChatMessage(const GameEvent& event) const;
     QString playerDisplayName(index_t playerId) const;
@@ -65,7 +40,6 @@ class LocalGameWindow : public QDialog {
     void updateLeaderboard(const std::vector<RankItem>& rank);
     void runHalfTurn();
     void scheduleNextHalfTurn(double delayMs);
-    void stopGameLoop();
     void positionFloatingWidgets();
     void setupPostGameBar();
     void onSaveReplayRequested();
@@ -82,16 +56,13 @@ class LocalGameWindow : public QDialog {
     LeaderboardWidget* leaderboardWidget = nullptr;
     AnalysisChartWidget* analysisChartWidget = nullptr;
     HumanPlayer* humanPlayer = nullptr;
-    BasicGame* game = nullptr;
-    QTimer* halfTurnTimer = nullptr;
+    std::unique_ptr<BasicGame> game;
+    QTimer halfTurnTimer;
     dark_ui::TurnBadge* turnBadge = nullptr;
     QFrame* postGameBar = nullptr;
     QPushButton* btnWatchReplay = nullptr;
     QPushButton* btnSaveReplay = nullptr;
     ReplayRecorder replayRecorder;
-    bool gameRunning = false;
-    double halfTurnDurationMs = 500.0;
-
-    index_t humanPlayerId = -2;
+    const double halfTurnDurationMs;
     int generalRow = -1, generalCol = -1;
 };

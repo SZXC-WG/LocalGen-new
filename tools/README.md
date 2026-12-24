@@ -129,7 +129,7 @@ Generates procedural `.lgmp` map(s) using `generateMap()`.
 | `--height N` | `20` | Map height. |
 | `--spawns N` | `2` | Number of explicit spawn tiles. |
 | `--seed N` | *(random)* | 64-bit RNG seed (decimal or `0x` hex). |
-| `--mountain-density F` | `0.25` | Mountain ratio in `[0.0, 0.6]`. |
+| `--mountain-density F` | `0.23` | Mountain ratio in `[0.0, 0.5]`. |
 | `--city-state` | `false` | Place an adjacent `-1` city next to each spawn. |
 | `--swamp` | `false` | Generate swamp tiles. |
 | `--lookout` | `false` | Generate lookout tiles. |

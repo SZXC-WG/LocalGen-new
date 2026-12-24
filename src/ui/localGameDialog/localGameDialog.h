@@ -20,7 +20,7 @@ class MapWidget;
 
 struct RandomMapOptions {
     std::optional<quint64> seed;
-    double mountainDensity = 0.25;
+    double mountainDensity = 0.23;
     bool placeSwamp = false;
     bool placeLookout = false;
     bool placeObservatory = false;

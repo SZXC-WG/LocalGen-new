@@ -262,7 +262,7 @@
                 <string>Map width</string>
                </property>
                <property name="minimum">
-                <number>1</number>
+                <number>2</number>
                </property>
                <property name="maximum">
                 <number>100</number>
@@ -275,7 +275,7 @@
                 <string>Map height</string>
                </property>
                <property name="minimum">
-                <number>1</number>
+                <number>2</number>
                </property>
                <property name="maximum">
                 <number>100</number>
@@ -333,7 +333,7 @@
                   <string>Mountain density</string>
                  </property>
                  <property name="maximum">
-                  <number>60</number>
+                  <number>50</number>
                  </property>
                 </widget>
                </item>
@@ -346,7 +346,7 @@
                   <string>%</string>
                  </property>
                  <property name="maximum">
-                  <number>60</number>
+                  <number>50</number>
                  </property>
                 </widget>
                </item>

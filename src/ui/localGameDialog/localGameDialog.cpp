@@ -230,6 +230,9 @@ void LocalGameDialog::setupMapControls() {
     ui->btnRollSeed->setIcon(local_game_ui::diceIcon());
     ui->spinBox_mountainDensity->setSizePolicy(QSizePolicy::Fixed,
                                                QSizePolicy::Fixed);
+    const int maxDensityPct = qRound(MAX_MAPGEN_MOUNTAIN_DENSITY * 100);
+    ui->slider_mountainDensity->setMaximum(maxDensityPct);
+    ui->spinBox_mountainDensity->setMaximum(maxDensityPct);
 
     connect(ui->comboBox_gameMap, &QComboBox::currentIndexChanged, this,
             &LocalGameDialog::onMapSelectionChanged);

@@ -837,9 +837,9 @@ int parseMatchOptions(const QStringList& args, MatchOptions& options) {
     p.addInt({"games"}, "N", "Number of matches to run (default: 8)",
              options.games, 1);
     p.addInt({"width"}, "N", "Random map width (default: 20)", options.width,
-             1);
+             2);
     p.addInt({"height"}, "N", "Random map height (default: 20)", options.height,
-             1);
+             2);
     p.addUint64({"seed"}, "N",
                 "64-bit RNG seed (decimal or 0x hex) for maps, seats, and "
                 "spawns",

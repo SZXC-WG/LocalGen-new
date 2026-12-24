@@ -36,8 +36,8 @@ Every seat starts filled. Click a name under **Choose bot** to replace the bot i
 
 ### Customizing the Random Map
 
-- **Width** and **Height** each range from 1 to 100. The default is 20 × 20.
-- Drag **Mountain density** or enter a percentage from 0% to 60% (default 25%). The estimate beside it shows open tiles per player before cities and special tiles are placed. If there is too little room, increase the map size or lower the density.
+- **Width** and **Height** each range from 2 to 100. The default is 20 × 20.
+- Drag **Mountain density** or enter a percentage from 0% to 50% (default 23%). The estimate beside it shows open tiles per player before cities and special tiles are placed. If there is too little room, increase the map size or lower the density.
 - Under **Special tiles**, select any combination of [Swamp, Lookout and Observatory](#terrain--vision-mechanics). All three are off by default. Lookouts and observatories need mountains. Small maps may have too few eligible tiles to generate every selected type.
 - Leave **Map seed** blank for a fresh map each game. Use the dice button to generate a seed you can copy, or enter an unsigned 64-bit integer in decimal or hexadecimal (`0x`). Clear the field to return to random generation.
 

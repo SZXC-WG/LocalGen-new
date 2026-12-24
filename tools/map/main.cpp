@@ -291,7 +291,7 @@ struct GenOptions {
     QString author = QStringLiteral("localgen-map");
     QString description;
     int width = 20, height = 20, spawns = 2, count = 1;
-    double mountainDensity = 0.25;
+    double mountainDensity = 0.23;
     bool cityState = false, placeSwamp = false, placeLookout = false,
          placeObservatory = false;
     std::optional<std::uint64_t> seed;
@@ -303,14 +303,14 @@ int parseGenOptions(const QStringList& args, GenOptions& opts) {
     CliParser p("Generate procedural random maps (.lgmp).");
     p.addString({"o", "output"}, "PATH",
                 "Output .lgmp file (or dir when --count > 1)", opts.outputPath);
-    p.addInt({"width"}, "N", "Map width (default: 20)", opts.width, 1, 65535);
-    p.addInt({"height"}, "N", "Map height (default: 20)", opts.height, 1,
+    p.addInt({"width"}, "N", "Map width (default: 20)", opts.width, 2, 65535);
+    p.addInt({"height"}, "N", "Map height (default: 20)", opts.height, 2,
              65535);
     p.addInt({"spawns"}, "N", "Number of spawns (default: 2)", opts.spawns, 0);
     p.addUint64({"seed"}, "N", "64-bit seed (decimal or 0x hex)", opts.seed);
     p.addDouble({"mountain-density"}, "F",
-                "Mountain ratio in [0.0, 0.6] (default: 0.25)",
-                opts.mountainDensity, 0.0, 0.6);
+                "Mountain ratio in [0.0, 0.5] (default: 0.23)",
+                opts.mountainDensity, 0.0, MAX_MAPGEN_MOUNTAIN_DENSITY);
     p.addFlag({"city-state"}, "Place an adjacent -1 city beside each spawn",
               opts.cityState);
     p.addFlag({"swamp"}, "Generate swamp tiles", opts.placeSwamp);

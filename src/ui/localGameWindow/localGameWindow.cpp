@@ -3,7 +3,6 @@
 
 #include "localGameWindow.h"
 
-#include <QDateTime>
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -113,15 +112,10 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
 
     ReplayMetadata replayMeta;
     replayMeta.appVersion = QStringLiteral(APP_VERSION_STRING);
-    replayMeta.recordedAt = QDateTime::currentDateTimeUtc();
-    replayMeta.mapTitle = config.mapTitle.trimmed().isEmpty()
-                              ? QStringLiteral("Random")
-                              : config.mapTitle.trimmed();
-    replayMeta.mapAuthor = config.mapAuthor.trimmed();
-    replayMeta.initialSpeed =
-        static_cast<uint32_t>(std::max(config.gameSpeed, 1));
-    replayRecorder.begin(*game, std::move(replayMeta), std::move(playerKinds),
-                         true, true);
+    replayMeta.mapTitle = config.mapTitle;
+    replayMeta.mapAuthor = config.mapAuthor;
+    replayMeta.initialSpeed = config.gameSpeed;
+    replayRecorder.begin(*game, std::move(replayMeta), playerKinds);
 
     gameMap = new MapWidget(this, game->getBoard().getWidth(),
                             game->getBoard().getHeight());

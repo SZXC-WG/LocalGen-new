@@ -157,7 +157,7 @@ inline bool writeChunk(QDataStream& ps, quint32 tag, WriterFn&& writer) {
     QByteArray body;
     QDataStream cs(&body, QIODevice::WriteOnly);
     configureReplayStream(cs);
-    if (!writer(cs) || cs.status() != QDataStream::Ok) return false;
+    if (!writer(cs)) return false;
     ps << tag;
     writeBytes(ps, body);
     return ps.status() == QDataStream::Ok;
@@ -441,33 +441,18 @@ enum class QueueDeltaOp : uint8_t {
     Replace = 2,  ///< Replace entire queue with explicit move list
 };
 
-inline void fillStepExecMoves(const std::vector<ReplayMoveEntry>& entries,
-                              std::array<Move, MAX_REPLAY_PLAYERS>& out) {
-    out.fill(Move{});
-    for (const ReplayMoveEntry& e : entries) {
-        out[e.player] = e.move;
-    }
-}
-
 /// Advance `queue` from half-turn `h - 1` to the default prediction for `h`:
 /// 1. Simulate `BasicGame::collectMoves()` consuming `prevExec` from front.
 /// 2. If empty and `curExec` is `MOVE_ARMY`, predict `{curExec}` (0 bytes for
 ///    all single-step bots).
 inline void advanceQueuePrediction(std::vector<Move>& queue,
-                                   const Move& prevExec, const Move& curExec,
-                                   bool hasPrev) {
-    if (hasPrev) {
-        if (prevExec.type != MoveType::EMPTY) {
-            auto it = std::ranges::find_if(
-                queue, [&](const Move& m) { return movesEqual(m, prevExec); });
-            if (it != queue.end()) {
-                queue.erase(queue.begin(), it + 1);
-            } else {
-                queue.clear();
-            }
-        } else {
-            queue.clear();
-        }
+                                   const Move& prevExec, const Move& curExec) {
+    if (prevExec.type == MoveType::EMPTY) {
+        queue.clear();
+    } else {
+        auto it = std::ranges::find_if(
+            queue, [&](const Move& m) { return movesEqual(m, prevExec); });
+        queue.erase(queue.begin(), it == queue.end() ? it : it + 1);
     }
     if (queue.empty() && curExec.type == MoveType::MOVE_ARMY) {
         queue.push_back(curExec);
@@ -517,7 +502,7 @@ inline bool writeMoveQueues(
     quint32 opCount = 0;
 
     for (std::size_t h = 0; h < totalHalfTurns; ++h) {
-        fillStepExecMoves(executedMoves[h], curExec);
+        fillStepMoves(executedMoves[h], curExec);
         actualPtrs.fill(&kEmptyQueue);
         for (const ReplayPlayerQueueEntry& pq : queues[h]) {
             actualPtrs[pq.player] = &pq.queue;
@@ -525,16 +510,16 @@ inline bool writeMoveQueues(
 
         for (index_t p = 0; p < playerCount; ++p) {
             std::vector<Move>& predicted = stateQueues[p];
-            advanceQueuePrediction(predicted, prevExec[p], curExec[p], h > 0);
+            advanceQueuePrediction(predicted, prevExec[p], curExec[p]);
 
-            const std::vector<Move>& rawActual = *actualPtrs[p];
-            const std::size_t actualLen = std::min<std::size_t>(
-                rawActual.size(), MAX_REPLAY_QUEUE_LENGTH);
+            const std::vector<Move>& actual = *actualPtrs[p];
+            const std::size_t actualLen = actual.size();
+            if (actualLen > MAX_REPLAY_QUEUE_LENGTH) return false;
 
             std::size_t common = 0;
             const std::size_t maxCommon = std::min(predicted.size(), actualLen);
             while (common < maxCommon &&
-                   movesEqual(predicted[common], rawActual[common])) {
+                   movesEqual(predicted[common], actual[common])) {
                 ++common;
             }
             if (common == predicted.size() && common == actualLen) continue;
@@ -558,7 +543,7 @@ inline bool writeMoveQueues(
                     predicted[common - 1].type == MoveType::MOVE_ARMY
                         ? std::optional<Coord>(predicted[common - 1].to)
                         : std::nullopt;
-                if (!writeChainedMoves(os, rawActual.data() + common, appendLen,
+                if (!writeChainedMoves(os, actual.data() + common, appendLen,
                                        compactCoords, prevTo)) {
                     return false;
                 }
@@ -566,15 +551,13 @@ inline bool writeMoveQueues(
                 const quint16 len = static_cast<quint16>(actualLen);
                 os << static_cast<quint32>(h)
                    << makeHeader(QueueDeltaOp::Replace) << len;
-                if (!writeChainedMoves(os, rawActual.data(), len, compactCoords,
+                if (!writeChainedMoves(os, actual.data(), len, compactCoords,
                                        std::nullopt)) {
                     return false;
                 }
             }
 
-            predicted.assign(
-                rawActual.begin(),
-                rawActual.begin() + static_cast<std::ptrdiff_t>(actualLen));
+            predicted = actual;
             ++opCount;
         }
         prevExec = curExec;
@@ -610,7 +593,7 @@ inline bool readMoveQueues(
     quint32 opsRead = 0;
     std::optional<PendingOp> pending;
     auto fetchNextOp = [&]() -> bool {
-        if (pending.has_value() || opsRead >= opCount) return true;
+        if (opsRead == opCount) return true;
         PendingOp op;
         ps >> op.halfTurn >> op.playerOp;
         if (ps.status() != QDataStream::Ok || op.halfTurn >= totalHalfTurns ||
@@ -626,10 +609,9 @@ inline bool readMoveQueues(
     }
 
     for (quint32 h = 0; h < totalHalfTurns; ++h) {
-        fillStepExecMoves(executedMoves[h], curExec);
+        fillStepMoves(executedMoves[h], curExec);
         for (index_t p = 0; p < playerCount; ++p) {
-            advanceQueuePrediction(stateQueues[p], prevExec[p], curExec[p],
-                                   h > 0);
+            advanceQueuePrediction(stateQueues[p], prevExec[p], curExec[p]);
         }
 
         index_t lastOpPlayer = -1;
@@ -882,6 +864,10 @@ inline bool saveReplay(const QString& filename, const ReplayData& replay,
     const bool includeChat = options.includeChat && replay.hasChat();
     const bool includeQueues =
         options.includeMoveQueues && replay.hasMoveQueues();
+    if (includeQueues &&
+        replay.halfTurnQueues.size() != replay.halfTurnMoves.size()) {
+        return detail::setReplayError(errMsg, "Incomplete replay move queues.");
+    }
     const quint32 flags =
         (includeChat ? detail::REPLAY_FLAG_HAS_CHAT : 0u) |
         (includeQueues ? detail::REPLAY_FLAG_HAS_MOVE_QUEUES : 0u);

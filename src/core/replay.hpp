@@ -23,7 +23,6 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <deque>
 #include <string>
 #include <utility>
@@ -111,10 +110,7 @@ struct ReplayData {
     std::vector<std::vector<ReplayPlayerQueueEntry>> halfTurnQueues;
 
     bool hasChat() const noexcept { return includesChat; }
-    bool hasMoveQueues() const noexcept {
-        return includesMoveQueues &&
-               halfTurnQueues.size() == halfTurnMoves.size();
-    }
+    bool hasMoveQueues() const noexcept { return includesMoveQueues; }
     turn_t totalHalfTurns() const noexcept {
         return static_cast<turn_t>(halfTurnMoves.size());
     }
@@ -125,11 +121,11 @@ struct ReplayData {
     /// Return a copy containing only the requested optional sections.
     ReplayData filtered(ReplaySaveOptions options) const {
         ReplayData copy = *this;
-        if (!options.includeChat || !copy.includesChat) {
+        if (!options.includeChat) {
             copy.includesChat = false;
             copy.chatMessages.clear();
         }
-        if (!options.includeMoveQueues || !copy.hasMoveQueues()) {
+        if (!options.includeMoveQueues) {
             copy.includesMoveQueues = false;
             copy.halfTurnQueues.clear();
         }
@@ -142,6 +138,13 @@ namespace detail {
 inline constexpr int MAX_REPLAY_BOARD_DIM = 512;
 inline constexpr int MAX_REPLAY_PLAYERS = 16;
 inline constexpr quint16 MAX_REPLAY_QUEUE_LENGTH = 4096u;
+
+/// Expand the sparse moves for a half-turn into one slot per player.
+inline void fillStepMoves(const std::vector<ReplayMoveEntry>& entries,
+                          auto& moves) {
+    std::ranges::fill(moves, Move{});
+    for (const auto& entry : entries) moves.at(entry.player) = entry.move;
+}
 
 inline bool setReplayError(QString& errMsg, const QString& msg) {
     errMsg = msg;
@@ -199,7 +202,7 @@ class ReplayRecorder {
    public:
     /// Begin recording immediately after `game.init()` succeeds.
     void begin(const BasicGame& game, ReplayMetadata metadata,
-               std::vector<ReplayPlayerKind> playerKinds = {},
+               const std::vector<ReplayPlayerKind>& playerKinds,
                bool recordChat = true, bool recordMoveQueues = true) {
         data_ = ReplayData{};
         pendingQueues_.clear();
@@ -216,21 +219,17 @@ class ReplayRecorder {
         data_.includesMoveQueues = recordMoveQueues;
 
         const index_t count = game.getPlayerCount();
-        data_.players.resize(static_cast<std::size_t>(count));
+        assert(playerKinds.size() == static_cast<std::size_t>(count));
+        data_.players.reserve(playerKinds.size());
         for (index_t i = 0; i < count; ++i) {
-            data_.players[i].name = game.getName(i);
-            data_.players[i].kind =
-                static_cast<std::size_t>(i) < playerKinds.size()
-                    ? playerKinds[i]
-                    : ReplayPlayerKind::Unknown;
+            data_.players.push_back({game.getName(i), playerKinds[i]});
         }
-        active_ = true;
     }
 
     /// Mark the start of `game.step()` and snapshot active players' move queues
     /// if queue recording is enabled.
     void recordBeforeStep(const BasicGame& game) {
-        assert(active_);
+        assert(isActive() && !inStep_);
         inStep_ = true;
         if (!data_.includesMoveQueues) return;
         pendingQueues_.clear();
@@ -239,19 +238,12 @@ class ReplayRecorder {
         for (index_t i = 0; i < count; ++i) {
             if (!game.isAlive(i)) continue;
             const std::deque<Move>& queue = game.getPlayerMoveQueue(i);
-            if (queue.empty()) continue;
-
             ReplayPlayerQueueEntry entry{i, {}};
             for (const Move& m : queue) {
-                if (entry.queue.size() >= detail::MAX_REPLAY_QUEUE_LENGTH) {
+                if (entry.queue.size() == detail::MAX_REPLAY_QUEUE_LENGTH)
                     break;
-                }
                 if (m.type == MoveType::MOVE_ARMY &&
-                    (!data_.initialBoard.isValidPos(m.from) ||
-                     !data_.initialBoard.isValidPos(m.to) ||
-                     std::abs(m.from.x - m.to.x) +
-                             std::abs(m.from.y - m.to.y) !=
-                         1)) {
+                    !data_.initialBoard.isValidStep(m.from, m.to)) {
                     continue;
                 }
                 entry.queue.push_back(m);
@@ -265,7 +257,7 @@ class ReplayRecorder {
     /// Commit the executed moves (and captured queues) immediately after
     /// `game.step()`.
     void recordAfterStep(const BasicGame& game) {
-        assert(active_);
+        assert(inStep_);
         inStep_ = false;
 
         const std::vector<Move>& executedMoves = game.getLastMoves();
@@ -280,7 +272,6 @@ class ReplayRecorder {
 
         if (data_.includesMoveQueues) {
             data_.halfTurnQueues.push_back(std::move(pendingQueues_));
-            pendingQueues_.clear();
         }
         // Invalidate any previously computed hash now that state has advanced.
         data_.metadata.finalStateHash = {};
@@ -289,7 +280,7 @@ class ReplayRecorder {
     /// Compute and store the SHA-256 final state hash right before saving or
     /// exporting (avoids hashing on every half-turn during live gameplay).
     void updateFinalStateHash(const GameState& state) {
-        assert(active_);
+        assert(isActive());
         data_.metadata.finalStateHash = computeStateHash(state);
     }
 
@@ -299,12 +290,11 @@ class ReplayRecorder {
 
     /// Hook for `BasicGame::setEventCallback`.
     void recordEvent(const GameEvent& event) {
-        assert(active_);
+        assert(isActive());
 
         if (const auto* text = std::get_if<GameMessageText>(&event.data)) {
             if (data_.includesChat && text->sender >= 0) {
-                turn_t halfTurn =
-                    (event.turn << 1) | (event.halfTurnPhase & 1u);
+                turn_t halfTurn = (event.turn << 1) | event.halfTurnPhase;
                 if (inStep_ && halfTurn == data_.totalHalfTurns()) {
                     ++halfTurn;
                 }
@@ -316,7 +306,7 @@ class ReplayRecorder {
         }
     }
 
-    bool isActive() const noexcept { return active_; }
+    bool isActive() const noexcept { return !data_.players.empty(); }
     const ReplayData& data() const noexcept { return data_; }
 
     /// Build a replay snapshot containing the selected optional sections.
@@ -327,7 +317,6 @@ class ReplayRecorder {
    private:
     ReplayData data_;
     std::vector<ReplayPlayerQueueEntry> pendingQueues_;
-    bool active_ = false;
     bool inStep_ = false;
 };
 
@@ -414,7 +403,7 @@ class ReplayEngine {
                     "Replay contains moves after the match has already ended.");
             }
             activeStep = h;
-            fillStepMoves(replay.halfTurnMoves[h]);
+            detail::fillStepMoves(replay.halfTurnMoves[h], stepBuffer_);
             sim.step(stepBuffer_, visionScratch_, onEvent);
             rankHistory_.push_back(sim.ranklist());
             if ((h + 1) % snapshotInterval_ == 0) {
@@ -546,18 +535,9 @@ class ReplayEngine {
     }
 
    private:
-    void fillStepMoves(const std::vector<ReplayMoveEntry>& entries) noexcept {
-        std::ranges::fill(stepBuffer_, Move{});
-        for (const ReplayMoveEntry& entry : entries) {
-            if (entry.player >= 0 &&
-                static_cast<std::size_t>(entry.player) < stepBuffer_.size()) {
-                stepBuffer_[entry.player] = entry.move;
-            }
-        }
-    }
-
     void advanceOneStep() {
-        fillStepMoves(data_.halfTurnMoves[currentHalfTurn_]);
+        detail::fillStepMoves(data_.halfTurnMoves.at(currentHalfTurn()),
+                              stepBuffer_);
         state_.step(stepBuffer_, visionScratch_);
         ++currentHalfTurn_;
     }

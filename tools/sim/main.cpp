@@ -8,7 +8,6 @@
  * Multi-threaded headless bot-vs-bot evaluation and replay recording.
  */
 
-#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -694,7 +693,6 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
     if (recordReplay) {
         ReplayMetadata meta{
             .appVersion = QStringLiteral(APP_VERSION_STRING),
-            .recordedAt = QDateTime::currentDateTimeUtc(),
             .mapTitle = options.customMapTitle,
             .mapAuthor = options.customMapAuthor,
             .initialSpeed = 1,

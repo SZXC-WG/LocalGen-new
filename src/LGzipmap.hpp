@@ -16,70 +16,91 @@
 
 #include "LGdef.hpp"
 
-inline long long extractSixBits(long long& x) {
-    long long res = x & 63;
-    x >>= 6;
-    return res;
-}
+std::string encodeMap() {
+    const size_t encodedSize =
+        4 + 10ULL * static_cast<size_t>(mapH) * static_cast<size_t>(mapW);
+    if (mapH < 1 || mapW < 1 || encodedSize >= LEN_ZIP) return {};
 
-void encodeMap() {
-    int p = 0, i, j;
-    if (4 + 10LL * mapH * mapW >= LEN_ZIP) return;  // would overflow strZip
-    long long k1 = mapH, k2 = mapW;
-    strZip[p++] = extractSixBits(k1) + CHAR_AD;
-    strZip[p++] = extractSixBits(k1) + CHAR_AD;
-    strZip[p++] = extractSixBits(k2) + CHAR_AD;
-    strZip[p++] = extractSixBits(k2) + CHAR_AD;
+    std::string encoded;
+    encoded.reserve(encodedSize);
+    encoded.push_back(static_cast<char>((mapH & 63) + CHAR_AD));
+    encoded.push_back(static_cast<char>(((mapH >> 6) & 63) + CHAR_AD));
+    encoded.push_back(static_cast<char>((mapW & 63) + CHAR_AD));
+    encoded.push_back(static_cast<char>(((mapW >> 6) & 63) + CHAR_AD));
 
-    for (i = 1; i <= mapH; i++)
-        for (j = 1; j <= mapW; j++) {
-            strZip[p++] = gameMap[i][j].player + CHAR_AD;
-            strZip[p] = (gameMap[i][j].type << 2) + (gameMap[i][j].lit << 1);
-            k1 = gameMap[i][j].army;
+    for (int i = 1; i <= mapH; ++i) {
+        for (int j = 1; j <= mapW; ++j) {
+            const Tile& tile = gameMap[i][j];
+            encoded.push_back(static_cast<char>(tile.player + CHAR_AD));
 
-            if (k1 < 0) {
-                k1 = -k1;
-                strZip[p++] += CHAR_AD + 1;
-            } else
-                strZip[p++] += CHAR_AD;
-
-            for (k2 = 1; k2 <= 8; k2++) strZip[p++] = extractSixBits(k1) + CHAR_AD;
+            unsigned long long army =
+                tile.army < 0 ? 0ULL - static_cast<unsigned long long>(tile.army)
+                              : static_cast<unsigned long long>(tile.army);
+            const int headerBits = (tile.type << 2) + (tile.lit << 1) +
+                                   static_cast<int>(tile.army < 0);
+            encoded.push_back(static_cast<char>(headerBits + CHAR_AD));
+            for (int digit = 0; digit < 8; ++digit) {
+                encoded.push_back(static_cast<char>((army & 63ULL) + CHAR_AD));
+                army >>= 6;
+            }
         }
-    strZip[p] = '\0';
+    }
+    return encoded;
 }
 
-void decodeMap() {
-    int i, j, k = 4;
-    int f, p = 0;
+bool decodeMap(std::string_view encoded) {
+    while (!encoded.empty() &&
+           (encoded.back() == '\r' || encoded.back() == '\n')) {
+        encoded.remove_suffix(1);
+    }
+    if (encoded.size() < 4) {
+        mapH = mapW = 0;
+        return false;
+    }
+    const auto digit = [&encoded](size_t index) {
+        return static_cast<unsigned char>(encoded[index]) - CHAR_AD;
+    };
+    if (digit(0) > 63 || digit(1) > 63 || digit(2) > 63 || digit(3) > 63) {
+        mapH = mapW = 0;
+        return false;
+    }
 
-    for (; strdeZip[p] != '\0'; p++) strdeZip[p] -= CHAR_AD;
-
-    const int decodedHeight = (strdeZip[1] << 6) + strdeZip[0];
-    const int decodedWidth = (strdeZip[3] << 6) + strdeZip[2];
+    const int decodedHeight = (digit(1) << 6) + digit(0);
+    const int decodedWidth = (digit(3) << 6) + digit(2);
     if (decodedHeight < 1 || decodedHeight > MAX_MAP_SIZE ||
         decodedWidth < 1 || decodedWidth > MAX_MAP_SIZE) {
         mapH = mapW = 0;
-        return;
+        return false;
     }
+    const size_t expectedSize =
+        4 + 10ULL * static_cast<size_t>(decodedHeight) *
+                static_cast<size_t>(decodedWidth);
+    if (encoded.size() != expectedSize) {
+        mapH = mapW = 0;
+        return false;
+    }
+
     mapH = decodedHeight;
     mapW = decodedWidth;
-
-    for (i = 1; i <= mapH; i++)
-        for (j = 1; j <= mapW; j++) {
-            gameMap[i][j].player = strdeZip[k++];
-            bool f = strdeZip[k] & 1;
-            strdeZip[k] >>= 1;
-            gameMap[i][j].lit = strdeZip[k] & 1;
-            strdeZip[k] >>= 1;
-            gameMap[i][j].type = strdeZip[k++];
-            gameMap[i][j].army = 0;
-
-            for (p = 7; p >= 0; p--)
-                gameMap[i][j].army =
-                    (gameMap[i][j].army << 6) + strdeZip[k + p];
-            k += 8;
-            gameMap[i][j].army = f ? (-gameMap[i][j].army) : gameMap[i][j].army;
+    size_t pos = 4;
+    for (int i = 1; i <= mapH; ++i) {
+        for (int j = 1; j <= mapW; ++j) {
+            Tile& tile = gameMap[i][j];
+            tile.player = digit(pos++);
+            int header = digit(pos++);
+            const bool negativeArmy = (header & 1) != 0;
+            header >>= 1;
+            tile.lit = (header & 1) != 0;
+            tile.type = header >> 1;
+            tile.army = 0;
+            for (int digitIndex = 7; digitIndex >= 0; --digitIndex) {
+                tile.army = (tile.army << 6) + digit(pos + digitIndex);
+            }
+            pos += 8;
+            if (negativeArmy) tile.army = -tile.army;
         }
+    }
+    return true;
 }
 
 #endif  // LGZIPMAP_HPP_

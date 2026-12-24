@@ -108,7 +108,8 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
     if (showBotNames) botlen = max(botlen, textwidth(L"BOT NAME"));
 
     enum Kind { NAME, ARMY, PLAIN, CITY, TOT, INC, AIH, BOT };
-    int columnKinds[8], columnWidths[8], columnCount = 0;
+    std::array<int, 8> columnKinds{}, columnWidths{};
+    int columnCount = 0;
     auto addCol = [&](int kind, int textW) {
         columnKinds[columnCount] = kind;
         columnWidths[columnCount] = textW + hpad;
@@ -133,7 +134,8 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
     const int totalH = rowHeight * (LGgame::playerCount + 1);
     const int radius = max(2, int(10 * min(zx, zy)));
 
-    int cx[8], run = left + hpad;
+    std::array<int, 8> cx{};
+    int run = left + hpad;
     for (int j = 0; j < columnCount; ++j) {
         cx[j] = run + columnWidths[j] / 2;
         run += columnWidths[j] + gap;
@@ -144,8 +146,9 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
     ege::setfillcolor(theme::panelHi);
     ege::bar(left, top + rowHeight - radius, left + totalW, top + rowHeight);
 
-    const wchar_t* titles[8] = {L"PLAYER", L"ARMY",   L"PLAIN", L"CITY",
-                                L"TOT",    L"INC",    L"AIH",   L"BOT NAME"};
+    const std::array<const wchar_t*, 8> titles = {
+        L"PLAYER", L"ARMY", L"PLAIN", L"CITY",
+        L"TOT",    L"INC",  L"AIH",   L"BOT NAME"};
     settextjustify(CENTER_TEXT, CENTER_TEXT);
     setcolor(theme::textMuted);
     for (int j = 0; j < columnCount; ++j)
@@ -307,16 +310,20 @@ inline void drawHudBar(const HudBar& hud) {
  * Incremental: each call draws only the segment added since the previous
  * call, using function-local state that is never reset.
  */
+inline double logCoordinate(double base, double value) {
+    if (value == -1) return -1;
+    if (value == 0) return 0;
+    return std::log(value) / std::log(base) + 1;
+}
+
 inline void printAnalysis() {
-#define _log(b, x) \
-    (((x) != -1) ? (((x) == 0) ? (0) : (log(x) / log(b) + 1)) : -1)
     static constexpr double lB = 1.00001;
     static int XTurn = 1, XTurnINC = 1;
     static int YMaxLand = 50;
     static int YMaxArmy = 1;
     static int YMaxCity = 1;
-    static double landX[64], landY[64], armyX[64], armyY[64], cityX[64],
-        cityY[64];
+    static std::array<double, 64> landX{}, landY{}, armyX{}, armyY{}, cityX{},
+        cityY{};
     static PIMAGE landI = newimage(600 * LGGraphics::windowData.zoomX,
                                    200 * LGGraphics::windowData.zoomY),
                   armyI = newimage(600 * LGGraphics::windowData.zoomX,
@@ -338,7 +345,8 @@ inline void printAnalysis() {
         long long upperLimit = 0;
         for (int i = LGgame::playerCount; i >= 1; --i)
             for (const auto& x : LGgame::gameStatistics[i])
-                upperLimit = max(upperLimit, (long long)x.totalLand());
+                upperLimit = max(upperLimit,
+                                 static_cast<long long>(x.totalLand()));
         return upperLimit;
     };
     static const auto ulArmy = [&]() -> long long {
@@ -353,8 +361,9 @@ inline void printAnalysis() {
             for (const auto& x : LGgame::gameStatistics[i])
                 upperLimit = max(
                     upperLimit,
-                    (long long)(x.city +
-                                x.plain / LGset::game::config.plainRate[LGset::game::config.gameMode]));
+                    static_cast<long long>(
+                        x.city + x.plain / LGset::game::config.plainRate
+                                                      [LGset::game::config.gameMode]));
         return upperLimit;
     };
     static const auto redrawLand = [&]() -> void {
@@ -371,9 +380,9 @@ inline void printAnalysis() {
                 long long a;
                 a = LGgame::gameStatistics[i][j].totalLand();
                 double nx =
-                    _log(lB, ct) * (graphRDX - 0) * 1.0 / _log(lB, XTurn);
+                    logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
                 double ny =
-                    _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxLand);
+                    logCoordinate(lB, a) * (graphRDY - 0) * 1.0 / logCoordinate(lB, YMaxLand);
                 if (nx - cx <= 1 && !(ny == 0 && cy != 0)) continue;
                 ege::ege_line(0 + cx, graphRDY - cy, 0 + nx, graphRDY - ny, landI);
                 cx = nx, cy = ny;
@@ -395,9 +404,9 @@ inline void printAnalysis() {
                 long long a;
                 a = LGgame::gameStatistics[i][j].army;
                 double nx =
-                    _log(lB, ct) * (graphRDX - 0) * 1.0 / _log(lB, XTurn);
+                    logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
                 double ny =
-                    _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxArmy);
+                    logCoordinate(lB, a) * (graphRDY - 0) * 1.0 / logCoordinate(lB, YMaxArmy);
                 if (nx - cx <= 1 && !(ny == 0 && cy != 0)) continue;
                 ege::ege_line(0 + cx, graphRDY - cy, 0 + nx, graphRDY - ny, armyI);
                 cx = nx, cy = ny;
@@ -420,9 +429,9 @@ inline void printAnalysis() {
                 a = LGgame::gameStatistics[i][j].city +
                     LGgame::gameStatistics[i][j].plain / LGset::game::config.plainRate[LGset::game::config.gameMode];
                 double nx =
-                    _log(lB, ct) * (graphRDX - 0) * 1.0 / _log(lB, XTurn);
+                    logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
                 double ny =
-                    _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxCity);
+                    logCoordinate(lB, a) * (graphRDY - 0) * 1.0 / logCoordinate(lB, YMaxCity);
                 if (nx - cx <= 1 && !(ny == 0 && cy != 0)) continue;
                 ege::ege_line(0 + cx, graphRDY - cy, 0 + nx, graphRDY - ny, cityI);
                 cx = nx, cy = ny;
@@ -458,8 +467,8 @@ inline void printAnalysis() {
             int ct = LGgame::curTurn;
             long long a;
             a = LGgame::gameStatistics[i].back().totalLand();
-            cx = _log(lB, ct) * (graphRDX - 0) * 1.0 / _log(lB, XTurn);
-            cy = _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxLand);
+            cx = logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
+            cy = logCoordinate(lB, a) * (graphRDY - 0) * 1.0 / logCoordinate(lB, YMaxLand);
             if (cx - landX[i] <= 1 && !(cy == 0 && landY[i] != 0)) continue;
             ege::ege_line(0 + landX[i], graphRDY - landY[i], 0 + cx, graphRDY - cy,
                  landI);
@@ -475,8 +484,8 @@ inline void printAnalysis() {
             int ct = LGgame::curTurn;
             long long a;
             a = LGgame::gameStatistics[i].back().army;
-            cx = _log(lB, ct) * (graphRDX - 0) * 1.0 / _log(lB, XTurn);
-            cy = _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxArmy);
+            cx = logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
+            cy = logCoordinate(lB, a) * (graphRDY - 0) * 1.0 / logCoordinate(lB, YMaxArmy);
             if (cx - armyX[i] <= 1 && !(cy == 0 && armyY[i] != 0)) continue;
             ege::ege_line(0 + armyX[i], graphRDY - armyY[i], 0 + cx, graphRDY - cy,
                  armyI);
@@ -493,8 +502,8 @@ inline void printAnalysis() {
             long long a;
             a = LGgame::gameStatistics[i].back().city +
                 LGgame::gameStatistics[i].back().plain / LGset::game::config.plainRate[LGset::game::config.gameMode];
-            cx = _log(lB, ct) * (graphRDX - 0) * 1.0 / _log(lB, XTurn);
-            cy = _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxCity);
+            cx = logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
+            cy = logCoordinate(lB, a) * (graphRDY - 0) * 1.0 / logCoordinate(lB, YMaxCity);
             if (cx - cityX[i] <= 1 && !(cy == 0 && cityY[i] != 0)) continue;
             ege::ege_line(0 + cityX[i], graphRDY - cityY[i], 0 + cx, graphRDY - cy,
                  cityI);
@@ -525,7 +534,6 @@ inline void printAnalysis() {
         setbkcolor(LGGraphics::bgColor);
         setbkcolor_f(LGGraphics::bgColor);
     }
-#undef _log
 }
 
 }  // namespace LGview

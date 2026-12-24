@@ -37,6 +37,8 @@
 #include <random>
 /** C++ time library **/
 #include <chrono>
+#include <charconv>
+#include <cmath>
 /** C++ STL **/
 #include <algorithm>
 #include <functional>
@@ -47,6 +49,7 @@
 #include <array>
 #include <deque>
 #include <map>
+#include <optional>
 #include <queue>
 #include <unordered_map>
 #include <vector>
@@ -117,66 +120,6 @@ using f64 = float64_t;
 using f128 = float128_t;
 #endif
 
-/* format strings */
-/* printf series */
-// signed decimal (d/i)
-#define Pd8 "%" PRId8
-#define Pd16 "%" PRId16
-#define Pd32 "%" PRId32
-#define Pd64 "%" PRId64
-#define Pi8 "%" PRId8
-#define Pi16 "%" PRId16
-#define Pi32 "%" PRId32
-#define Pi64 "%" PRId64
-// unsigned decimal (u)
-#define Pu8 "%" PRIu8
-#define Pu16 "%" PRIu16
-#define Pu32 "%" PRIu32
-#define Pu64 "%" PRIu64
-// octal (o)
-#define Po8 "%" PRIo8
-#define Po16 "%" PRIo16
-#define Po32 "%" PRIo32
-#define Po64 "%" PRIo64
-// hexadecimal (x)
-#define Px8 "%" PRIx8
-#define Px16 "%" PRIx16
-#define Px32 "%" PRIx32
-#define Px64 "%" PRIx64
-#define PX8 "%" PRIX8
-#define PX16 "%" PRIX16
-#define PX32 "%" PRIX32
-#define PX64 "%" PRIX64
-/* scanf series */
-// signed decimal (d/i)
-#define Sd8 "%" SCNd8
-#define Sd16 "%" SCNd16
-#define Sd32 "%" SCNd32
-#define Sd64 "%" SCNd64
-#define Si8 "%" SCNd8
-#define Si16 "%" SCNd16
-#define S32 "%" SCNd32
-#define Si64 "%" SCNd64
-// unsigned decimal (u)
-#define Su8 "%" SCNu8
-#define Su16 "%" SCNu16
-#define Su32 "%" SCNu32
-#define Su64 "%" SCNu64
-// octal (o)
-#define So8 "%" SCNo8
-#define So16 "%" SCNo16
-#define So32 "%" SCNo32
-#define So64 "%" SCNo64
-// hexadecimal (x)
-#define Sx8 "%" SCNx8
-#define Sx16 "%" SCNx16
-#define Sx32 "%" SCNx32
-#define Sx64 "%" SCNx64
-#define SX8 "%" SCNX8
-#define SX16 "%" SCNX16
-#define SX32 "%" SCNX32
-#define SX64 "%" SCNX64
-
 /**** constants ****/
 
 inline constexpr int dx[5] = {0, -1, 0, 1, 0};
@@ -195,26 +138,22 @@ constexpr int MAX_MAP_SIZE = 100;
 constexpr int MAX_GAME_SPEED = 1000;
 constexpr int MAX_REPLAY_TURNS = 1000000;
 
-const int CTHour = atoi(__TIME__);
-const int CTMin = atoi(&__TIME__[3]);
-const int CTSec = atoi(&__TIME__[6]);
-std::unordered_map<string, int> __MTON({
-    {"Jan"s, 1},
-    {"Feb"s, 2},
-    {"Mar"s, 3},
-    {"Apr"s, 4},
-    {"May"s, 5},
-    {"Jun"s, 6},
-    {"Jul"s, 7},
-    {"Aug"s, 8},
-    {"Sep"s, 9},
-    {"Oct"s, 10},
-    {"Nov"s, 11},
-    {"Dec"s, 12},
-});
-const int CTMonth = __MTON[string(__DATE__).substr(0, 3)];
-const int CTDay = atoi(&__DATE__[4]);
-const int CTYear = atoi(&__DATE__[7]);
+/// Parse an optional decimal integer, accepting surrounding ASCII whitespace.
+inline std::optional<int> parseInteger(std::string_view text) {
+    const auto isSpace = [](char ch) {
+        return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\v' ||
+               ch == '\f' || ch == '\r';
+    };
+    while (!text.empty() && isSpace(text.front())) text.remove_prefix(1);
+    while (!text.empty() && isSpace(text.back())) text.remove_suffix(1);
+    if (text.empty()) return std::nullopt;
+    int value = 0;
+    const auto* begin = text.data();
+    const auto* end = begin + text.size();
+    const auto [parsedEnd, error] = std::from_chars(begin, end, value);
+    if (error != std::errc{} || parsedEnd != end) return std::nullopt;
+    return value;
+}
 
 enum block_type_e {
     BLOCK_PLAIN = 0,
@@ -372,15 +311,6 @@ int mapH, mapW;               // height and width of map
 int blockWidth, blockHeight;  // block height and width when printing
 int mapCount;                   // count of imported maps
 
-char strZipStatus[LEN_ZIP];
-char strZip[LEN_ZIP];               // storing the zipped map
-char strdeZip[LEN_ZIP];             // storing the to-be-dezipped zipped map
-char strGameZip[LEN_ZIP << 2];      // storing the zipped game (deprecated)
-char strdeGameZip[LEN_ZIP << 2];    // storing the to-be-dezipped zipped game
-                                    // (deprecated)
-char strStatusZip[LEN_ZIP << 2];    // storing the zipped game status
-char strdeStatusZip[LEN_ZIP << 2];  // storing the to-be-dezipped game status
-
 std::vector<passS> passId[MAX_MAP_SIZE + 5][MAX_MAP_SIZE + 5];  // every block's passing info
 Coord lastTurnPositions[20];  // every player's last turn coordinate (in game)
 
@@ -460,10 +390,9 @@ void readMap(int mid);                // read map and copy to gameMap
 void printMap(int visibilityMask, Coord focusPosition);  // print the current gameMap
 void drawMapTypeOptions(int selectedType, int top);
 
-inline long long extractSixBits(long long& x);
 std::pair<long long, long long> binarySearch(long long curTurn);
-void encodeMap();    // zip map
-void decodeMap();  // dezip map
+std::string encodeMap();
+bool decodeMap(std::string_view encoded);
 
 bool initSock();  // initialize socket web
 
@@ -682,20 +611,18 @@ struct Movement {
 Movement decodeMove(std::span<const char> buf);
 struct ReplayRecorder {
     string Filename;
-    FILE* file = nullptr;
+    std::ofstream file;
     bool recording = false;  ///< false when the current game is not recorded
     ReplayRecorder(string Fname = replayFileName);
-    ~ReplayRecorder();
     void initReplay(string Fname = replayFileName);
     void newTurn();
     void newMove(Movement mov);
 } replayRecorder;
 string toDecimalString(int x);
-Tile readBlock(FILE* fp);
 int queueReplayMove(Movement mov);
 struct ReplayEngine {
     string Filename;
-    FILE* file = nullptr;
+    vector<char> replayData;
     int totalTurns = 0, replaySize = 0, curTurn = 0;
     vector<int> turnOffsets;  ///< file offset of each turn's leading '_' marker
     Tile startMap[MAX_MAP_SIZE + 5][MAX_MAP_SIZE + 5];

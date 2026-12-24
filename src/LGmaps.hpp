@@ -134,15 +134,15 @@ void printMap(int visibilityMask, Coord focusPosition) {
     setcolor(WHITE);
     int blockFontSize =
         std::min(std::max(int(0.375 * blockHeight /* from the site */),
-                          (int)(LGset::app::config.blockMinFontSize)),
-                 (int)(LGset::app::config.blockMaxFontSize));
+                          static_cast<int>(LGset::app::config.blockMinFontSize)),
+                 static_cast<int>(LGset::app::config.blockMaxFontSize));
     // setfont(20, 0, LGset::app::config.mainFontName.c_str());
     // xyprintf(5 * LGGraphics::windowData.zoomX, 800 *
     // LGGraphics::windowData.zoomY,
     //          "block font size: %d px\n", blockFontSize);
     setfont(-blockFontSize, 0, LGset::app::config.mainFontName.c_str());
     settextjustify(CENTER_TEXT, CENTER_TEXT);
-    PIMAGE npimg[14];
+    std::array<PIMAGE, 14> npimg{};
     for (int i = 1; i <= 13; ++i) {
         npimg[i] = newimage();
         images::copy(npimg[i], uiImages[i]);
@@ -415,7 +415,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
 void drawMapTypeOptions(int selectedType, int top) {
     static const color_t col = 0xffdcdcdc, plcol = 0xff3c3c3c,
                          selcol = theme::primary;
-    PIMAGE npimg[15];
+    std::array<PIMAGE, 15> npimg{};
     for (int i = 1; i <= 13; ++i) {
         npimg[i] = newimage();
         images::copy(npimg[i], uiImages[i]);
@@ -751,9 +751,10 @@ void initMaps() {
         mapInfo[mapCount].mapFile = s + ".lg";
         mapInfo[mapCount].author = author;
         std::ifstream lgFS(mapInfo[mapCount].mapFile);
-        lgFS.getline(strdeZip, sizeof strdeZip);
+        std::string encoded;
+        std::getline(lgFS, encoded);
         lgFS.close();
-        decodeMap();
+        if (!decodeMap(encoded)) continue;
         mapInfo[mapCount].height = mapH, mapInfo[mapCount].width = mapW;
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {
@@ -769,13 +770,10 @@ void initMaps() {
     }
 }
 void readMap(int mid) {
-    FILE* lgFP = fopen(mapInfo[mid].mapFile.c_str(), "r");
-    if (!lgFP) return;
-    if (fgets(strdeZip, sizeof strdeZip, lgFP)) {
-        strdeZip[strcspn(strdeZip, "\r\n")] = '\0';
-        decodeMap();
-    }
-    fclose(lgFP);
+    std::ifstream input(mapInfo[mid].mapFile, std::ios::binary);
+    if (!input) return;
+    std::string encoded;
+    if (std::getline(input, encoded)) decodeMap(encoded);
 }
 
 #undef ll  // long long

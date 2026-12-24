@@ -152,11 +152,12 @@ finishSelect:
         resizewindow(-1, -1);
         FullScreen(getHWnd());
         int w = getmaxx(), h = getmaxy();
-        windowData.zoomX = (double)(1.0 * (double)w / 1600.0);
-        windowData.zoomY = (double)(1.0 * (double)h / 900.0);
+        windowData.zoomX = static_cast<double>(w) / 1600.0;
+        windowData.zoomY = static_cast<double>(h) / 900.0;
     } else {
         windowData.zoomX = windowData.zoomY =
-            (double)windowWidths[selectedWindowSizeIndex] / 1600.0;
+            static_cast<double>(windowWidths[selectedWindowSizeIndex]) /
+            1600.0;
         int nScreenWidth, nScreenHeight;
         nScreenWidth = GetSystemMetrics(SM_CXSCREEN);
         nScreenHeight = GetSystemMetrics(SM_CYSCREEN);
@@ -195,9 +196,9 @@ void initname() {
     for (; is_run(); delay_fps(120)) {
         submitButton.detect().display();
         if (submitButton.status == 2) {
-            char s[100];
-            nameBox.gettext(sizeof(s), s);
-            username = s;
+            std::array<char, 100> s{};
+            nameBox.gettext(static_cast<int>(s.size()), s.data());
+            username = s.data();
             if (checkValidUsername(username))
                 return;
             else {
@@ -557,8 +558,8 @@ void testPage() {
         if (selectButton.status == 2) {
             //
         }
-        int width[13], irow[13], rowWidth[13], rowHeight[13], totRows = 0,
-                                                              begWid[13];
+        std::array<int, 13> width{}, irow{}, rowWidth{}, rowHeight{}, begWid{};
+        int totRows = 0;
         rowWidth[0] = 3000;
         for (int i = 1; i <= 12; ++i) {
             width[i] = 0;
@@ -1103,12 +1104,12 @@ void replayPage() {
             }
         }
         if (doJump) {
-            char s[101] = {};
-            jumpbox.gettext(sizeof(s) - 1, s);
-            int toTurn = atoi(s);
-            if (s[0] != '\0' && toTurn >= 0 &&
-                toTurn <= LGreplay::replayEngine.totalTurns)
-                LGreplay::replayEngine.seekTo(toTurn);
+            std::array<char, 101> s{};
+            jumpbox.gettext(static_cast<int>(s.size()) - 1, s.data());
+            if (const auto toTurn = parseInteger(s.data());
+                toTurn && *toTurn >= 0 &&
+                *toTurn <= LGreplay::replayEngine.totalTurns)
+                LGreplay::replayEngine.seekTo(*toTurn);
         }
         cleardevice();
         printMap(1048575, {-1, -1});
@@ -1244,14 +1245,14 @@ void createMapPage() {
                                 saveButton.detect().display();
                                 cancelButton.detect().display();
                                 if (saveButton.status == 2) {
-                                    char s[100];
-                                    savenameBox.gettext(sizeof(s), s);
-                                    string ss = s;
-                                    encodeMap();
-                                    freopen(("maps/" + ss + ".lg").c_str(), "w",
-                                            stdout);
-                                    printf("%s", strZip);
-                                    fclose(stdout);
+                                    std::array<char, 100> s{};
+                                    savenameBox.gettext(static_cast<int>(s.size()),
+                                                        s.data());
+                                    string ss = s.data();
+                                    std::ofstream output(
+                                        "maps/" + ss + ".lg",
+                                        std::ios::binary | std::ios::trunc);
+                                    output << encodeMap();
                                     saved = true;
                                     LGgame::inCreate = 0;
                                     return;
@@ -1283,21 +1284,21 @@ void createMapPage() {
                                 loadButton.detect().display();
                                 cancelButton.detect().display();
                                 if (loadButton.status == 2) {
-                                    char s[100];
-                                    savenameBox.gettext(sizeof(s), s);
-                                    string ss = s;
-                                    FILE* file;
-                                    file = fopen(("maps/" + ss + ".lg").c_str(),
-                                                 "r");
-                                    if (!file) {
+                                    std::array<char, 100> s{};
+                                    savenameBox.gettext(static_cast<int>(s.size()),
+                                                        s.data());
+                                    string ss = s.data();
+                                    std::ifstream input(
+                                        "maps/" + ss + ".lg", std::ios::binary);
+                                    if (!input) {
                                         LGnotice::toast(L"MAP NOT FOUND",
                                                         L"Map not found!", 3);
                                         LGnotice::paint();
                                         continue;
                                     }
-                                    fread(strdeZip, 1, LEN_ZIP, file);
-                                    decodeMap();
-                                    break;
+                                    std::string encoded;
+                                    std::getline(input, encoded);
+                                    if (decodeMap(encoded)) break;
                                 }
                                 if (cancelButton.status == 2) break;
                                 LGnotice::paint();
@@ -1458,9 +1459,9 @@ void createMapPage() {
             bar(screenWidth / 2 - zoomX(85), screenHeight - zoomY(110), screenWidth / 2 + zoomX(5),
                 screenHeight - zoomY(80));
             xyprintf(screenWidth / 2 - zoomX(40), screenHeight - zoomY(95), "City Strength:");
-            char s[10];
-            citynumBox.gettext(sizeof(s), s);
-            sscanf(s, "%d", &citynum);
+            std::array<char, 10> s{};
+            citynumBox.gettext(static_cast<int>(s.size()), s.data());
+            if (const auto value = parseInteger(s.data())) citynum = *value;
         } else
             citynumBox.visible(false);
         if (type == 4) {
@@ -1469,9 +1470,9 @@ void createMapPage() {
                 screenHeight - zoomY(80));
             xyprintf(screenWidth / 2 - zoomX(40), screenHeight - zoomY(95),
                      "Neutral Army Strength:");
-            char s[10];
-            plainnumBox.gettext(sizeof(s), s);
-            sscanf(s, "%d", &plainnum);
+            std::array<char, 10> s{};
+            plainnumBox.gettext(static_cast<int>(s.size()), s.data());
+            if (const auto value = parseInteger(s.data())) plainnum = *value;
         } else
             plainnumBox.visible(false);
         citynumBox.drawThemeBorder();
@@ -1581,32 +1582,31 @@ void doMapSelect() {
                 nextButton.detect(msg);
                 if (nextButton.status != 2) continue;
 
-                char hs[64] = {}, ws[64] = {}, ns[64] = {}, xs[64] = {};
-                heiinput.gettext(sizeof(hs), hs);
-                widinput.gettext(sizeof(ws), ws);
-                int nh, nw;
-                const bool hOK = sscanf(hs, "%d", &nh) == 1 && nh >= 1 &&
-                                 nh <= MAX_MAP_SIZE;
-                const bool wOK = sscanf(ws, "%d", &nw) == 1 && nw >= 1 &&
-                                 nw <= MAX_MAP_SIZE;
+                std::array<char, 64> hs{}, ws{}, ns{}, xs{};
+                heiinput.gettext(static_cast<int>(hs.size()), hs.data());
+                widinput.gettext(static_cast<int>(ws.size()), ws.data());
+                const auto nh = parseInteger(hs.data());
+                const auto nw = parseInteger(ws.data());
+                const bool hOK = nh && *nh >= 1 && *nh <= MAX_MAP_SIZE;
+                const bool wOK = nw && *nw >= 1 && *nw <= MAX_MAP_SIZE;
                 if (!hOK || !wOK) {
                     error = L"Height and width must be between 1 and 100.";
                 } else if (mapSelected == MAP_CITY_ID) {
-                    amninput.gettext(sizeof(ns), ns);
-                    amxinput.gettext(sizeof(xs), xs);
-                    int nmin, nmax;
-                    if (sscanf(ns, "%d", &nmin) != 1 ||
-                        sscanf(xs, "%d", &nmax) != 1) {
+                    amninput.gettext(static_cast<int>(ns.size()), ns.data());
+                    amxinput.gettext(static_cast<int>(xs.size()), xs.data());
+                    const auto nmin = parseInteger(ns.data());
+                    const auto nmax = parseInteger(xs.data());
+                    if (!nmin || !nmax) {
                         error = L"Army limits must be whole numbers.";
-                    } else if (nmin > nmax) {
+                    } else if (*nmin > *nmax) {
                         error = L"Minimum army cannot exceed maximum army.";
                     } else {
-                        height = nh, width = nw;
-                        armymin = nmin, armymax = nmax;
+                        height = *nh, width = *nw;
+                        armymin = *nmin, armymax = *nmax;
                         done = true;
                     }
                 } else {
-                    height = nh, width = nw;
+                    height = *nh, width = *nw;
                     done = true;
                 }
                 nextButton.status = 1;
@@ -1942,11 +1942,14 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
                 checkOA.status = 1;
             }
             if (speedSubmit.status == 2) {
-                char s[105];
-                speedBox.gettext(sizeof(s), s);
+                std::array<char, 105> s{};
+                speedBox.gettext(static_cast<int>(s.size()), s.data());
                 int t = optionGameSpeed;
-                int f = sscanf(s, "%d", &optionGameSpeed);
-                if (f != 1) optionGameSpeed = t;
+                const auto speed = parseInteger(s.data());
+                if (speed)
+                    optionGameSpeed = *speed;
+                else
+                    optionGameSpeed = t;
                 if (optionGameSpeed <= 0 || optionGameSpeed > MAX_GAME_SPEED)
                     optionGameSpeed = t;
                 speedSubmit.status = 1;

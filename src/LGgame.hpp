@@ -458,7 +458,6 @@ int runLocalGame() {
         LGgame::playerFocus[i] = LGgame::playerPositions[i] = LGgame::generalPositions[i];
     std::deque<Move> movement;
     LGgame::updateMap();
-    encodeMap();
     LGreplay::replayRecorder.initReplay();
     printMap(LGgame::cheatCode, LGgame::playerPositions[1]);
     LGgame::curTurn = 0;

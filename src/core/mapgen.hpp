@@ -22,6 +22,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <ranges>
 #include <span>
@@ -249,7 +250,7 @@ class MapGenerator {
             const int reach = flushBfs(1, kNearRadius);
             openPen_[start] = reach;
             maxReach = std::max(maxReach, reach);
-            for (int i = 0; i < reach; ++i) dist_[queue_[i]] = kInfDist;
+            for (int c : std::span{queue_}.first(reach)) dist_[c] = kInfDist;
         }
         for (int c : blanks_) {
             const int deg = openDegree(c);
@@ -408,9 +409,10 @@ class MapGenerator {
             repelSum += pairPotential(reg.nnDist, targetDist);
         }
         assert(totalNear > 0);
-        auto spread = [&](int Region::* f) noexcept {
-            const auto [lo, hi] = std::ranges::minmax(regions_, {}, f);
-            return static_cast<double>(hi.*f - lo.*f);
+        const auto spread = [this](auto field) noexcept {
+            const auto [lo, hi] =
+                std::ranges::minmax(regions_ | std::views::transform(field));
+            return static_cast<double>(hi - lo);
         };
         return openCost + 120.0 * repelSum / spawnCount_ +
                40.0 * spread(&Region::nnDist) / targetDist +
@@ -496,36 +498,38 @@ class MapGenerator {
 
         // Interleave frontier picks (4*f) with player-region picks ((2*k+1)*S).
         const int frontier = fairBuckets && spawnCount_ > 1 ? spawnCount_ : 0;
-        const int n = static_cast<int>(border.size());
+        const auto begin = border.cbegin(), end = border.cend();
         const auto buckets = std::views::iota(0, frontier + 1);
-        std::vector<int> placedIn(frontier + 1, 0), cur(frontier + 1);
+        std::vector<int> placedIn(frontier + 1, 0);
+        std::vector cur(frontier + 1, begin);
         auto bucketOf = [&](const BorderTile& t) noexcept {
             return frontier && t.owner >= 0 ? t.owner : frontier;
         };
 
         for (int pass = 0, placed = 0; pass < 2 && placed < targetCount;
              ++pass) {
-            std::ranges::fill(cur, 0);
+            if (pass) std::ranges::fill(cur, begin);
             while (placed < targetCount) {
                 for (int b : buckets) {
-                    int& i = cur[b];
-                    while (i < n && (bucketOf(border[i]) != b ||
-                                     grid_[border[i].cell] != TILE_MOUNTAIN ||
-                                     (!pass && hasNeighbor(border[i].cell, type,
-                                                           diagClump)))) {
-                        ++i;
-                    }
+                    const auto eligible = [&](const BorderTile& t) noexcept {
+                        return bucketOf(t) == b &&
+                               grid_[t.cell] == TILE_MOUNTAIN &&
+                               (pass != 0 ||
+                                !hasNeighbor(t.cell, type, diagClump));
+                    };
+                    cur[b] = std::ranges::find_if(cur[b], end, eligible);
                 }
                 const int b = std::ranges::min(buckets, {}, [&](int b) {
                     const long long q =
-                        cur[b] == n     ? std::numeric_limits<long long>::max()
+                        cur[b] == end   ? std::numeric_limits<long long>::max()
                         : !frontier     ? 0
                         : b == frontier ? 4LL * placedIn[b]
                                         : (2LL * placedIn[b] + 1) * frontier;
                     return std::pair{q, cur[b]};
                 });
-                if (cur[b] == n) break;
-                grid_[border[cur[b]++].cell] = type;
+                if (cur[b] == end) break;
+                grid_[cur[b]->cell] = type;
+                ++cur[b];
                 ++placedIn[b];
                 ++placed;
             }
@@ -557,10 +561,13 @@ class MapGenerator {
         // Prefer tiles not immediately adjacent to spawns (dist >= 2).
         const auto near = std::ranges::partition(
             blanks_, [this](int c) noexcept { return dist_[c] >= 2; });
-        decorRng_.shuffle(std::span(blanks_.begin(), near.begin()));
-        if (swampCount > near.begin() - blanks_.begin())
-            decorRng_.shuffle(near);
-        for (int i = 0; i < swampCount; ++i) grid_[blanks_[i]] = TILE_SWAMP;
+        const auto far = std::span{blanks_.begin(), near.begin()};
+
+        decorRng_.shuffle(far);
+        if (swampCount > std::ssize(far)) decorRng_.shuffle(near);
+
+        for (int c : std::span{blanks_}.first(swampCount))
+            grid_[c] = TILE_SWAMP;
     }
 
     // ---- 4. Board Materialization -------------------------------------------

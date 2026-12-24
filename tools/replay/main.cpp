@@ -38,10 +38,11 @@ constexpr std::array<std::string_view, 1> kReplayExtensions = {".lgr"};
 
 const char* playerKindLabel(ReplayPlayerKind kind) noexcept {
     switch (kind) {
-        case ReplayPlayerKind::Human: return "Human";
-        case ReplayPlayerKind::Bot:   return "Bot";
-        default:                      return "Unknown";
+        case ReplayPlayerKind::Human:   return "Human";
+        case ReplayPlayerKind::Bot:     return "Bot";
+        case ReplayPlayerKind::Unknown: return "Unknown";
     }
+    qFatal("Invalid replay player kind");
 }
 
 std::string formatHex(const ReplayStateHash& bytes) {
@@ -53,8 +54,7 @@ std::string formatHex(const ReplayStateHash& bytes) {
 
 std::string formatWinner(const ReplayHeaderInfo& header) {
     const index_t w = header.metadata.winner;
-    if (w < 0 || static_cast<std::size_t>(w) >= header.players.size())
-        return "None";
+    if (w == -1) return "None";
     return "#" + std::to_string(w) + " " + header.players[w].name;
 }
 
@@ -264,13 +264,15 @@ int runPlayCommand(const QStringList& args) {
         return parser.usageError(args[0], "--start exceeds the replay length.");
     }
     engine.seekTo(start);
-    if (pov >= 0 && !engine.isAlive(pov)) {
+    if (pov >= engine.data().playerCount() ||
+        (pov >= 0 && !engine.isAlive(pov))) {
         return parser.usageError(
             args[0],
             "--pov must select a living player at the starting half-turn.");
     }
-    if (speed == 0) speed = engine.data().metadata.initialSpeed;
-    return playReplay(engine, std::clamp(speed, 0.5, 64.0), paused, pov);
+    if (speed == 0)
+        speed = std::min<double>(engine.data().metadata.initialSpeed, 64.0);
+    return playReplay(engine, speed, paused, pov);
 }
 
 }  // namespace

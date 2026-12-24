@@ -94,11 +94,9 @@ void analyzeConnectivity(const Board& board,
 
     if (spawnCoords.size() >= 2) {
         const int firstComp = component[idxOf(spawnCoords[0])];
-        s.spawnsConnected =
-            firstComp >= 0 &&
-            std::ranges::all_of(spawnCoords, [&](Coord p) noexcept {
-                return component[idxOf(p)] == firstComp;
-            });
+        s.spawnsConnected = std::ranges::all_of(
+            spawnCoords,
+            [&](Coord p) noexcept { return component[idxOf(p)] == firstComp; });
     }
 }
 
@@ -107,7 +105,6 @@ BoardAnalysis analyzeBoard(const Board& board) {
     s.width = board.getWidth();
     s.height = board.getHeight();
     s.totalTiles = s.width * s.height;
-    if (s.width <= 0 || s.height <= 0) return s;
 
     std::vector<Coord> spawnCoords;
     board.forEachTile([&](Coord pos, const Tile& tile) {
@@ -151,9 +148,8 @@ BoardAnalysis analyzeBoard(const Board& board) {
 // ---- Info, Validation & Metadata Helpers ------------------------------------
 
 QString formatTeamLabel(unsigned team) {
-    return (team >= 1 && team <= 26)
-               ? QString(QChar(static_cast<char16_t>('A' + team - 1)))
-               : QStringLiteral("#%1").arg(team);
+    return team <= 26 ? QString(QChar(static_cast<char16_t>('A' + team - 1)))
+                      : QStringLiteral("#%1").arg(team);
 }
 
 void printSingleMapInfo(const QString& path, const QString& format,
@@ -234,7 +230,7 @@ void validateMap(const MapDocument& doc, const QString& format, int players,
         errors.push_back("not enough spawn or blank tiles for " +
                          std::to_string(players) + " players (available: " +
                          std::to_string(s.spawns + s.blankTiles) + ")");
-    if (s.spawns >= 2 && !s.spawnsConnected)
+    if (!s.spawnsConnected)
         errors.push_back("explicit spawn points are not mutually reachable");
 
     if (format == u"lgmp" && doc.metadata.title.trimmed().isEmpty())

@@ -19,6 +19,7 @@
 #include <QStringList>
 #include <algorithm>
 #include <atomic>
+#include <cassert>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -188,13 +189,13 @@ struct BotStats {
     }
 
     std::optional<double> avgWinSteps() const noexcept {
-        if (decisiveWins <= 0) return std::nullopt;
+        if (decisiveWins == 0) return std::nullopt;
         return static_cast<double>(totalDecisiveWinSteps) /
                static_cast<double>(decisiveWins);
     }
 
     std::optional<double> avgLatencyUs() const noexcept {
-        if (totalLatencyCalls <= 0) return std::nullopt;
+        if (totalLatencyCalls == 0) return std::nullopt;
         return totalLatencyMicroseconds /
                static_cast<double>(totalLatencyCalls);
     }
@@ -235,19 +236,15 @@ struct MatchSummary {
     double elapsedSeconds = 0.0;
 
     double decisiveRate() const noexcept {
-        return totalGames > 0 ? static_cast<double>(decisiveGames) /
-                                    static_cast<double>(totalGames)
-                              : 0.0;
+        return static_cast<double>(decisiveGames) / totalGames;
     }
 
     double avgSteps() const noexcept {
-        return totalGames > 0 ? static_cast<double>(totalSteps) /
-                                    static_cast<double>(totalGames)
-                              : 0.0;
+        return static_cast<double>(totalSteps) / totalGames;
     }
 
     std::optional<double> avgDecisiveSteps() const noexcept {
-        if (decisiveGames <= 0) return std::nullopt;
+        if (decisiveGames == 0) return std::nullopt;
         return static_cast<double>(totalDecisiveSteps) /
                static_cast<double>(decisiveGames);
     }
@@ -256,7 +253,7 @@ struct MatchSummary {
 // ---- Summary Table ----------------------------------------------------------
 
 std::string formatPercent(double value) {
-    return formatFixed(std::clamp(value, 0.0, 1.0) * 100.0) + '%';
+    return formatFixed(value * 100.0) + '%';
 }
 
 std::string formatSignedElo(double value) {
@@ -297,10 +294,10 @@ std::vector<std::optional<ConfidenceInterval>> computeWinRateCIs(
 
 MatchSummary summarizeMatch(const std::vector<GameResult>& results,
                             double elapsedSeconds) noexcept {
+    assert(!results.empty());
     MatchSummary s;
     s.totalGames = static_cast<int>(results.size());
     s.elapsedSeconds = elapsedSeconds;
-    if (results.empty()) return s;
 
     s.minSteps = results.front().steps;
     s.maxSteps = results.front().steps;
@@ -520,8 +517,7 @@ QJsonObject buildMatchJson(
             cleanDouble(static_cast<double>(st.totalLand) / games);
         botObj[QStringLiteral("avgWinSteps")] = optDoubleJson(st.avgWinSteps());
         botObj[QStringLiteral("avgLatencyUs")] =
-            options.measureLatency ? optDoubleJson(st.avgLatencyUs())
-                                   : QJsonValue(QJsonValue::Null);
+            optDoubleJson(st.avgLatencyUs());
         botsArr.append(botObj);
     }
 
@@ -548,8 +544,7 @@ QJsonObject buildMatchJson(
             pObj[QStringLiteral("army")] = static_cast<qint64>(pr.army);
             pObj[QStringLiteral("land")] = static_cast<int>(pr.land);
             pObj[QStringLiteral("avgLatencyUs")] =
-                options.measureLatency ? optDoubleJson(pr.avgLatencyUs)
-                                       : QJsonValue(QJsonValue::Null);
+                optDoubleJson(pr.avgLatencyUs);
             playersArr.append(pObj);
         }
 
@@ -768,10 +763,7 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
                 players[static_cast<std::size_t>(item.player)]);
             st.totalLatencyMicroseconds += timed->totalMicroseconds();
             st.totalLatencyCalls += timed->callCount();
-            if (timed->callCount() > 0) {
-                pr.avgLatencyUs = timed->totalMicroseconds() /
-                                  static_cast<double>(timed->callCount());
-            }
+            pr.avgLatencyUs = st.avgLatencyUs();
         }
         result.players.push_back(pr);
     }

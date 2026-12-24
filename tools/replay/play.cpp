@@ -6,6 +6,7 @@
 #include <QString>
 #include <QTextBoundaryFinder>
 #include <algorithm>
+#include <cassert>
 #include <chrono>
 #include <cstdint>
 #include <iostream>
@@ -69,7 +70,7 @@ const char* playerStyle(index_t id, bool alternate = false) {
         {180, 58, 95},   {248, 237, 239}, {80, 24, 25},   {141, 54, 55},
         {255, 240, 242}, {210, 88, 124},  {48, 29, 22},   {186, 64, 58},
     };
-    if (id < 0 || id >= ssize(teams)) return kDim;
+    assert(id >= 0 && id < ssize(teams));
     return teams[id].shade[alternate].c_str();
 }
 
@@ -393,7 +394,7 @@ string controls(int width, bool playing, bool end, bool cropped, bool events) {
     if (events) hint("P/N", "Event");
     hint("L", "Classic");
     hint("Home/End", "Jump");
-    return bar + string(std::max(0, width), ' ') + kBrand + tail;
+    return bar + string(width, ' ') + kBrand + tail;
 }
 
 struct MapKey {

@@ -21,6 +21,7 @@
 #include <QStringList>
 #include <QStringView>
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -127,7 +128,8 @@ inline void printAsciiTable(const std::vector<TableColumn>& columns,
     for (std::size_t i = 0; i < columns.size(); ++i)
         widths[i] = detail::displayWidth(columns[i].header);
     for (const TableRow& row : rows) {
-        for (std::size_t i = 0; i < row.size() && i < widths.size(); ++i)
+        assert(row.size() == columns.size());
+        for (std::size_t i = 0; i < row.size(); ++i)
             widths[i] = std::max(widths[i], detail::displayWidth(row[i]));
     }
 
@@ -140,7 +142,7 @@ inline void printAsciiTable(const std::vector<TableColumn>& columns,
     auto printCell = [&](std::string_view text, std::size_t col,
                          bool forceLeft) {
         const std::size_t cw = detail::displayWidth(text);
-        const std::string pad(widths[col] > cw ? widths[col] - cw : 0, ' ');
+        const std::string pad(widths[col] - cw, ' ');
         const bool left = forceLeft || columns[col].align == TableAlign::Left;
         std::cout << ' ';
         if (left)
@@ -158,7 +160,7 @@ inline void printAsciiTable(const std::vector<TableColumn>& columns,
     printDivider();
     for (const TableRow& row : rows) {
         std::cout << '|';
-        for (std::size_t i = 0; i < row.size() && i < columns.size(); ++i)
+        for (std::size_t i = 0; i < row.size(); ++i)
             printCell(row[i], i, false);
         std::cout << '\n';
     }
@@ -415,8 +417,7 @@ inline bool collectInputFiles(const QStringList& inputs,
                               bool recursive, QStringList& outFiles,
                               std::string& errorMessage) {
     auto hasAllowedExt = [&](const QString& p) {
-        return allowedExts.empty() ||
-               std::ranges::find(allowedExts, lowerExt(p)) != allowedExts.end();
+        return std::ranges::find(allowedExts, lowerExt(p)) != allowedExts.end();
     };
 
     for (const QString& rawInput : inputs) {

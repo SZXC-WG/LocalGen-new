@@ -138,13 +138,9 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
 
     if (config.showAnalysis) {
         std::vector<QColor> colors;
-        std::vector<QString> playerNames;
-        for (index_t i = 0; i < game->getPlayerCount(); ++i) {
+        for (index_t i = 0; i < game->getPlayerCount(); ++i)
             colors.push_back(game_display::playerColor(i));
-            playerNames.push_back(QString::fromStdString(game->getName(i)));
-        }
-        analysisChartWidget = new AnalysisChartWidget(
-            this, game->getPlayerCount(), colors, playerNames);
+        analysisChartWidget = new AnalysisChartWidget(this, colors);
     }
 
     setupPostGameBar();
@@ -234,9 +230,9 @@ void LocalGameWindow::updateLeaderboard(const std::vector<RankItem>& rank) {
 }
 
 void LocalGameWindow::positionFloatingWidgets() {
-    game_display::positionFloatingHud(
-        {size(), turnBadge, postGameBar, leaderboardWidget, chatBox,
-         analysisChartWidget, true, analysisChartWidget != nullptr});
+    game_display::positionFloatingHud({size(), *turnBadge, *postGameBar,
+                                       *leaderboardWidget, *chatBox,
+                                       analysisChartWidget});
 }
 
 void LocalGameWindow::setupPostGameBar() {

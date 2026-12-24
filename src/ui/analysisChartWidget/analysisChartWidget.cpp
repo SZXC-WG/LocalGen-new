@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <functional>
 
 #include "../utils/darkWidgets.hpp"
 
@@ -28,8 +27,7 @@ namespace {
 constexpr double kSmoothingAlpha = 0.65;
 
 double niceTickStep(double range, int targetTicks) {
-    if (range <= 0.0) return 1.0;
-    const double rough = range / std::max(1, targetTicks);
+    const double rough = range / targetTicks;
     const double exp10 = std::pow(10.0, std::floor(std::log10(rough)));
     const double frac = rough / exp10;
     double nice = 1.0;
@@ -75,39 +73,16 @@ QString formatLogTick(int decade) {
 
 class AnalysisChartCanvas : public QWidget {
    public:
-    AnalysisChartCanvas(size_t playerCount,
-                        const std::vector<QColor>& playerColors,
-                        const std::vector<QString>& playerNames,
-                        QWidget* parent = nullptr)
-        : QWidget(parent),
+    AnalysisChartCanvas(AnalysisChartWidget& chart,
+                        const std::vector<QColor>& playerColors)
+        : QWidget(&chart),
+          chart_(chart),
           titleFont_("Quicksand", 10, QFont::Bold),
           axisTitleFont_("Quicksand", 9, QFont::DemiBold),
           tickFont_("Quicksand", 8, QFont::Medium) {
         setFocusPolicy(Qt::NoFocus);
         setMouseTracking(true);
-        reset(playerCount, playerColors, playerNames);
-    }
-
-    void reset(size_t playerCount, const std::vector<QColor>& playerColors,
-               const std::vector<QString>& playerNames) {
-        series_.clear();
-        series_.resize(playerCount);
-        for (size_t i = 0; i < playerCount; ++i) {
-            if (i < playerColors.size()) series_[i].color = playerColors[i];
-            if (i < playerNames.size()) series_[i].name = playerNames[i];
-        }
-        sampleCount_ = 0;
-        armyMax_ = 0;
-        landMax_ = 0;
-        currentStep_ = -1;
-        hoverStep_ = -1;
-        dragging_ = false;
-        lastEmittedStep_ = -1;
-        invalidateCache();
-    }
-
-    void setSeekCallback(std::function<void(int)> cb) {
-        seekCallback_ = std::move(cb);
+        loadHistory(playerColors, {});
     }
 
     void setMode(bool showLand, bool useLog) {
@@ -118,49 +93,35 @@ class AnalysisChartCanvas : public QWidget {
     }
 
     void updateAnalysis(const std::vector<RankItem>& rank) {
-        for (const RankItem& item : rank) {
-            const size_t player = static_cast<size_t>(item.player);
-            if (player >= series_.size()) continue;
-            appendSmoothedSample(series_[player],
-                                 static_cast<double>(item.army),
-                                 static_cast<double>(item.land));
-            armyMax_ = std::max(armyMax_, item.army);
-            landMax_ = std::max(landMax_, item.land);
-        }
-        ++sampleCount_;
+        appendRank(rank);
         invalidateCache();
     }
 
-    void loadHistory(const std::vector<std::vector<RankItem>>& history) {
+    void loadHistory(const std::vector<QColor>& playerColors,
+                     const std::vector<std::vector<RankItem>>& history) {
         sampleCount_ = 0;
         armyMax_ = 0;
         landMax_ = 0;
-        for (PlayerSeries& s : series_) {
-            s.linearArmy.clear();
-            s.linearLand.clear();
-            s.log10Army.clear();
-            s.log10Land.clear();
+        currentStep_ = -1;
+        hoverStep_ = -1;
+        dragging_ = false;
+        lastEmittedStep_ = -1;
+        series_.clear();
+        series_.reserve(playerColors.size());
+        for (const QColor& color : playerColors) {
+            auto& s = series_.emplace_back();
+            s.color = color;
             s.linearArmy.reserve(history.size());
             s.linearLand.reserve(history.size());
             s.log10Army.reserve(history.size());
             s.log10Land.reserve(history.size());
         }
-        for (const auto& rank : history) {
-            for (const RankItem& item : rank) {
-                const size_t player = static_cast<size_t>(item.player);
-                if (player >= series_.size()) continue;
-                appendSmoothedSample(series_[player],
-                                     static_cast<double>(item.army),
-                                     static_cast<double>(item.land));
-                armyMax_ = std::max(armyMax_, item.army);
-                landMax_ = std::max(landMax_, item.land);
-            }
-            ++sampleCount_;
-        }
+        for (const auto& rank : history) appendRank(rank);
         invalidateCache();
     }
 
     void setCurrentStep(int step) {
+        Q_ASSERT(step >= 0 && step < sampleCount_);
         if (currentStep_ == step) return;
         currentStep_ = step;
         update();  // Blits cached static pixmap + 1 vertical cursor line
@@ -231,8 +192,7 @@ class AnalysisChartCanvas : public QWidget {
 
     void paintEvent(QPaintEvent*) override {
         const qreal dpr = devicePixelRatioF();
-        if (cacheDirty_ || staticCache_.isNull() ||
-            cacheLogicalSize_ != size() || !qFuzzyCompare(cacheDpr_, dpr)) {
+        if (cacheDirty_ || !qFuzzyCompare(cacheDpr_, dpr)) {
             rebuildStaticCache(dpr);
         }
 
@@ -252,9 +212,7 @@ class AnalysisChartCanvas : public QWidget {
 
         // Current replay step cursor line
         if (currentStep_ >= 0) {
-            const int clamped =
-                std::clamp(currentStep_, 0, std::max(0, sampleCount_ - 1));
-            const qreal cx = xForStep(clamped);
+            const qreal cx = xForStep(currentStep_);
             QPen cursorPen(QColor(240, 244, 248, 210), 1.5, Qt::DashLine);
             painter.setPen(cursorPen);
             painter.drawLine(QPointF(cx, plotRect_.top()),
@@ -270,12 +228,23 @@ class AnalysisChartCanvas : public QWidget {
    private:
     struct PlayerSeries {
         QColor color;
-        QString name;
         std::vector<double> linearArmy;
         std::vector<double> linearLand;
         std::vector<double> log10Army;
         std::vector<double> log10Land;
     };
+
+    void appendRank(const std::vector<RankItem>& rank) {
+        Q_ASSERT(rank.size() == series_.size());
+        for (const RankItem& item : rank) {
+            appendSmoothedSample(series_.at(item.player),
+                                 static_cast<double>(item.army),
+                                 static_cast<double>(item.land));
+            armyMax_ = std::max(armyMax_, item.army);
+            landMax_ = std::max(landMax_, item.land);
+        }
+        ++sampleCount_;
+    }
 
     static void appendSmoothedSample(PlayerSeries& s, double rawArmy,
                                      double rawLand) {
@@ -322,13 +291,11 @@ class AnalysisChartCanvas : public QWidget {
     qreal xForStep(int step) const noexcept {
         const double maxStep =
             static_cast<double>(std::max(1, sampleCount_ - 1));
-        const double ratio =
-            std::clamp(static_cast<double>(step) / maxStep, 0.0, 1.0);
+        const double ratio = step / maxStep;
         return plotRect_.left() + ratio * plotRect_.width();
     }
 
     int stepForX(qreal x) const noexcept {
-        if (sampleCount_ <= 1 || plotRect_.width() <= 0.0) return 0;
         const double ratio =
             std::clamp((x - plotRect_.left()) / plotRect_.width(), 0.0, 1.0);
         return static_cast<int>(std::lround(ratio * (sampleCount_ - 1)));
@@ -338,18 +305,17 @@ class AnalysisChartCanvas : public QWidget {
         const int target = stepForX(x);
         if (target == lastEmittedStep_) return;
         lastEmittedStep_ = target;
-        if (seekCallback_) seekCallback_(target);
+        emit chart_.stepSeekRequested(target);
     }
 
     void rebuildStaticCache(qreal dpr) {
         cacheDirty_ = false;
-        cacheLogicalSize_ = size();
         cacheDpr_ = dpr;
 
         const int w = std::max(1, width());
         const int h = std::max(1, height());
-        const int physW = std::max(1, static_cast<int>(std::ceil(w * dpr)));
-        const int physH = std::max(1, static_cast<int>(std::ceil(h * dpr)));
+        const int physW = static_cast<int>(std::ceil(w * dpr));
+        const int physH = static_cast<int>(std::ceil(h * dpr));
 
         staticCache_ = QPixmap(physW, physH);
         staticCache_.setDevicePixelRatio(dpr);
@@ -368,16 +334,13 @@ class AnalysisChartCanvas : public QWidget {
         // Compute Y scale ticks
         const double rawMax =
             static_cast<double>(showLand_ ? landMax_ : armyMax_);
-        double yMin = 0.0;
-        double yMax = 1.0;
+        double yMax;
         std::vector<std::pair<double, QString>> yTicks;
         std::vector<double> yMinorGridVals;
 
         if (useLog_) {
-            yMin = 0.0;
-            const int maxDecade = std::max(
-                1, static_cast<int>(
-                       std::ceil(std::log10(std::max(10.0, rawMax * 1.08)))));
+            const int maxDecade = static_cast<int>(
+                std::ceil(std::log10(std::max(10.0, rawMax * 1.08))));
             yMax = static_cast<double>(maxDecade);
             for (int d = 0; d <= maxDecade; ++d) {
                 yTicks.emplace_back(static_cast<double>(d), formatLogTick(d));
@@ -391,7 +354,7 @@ class AnalysisChartCanvas : public QWidget {
             const double padded =
                 rawMax <= 1.0 ? 1.0 : rawMax + std::max(1.0, rawMax * 0.08);
             const double step = niceTickStep(padded, 5);
-            yMax = std::max(1.0, std::ceil(padded / step) * step);
+            yMax = std::ceil(padded / step) * step;
             for (double v = 0.0; v <= yMax + step * 0.001; v += step) {
                 yTicks.emplace_back(v, formatAxisValue(v));
             }
@@ -421,8 +384,7 @@ class AnalysisChartCanvas : public QWidget {
                 .arg(showLand_ ? "Land" : "Army", useLog_ ? "Log" : "Linear"));
 
         auto yToPx = [&](double val) -> qreal {
-            const double ratio = std::clamp(
-                (val - yMin) / std::max(1e-9, yMax - yMin), 0.0, 1.0);
+            const double ratio = std::clamp(val / yMax, 0.0, 1.0);
             return plotRect_.bottom() - ratio * plotRect_.height();
         };
 
@@ -485,8 +447,7 @@ class AnalysisChartCanvas : public QWidget {
         painter.save();
         painter.setClipRect(plotRect_.adjusted(-1.0, -2.0, 1.0, 2.0));
 
-        const int maxBuckets =
-            std::max(1, static_cast<int>(std::ceil(plotRect_.width())));
+        const int maxBuckets = static_cast<int>(std::ceil(plotRect_.width()));
         QPolygonF poly;
         poly.reserve(std::min(sampleCount_, maxBuckets * 2 + 2));
 
@@ -494,7 +455,7 @@ class AnalysisChartCanvas : public QWidget {
             const std::vector<double>& vals =
                 seriesForMode(s, showLand_, useLog_);
             const int n = static_cast<int>(vals.size());
-            if (n <= 0) continue;
+            Q_ASSERT(n == sampleCount_);
 
             if (n == 1) {
                 painter.setPen(Qt::NoPen);
@@ -519,7 +480,6 @@ class AnalysisChartCanvas : public QWidget {
                         (static_cast<int64_t>(b) * n) / maxBuckets);
                     const int i1 = static_cast<int>(
                         (static_cast<int64_t>(b + 1) * n) / maxBuckets);
-                    if (i0 >= i1) continue;
                     int minIdx = i0;
                     int maxIdx = i0;
                     for (int i = i0 + 1; i < i1; ++i) {
@@ -550,14 +510,13 @@ class AnalysisChartCanvas : public QWidget {
         painter.restore();
     }
 
+    AnalysisChartWidget& chart_;
     QFont titleFont_;
     QFont axisTitleFont_;
     QFont tickFont_;
 
     std::vector<PlayerSeries> series_;
-    std::function<void(int)> seekCallback_;
     QPixmap staticCache_;
-    QSize cacheLogicalSize_;
     qreal cacheDpr_ = 1.0;
     QRectF plotRect_;
     bool cacheDirty_ = true;
@@ -575,9 +534,7 @@ class AnalysisChartCanvas : public QWidget {
 };
 
 AnalysisChartWidget::AnalysisChartWidget(
-    QWidget* parent, size_t playerCount,
-    const std::vector<QColor>& playerColors,
-    const std::vector<QString>& playerNames)
+    QWidget* parent, const std::vector<QColor>& playerColors)
     : QFrame(parent) {
     setFocusPolicy(Qt::NoFocus);
     setFrameShape(QFrame::NoFrame);
@@ -601,9 +558,7 @@ AnalysisChartWidget::AnalysisChartWidget(
 
     mainLayout->addLayout(controlsLayout);
 
-    canvas =
-        new AnalysisChartCanvas(playerCount, playerColors, playerNames, this);
-    canvas->setSeekCallback([this](int step) { emit stepSeekRequested(step); });
+    canvas = new AnalysisChartCanvas(*this, playerColors);
     mainLayout->addWidget(canvas, 1);
 
     auto syncMode = [this] {
@@ -621,19 +576,14 @@ void AnalysisChartWidget::paintEvent(QPaintEvent*) {
     painter.drawRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5));
 }
 
-void AnalysisChartWidget::reset(size_t playerCount,
-                                const std::vector<QColor>& playerColors,
-                                const std::vector<QString>& playerNames) {
-    canvas->reset(playerCount, playerColors, playerNames);
-}
-
 void AnalysisChartWidget::updateAnalysis(const std::vector<RankItem>& rank) {
     canvas->updateAnalysis(rank);
 }
 
 void AnalysisChartWidget::loadHistory(
+    const std::vector<QColor>& playerColors,
     const std::vector<std::vector<RankItem>>& history) {
-    canvas->loadHistory(history);
+    canvas->loadHistory(playerColors, history);
 }
 
 void AnalysisChartWidget::setCurrentStep(int step) {

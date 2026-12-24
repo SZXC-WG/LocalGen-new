@@ -10,6 +10,7 @@
 #include <QSize>
 #include <QString>
 #include <algorithm>
+#include <array>
 #include <variant>
 #include <vector>
 
@@ -25,12 +26,11 @@
 namespace game_display {
 
 inline QColor playerColor(index_t playerId) {
-    static const QColor palette[16] = {
+    static const std::array<QColor, 16> palette = {
         "#FF0000", "#2792FF", "#008000", "#008080", "#FF7010", "#F032E6",
         "#800080", "#9B0101", "#B3AC32", "#9A5E24", "#1031FF", "#594CA5",
         "#85A91C", "#F87375", "#B47FCA", "#B49971"};
-    if (playerId < 0) return QColor(128, 128, 128);
-    return palette[playerId % 16];
+    return palette.at(playerId);
 }
 
 inline DisplayTile toDisplayTile(const TileView& tile) {
@@ -156,16 +156,16 @@ inline QPushButton* createHudButton(const QString& text, QWidget* parent,
                                     bool primary = false) {
     auto* btn = new dark_ui::HudButton(text, primary, parent);
     btn->setCheckable(checkable);
-    if (!tooltip.isEmpty()) btn->setToolTip(tooltip);
+    btn->setToolTip(tooltip);
     return btn;
 }
 
 struct HudLayoutWidgets {
     QSize viewportSize;
-    QWidget* turnBadge = nullptr;
-    QWidget* topBar = nullptr;
-    QWidget* leaderboard = nullptr;
-    QWidget* chatBox = nullptr;
+    QWidget& turnBadge;
+    QWidget& topBar;
+    QWidget& leaderboard;
+    QWidget& chatBox;
     QWidget* analysisChart = nullptr;
     bool showChat = true;
     bool showChart = true;
@@ -176,69 +176,46 @@ inline void positionFloatingHud(const HudLayoutWidgets& hud) {
     const int vw = hud.viewportSize.width();
     const int vh = hud.viewportSize.height();
 
-    if (hud.analysisChart != nullptr) {
-        if (hud.showChart) {
-            const int chartW = std::clamp(vw / 3, 320, 560);
-            const int chartH = std::clamp(vh / 2, 280, 520);
-            hud.analysisChart->setGeometry(std::max(0, vw - chartW),
-                                           std::max(0, vh - chartH), chartW,
-                                           chartH);
-            hud.analysisChart->show();
-            hud.analysisChart->raise();
+    const int lbLeft = std::max(0, vw - hud.leaderboard.width());
+    int rightBoundary = lbLeft;
+    if (hud.analysisChart && hud.showChart) {
+        const int chartW = std::clamp(vw / 3, 320, 560);
+        const int chartH = std::clamp(vh / 2, 280, 520);
+        hud.analysisChart->setGeometry(
+            std::max(0, vw - chartW), std::max(0, vh - chartH), chartW, chartH);
+        hud.analysisChart->show();
+        hud.analysisChart->raise();
+        rightBoundary = std::min(rightBoundary, hud.analysisChart->x());
+    } else if (hud.analysisChart) {
+        hud.analysisChart->hide();
+    }
+
+    hud.leaderboard.move(lbLeft, 0);
+    hud.leaderboard.raise();
+
+    const int panelW = std::min(std::clamp(vw / 4, 260, 380), rightBoundary);
+    const int panelH = std::min(std::clamp(vh / 3, 190, 340), vh);
+    if (hud.showChat && panelW > 0 && panelH > 0) {
+        hud.chatBox.setGeometry(0, vh - panelH, panelW, panelH);
+        hud.chatBox.show();
+        hud.chatBox.raise();
+    } else {
+        hud.chatBox.hide();
+    }
+
+    hud.turnBadge.adjustSize();
+    hud.turnBadge.move(6, 6);
+    hud.turnBadge.raise();
+
+    if (!hud.topBar.isHidden()) {
+        hud.topBar.adjustSize();
+        const int besideX = hud.turnBadge.geometry().right() + 10;
+        if (besideX + hud.topBar.width() + 8 <= lbLeft) {
+            hud.topBar.move(besideX, 6);
         } else {
-            hud.analysisChart->hide();
+            hud.topBar.move(6, hud.turnBadge.geometry().bottom() + 8);
         }
-    }
-
-    if (hud.leaderboard != nullptr) {
-        hud.leaderboard->move(std::max(0, vw - hud.leaderboard->width()), 0);
-        hud.leaderboard->raise();
-    }
-
-    if (hud.chatBox != nullptr) {
-        if (hud.showChat) {
-            int rightBoundary = vw;
-            if (hud.analysisChart != nullptr && hud.showChart) {
-                rightBoundary = std::min(rightBoundary, hud.analysisChart->x());
-            }
-            if (hud.leaderboard != nullptr) {
-                rightBoundary = std::min(rightBoundary, hud.leaderboard->x());
-            }
-
-            const int panelW = std::min(std::clamp(vw / 4, 260, 380),
-                                        std::max(0, rightBoundary));
-            const int panelH = std::min(std::clamp(vh / 3, 190, 340), vh);
-            if (panelW > 0 && panelH > 0) {
-                hud.chatBox->setGeometry(0, std::max(0, vh - panelH), panelW,
-                                         panelH);
-                hud.chatBox->show();
-                hud.chatBox->raise();
-            } else {
-                hud.chatBox->hide();
-            }
-        } else {
-            hud.chatBox->hide();
-        }
-    }
-
-    if (hud.turnBadge != nullptr) {
-        hud.turnBadge->adjustSize();
-        hud.turnBadge->move(6, 6);
-        hud.turnBadge->raise();
-    }
-
-    if (hud.topBar != nullptr && !hud.topBar->isHidden() &&
-        hud.turnBadge != nullptr) {
-        hud.topBar->adjustSize();
-        const int lbLeft =
-            hud.leaderboard != nullptr ? hud.leaderboard->x() : vw;
-        const int besideX = hud.turnBadge->geometry().right() + 10;
-        if (besideX + hud.topBar->width() + 8 <= lbLeft) {
-            hud.topBar->move(besideX, 6);
-        } else {
-            hud.topBar->move(6, hud.turnBadge->geometry().bottom() + 8);
-        }
-        hud.topBar->raise();
+        hud.topBar.raise();
     }
 }
 

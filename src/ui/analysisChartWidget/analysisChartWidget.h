@@ -5,8 +5,6 @@
 
 #include <QColor>
 #include <QFrame>
-#include <QString>
-#include <cstddef>
 #include <vector>
 
 #include "core/game.hpp"
@@ -21,14 +19,12 @@ class AnalysisChartWidget : public QFrame {
     Q_OBJECT
 
    public:
-    explicit AnalysisChartWidget(QWidget* parent, size_t playerCount = 0,
-                                 const std::vector<QColor>& playerColors = {},
-                                 const std::vector<QString>& playerNames = {});
+    explicit AnalysisChartWidget(QWidget* parent,
+                                 const std::vector<QColor>& playerColors = {});
 
-    void reset(size_t playerCount, const std::vector<QColor>& playerColors,
-               const std::vector<QString>& playerNames);
     void updateAnalysis(const std::vector<RankItem>& rank);
-    void loadHistory(const std::vector<std::vector<RankItem>>& history);
+    void loadHistory(const std::vector<QColor>& playerColors,
+                     const std::vector<std::vector<RankItem>>& history);
     void setCurrentStep(int step);
     void setSeekEnabled(bool enabled);
 

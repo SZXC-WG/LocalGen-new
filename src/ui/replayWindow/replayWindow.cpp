@@ -362,16 +362,11 @@ void ReplayWindow::rebuildDynamicWidgets() {
                           std::move(sliderMarkers));
 
     std::vector<QColor> colors;
-    std::vector<QString> playerNames;
     colors.reserve(static_cast<std::size_t>(data.playerCount()));
-    playerNames.reserve(static_cast<std::size_t>(data.playerCount()));
     for (index_t i = 0; i < data.playerCount(); ++i) {
         colors.push_back(game_display::playerColor(i));
-        playerNames.push_back(playerDisplayName(i));
     }
-    analysisChartWidget->reset(static_cast<std::size_t>(data.playerCount()),
-                               colors, playerNames);
-    analysisChartWidget->loadHistory(engine.rankHistory());
+    analysisChartWidget->loadHistory(colors, engine.rankHistory());
 
     chatBox->clearMessages();
     displayedEventCount = 0;
@@ -563,8 +558,8 @@ void ReplayWindow::updatePlayButtonVisual() {
 
 void ReplayWindow::positionFloatingWidgets() {
     game_display::positionFloatingHud(
-        {viewportContainer->size(), turnBadge, topToolbar, leaderboardWidget,
-         chatBox, analysisChartWidget, showChatPanel, showChartPanel});
+        {viewportContainer->size(), *turnBadge, *topToolbar, *leaderboardWidget,
+         *chatBox, analysisChartWidget, showChatPanel, showChartPanel});
 }
 
 void ReplayWindow::showMatchInfoDialog() {

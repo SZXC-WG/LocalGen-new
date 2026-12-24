@@ -285,7 +285,7 @@ class MapGenerator {
                     const bool moved = relocateSpawns(cur, targetDist);
                     updateVoronoi(cur);
                     if (const double s = scoreSpawnLayout(cur, targetDist);
-                        s < bestScore) {
+                        s + 1e-10 < bestScore) {
                         bestScore = s;
                         spawns_ = cur;
                     }
@@ -562,7 +562,7 @@ class MapGenerator {
         if (swampCount == 0) return;
 
         // Prefer tiles not immediately adjacent to spawns (dist >= 2).
-        const auto near = std::ranges::partition(
+        const auto near = std::ranges::stable_partition(
             blanks_, [this](int c) noexcept { return dist_[c] >= 2; });
         const auto far = std::span{blanks_.begin(), near.begin()};
 

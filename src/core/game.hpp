@@ -86,11 +86,9 @@ class GameState {
     }
 
     void eliminatePlayer(index_t player) noexcept {
-        // A surrendered general can still be captured during the countdown.
-        if (alive[player]) {
-            alive[player] = 0;
-            --aliveCount;
-        }
+        assert(alive[player]);
+        alive[player] = 0;
+        --aliveCount;
         eliminatedTurn[player] = getCurHalfTurn();
     }
 
@@ -201,7 +199,15 @@ class GameState {
     template <typename EmitFn>
     void capture(index_t p1, index_t p2, EmitFn&& onEvent) {
         ++killCount[p1];
-        eliminatePlayer(p2);
+        if (alive[p2]) {
+            eliminatePlayer(p2);
+        } else {
+            // Already surrendered: keep the original elimination turn and
+            // cancel the pending neutralization countdown.
+            std::erase_if(surrenderQueue, [p2](const auto& entry) noexcept {
+                return entry.first == p2;
+            });
+        }
 
         for (Tile& tile : board.tiles()) {
             if (tile.occupier == p2) {

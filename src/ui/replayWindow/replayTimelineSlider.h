@@ -27,9 +27,8 @@ class ReplayTimelineSlider : public QWidget {
 
     explicit ReplayTimelineSlider(QWidget* parent = nullptr);
 
-    void setMaximum(int maxValue);
+    void reset(int maximum, std::vector<Marker> markers);
     void setValue(int value);
-    void setMarkers(std::vector<Marker> markers);
 
     int maximum() const noexcept { return maximum_; }
     int value() const noexcept { return value_; }

@@ -39,16 +39,15 @@ QString formatModifierList(const Modifiers& mod) {
 
 QString playerKindLabel(ReplayPlayerKind kind) {
     switch (kind) {
-        case ReplayPlayerKind::Human: return QStringLiteral("Human");
-        case ReplayPlayerKind::Bot:   return QStringLiteral("Bot");
-        default:                      return QString();
+        case ReplayPlayerKind::Human:   return QStringLiteral("Human");
+        case ReplayPlayerKind::Bot:     return QStringLiteral("Bot");
+        case ReplayPlayerKind::Unknown: return QString();
     }
+    qFatal("Invalid replay player kind");
 }
 
 QString playerName(const ReplayData& data, index_t id) {
-    return id >= 0 && id < data.playerCount()
-               ? QString::fromStdString(data.players[id].name)
-               : QString("Player %1").arg(id);
+    return QString::fromStdString(data.players.at(id).name);
 }
 
 }  // namespace
@@ -224,9 +223,8 @@ void showReplayInfoDialog(QWidget* parent, const ReplayData& data,
                .arg(game_display::formatCompactTurn(data.totalHalfTurns()))
                .arg(data.totalHalfTurns()));
     addRow("Speed", QString("%1x").arg(meta.initialSpeed));
-    addRow("Winner", meta.winner >= 0 && meta.winner < data.playerCount()
-                         ? playerName(data, meta.winner)
-                         : QStringLiteral("Unfinished / None"));
+    addRow("Winner", meta.winner == -1 ? QStringLiteral("Unfinished / None")
+                                       : playerName(data, meta.winner));
     addRow("Modifiers", formatModifierList(data.modifiers));
     if (!meta.appVersion.isEmpty()) addRow("Version", meta.appVersion);
     if (rulesVersionMismatch || stateHashMismatch) {

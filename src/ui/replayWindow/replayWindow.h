@@ -11,7 +11,6 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QPushButton>
-#include <QResizeEvent>
 #include <QString>
 #include <QTimer>
 #include <QWidget>
@@ -35,12 +34,10 @@ class ReplayWindow : public QDialog {
    public:
     explicit ReplayWindow(QWidget* parent, ReplayData replay,
                           QString sourceFilePath = QString());
-    ~ReplayWindow() override;
 
    protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
-    void resizeEvent(QResizeEvent* event) override;
 
    private:
     bool applyLoadedReplay(ReplayData replay, const QString& sourceFilePath,
@@ -59,7 +56,6 @@ class ReplayWindow : public QDialog {
     void adjustSpeedStep(int deltaIndex);
     void cyclePov();
     void setPovMask(uint16_t mask);
-    void pruneDeadPovPlayers();
     uint16_t alivePlayersMask() const noexcept;
 
     void refreshDisplay();
@@ -111,7 +107,7 @@ class ReplayWindow : public QDialog {
     QIcon pauseIcon;
 
     // Playback state
-    QTimer* playbackTimer = nullptr;
+    QTimer playbackTimer;
     bool playing = false;
     bool wasPlayingBeforeScrub = false;
     uint16_t povMask = 0;  // 0 = Full Map; non-zero = union of checked players

@@ -118,10 +118,8 @@ ReplayWindow::ReplayWindow(QWidget* parent, ReplayData replay,
     positionFloatingWidgets();
     warnIfIncompatible();
 
-    if (engine.totalHalfTurns() > 0) startPlayback();
+    startPlayback();
 }
-
-ReplayWindow::~ReplayWindow() { pausePlayback(); }
 
 void ReplayWindow::setupUi() {
     auto* rootLayout = new QVBoxLayout(this);
@@ -130,7 +128,6 @@ void ReplayWindow::setupUi() {
 
     // 1. Viewport area (MapWidget + floating HUD panels)
     viewportContainer = new QWidget(this);
-    viewportContainer->installEventFilter(this);
     auto* viewportLayout = new QVBoxLayout(viewportContainer);
     viewportLayout->setContentsMargins(0, 0, 0, 0);
     viewportLayout->setSpacing(0);
@@ -170,12 +167,9 @@ void ReplayWindow::setupUi() {
     }
 
     leaderboardWidget = new LeaderboardWidget(viewportContainer);
-    leaderboardWidget->setScoreVisibility(true, true);
     leaderboardWidget->setPovSelectionEnabled(true);
-    connect(leaderboardWidget, &LeaderboardWidget::preferredSizeChanged, this,
-            &ReplayWindow::positionFloatingWidgets);
     connect(leaderboardWidget, &LeaderboardWidget::povMaskChanged, this,
-            [this](uint16_t mask) { setPovMask(mask); });
+            &ReplayWindow::setPovMask);
 
     chatBox = new ChatBoxWidget(viewportContainer);
     chatBox->setInputEnabled(false);
@@ -183,9 +177,7 @@ void ReplayWindow::setupUi() {
     analysisChartWidget = new AnalysisChartWidget(viewportContainer);
     analysisChartWidget->setSeekEnabled(true);
     connect(analysisChartWidget, &AnalysisChartWidget::stepSeekRequested, this,
-            [this](int step) {
-                seekToHalfTurn(static_cast<turn_t>(std::max(0, step)));
-            });
+            &ReplayWindow::seekToHalfTurn);
 
     // 2. Bottom Playback Control Bar
     controlBar = new dark_ui::SurfaceFrame(
@@ -252,7 +244,7 @@ void ReplayWindow::setupUi() {
         pausePlayback();
     });
     connect(timelineSlider, &ReplayTimelineSlider::seekRequested, this,
-            [this](int val) { seekToHalfTurn(static_cast<turn_t>(val)); });
+            &ReplayWindow::seekToHalfTurn);
     connect(timelineSlider, &ReplayTimelineSlider::scrubFinished, this, [this] {
         if (wasPlayingBeforeScrub &&
             engine.currentHalfTurn() < engine.totalHalfTurns()) {
@@ -299,12 +291,13 @@ void ReplayWindow::setupUi() {
     controlLayout->addWidget(btnToggleChart);
 
     rootLayout->addWidget(controlBar);
-    setLayout(rootLayout);
+    viewportContainer->installEventFilter(this);
+    connect(leaderboardWidget, &LeaderboardWidget::preferredSizeChanged, this,
+            &ReplayWindow::positionFloatingWidgets);
 
-    playbackTimer = new QTimer(this);
-    playbackTimer->setSingleShot(true);
-    playbackTimer->setTimerType(Qt::PreciseTimer);
-    connect(playbackTimer, &QTimer::timeout, this,
+    playbackTimer.setSingleShot(true);
+    playbackTimer.setTimerType(Qt::PreciseTimer);
+    connect(&playbackTimer, &QTimer::timeout, this,
             &ReplayWindow::onPlaybackTick);
 }
 
@@ -319,7 +312,6 @@ void ReplayWindow::rebuildDynamicWidgets() {
     }
 
     povMask = 0;
-    leaderboardWidget->setPovMask(0);
 
     const bool hasQueues = data.hasMoveQueues();
     btnToggleQueues->setVisible(hasQueues);
@@ -330,16 +322,12 @@ void ReplayWindow::rebuildDynamicWidgets() {
     btnToggleQueues->blockSignals(false);
 
     // Pick speed preset closest to recorded initialSpeed
-    const double targetLog = std::log2(static_cast<double>(
-        std::max<uint32_t>(data.metadata.initialSpeed, 1u)));
+    const double targetLog = std::log2(data.metadata.initialSpeed);
     const auto bestIt = std::ranges::min_element(
         kSpeedPresets, {},
         [&](double s) { return std::abs(std::log2(s) - targetLog); });
     speedCombo->setCurrentIndex(
         static_cast<int>(bestIt - kSpeedPresets.begin()));
-
-    timelineSlider->setMaximum(static_cast<int>(engine.totalHalfTurns()));
-    timelineSlider->setValue(0);
 
     std::vector<ReplayTimelineSlider::Marker> sliderMarkers;
     sliderMarkers.reserve(engine.markers().size());
@@ -370,7 +358,8 @@ void ReplayWindow::rebuildDynamicWidgets() {
                 break;
         }
     }
-    timelineSlider->setMarkers(std::move(sliderMarkers));
+    timelineSlider->reset(static_cast<int>(engine.totalHalfTurns()),
+                          std::move(sliderMarkers));
 
     std::vector<QColor> colors;
     std::vector<QString> playerNames;
@@ -399,8 +388,8 @@ void ReplayWindow::updateWindowTitle() {
 }
 
 void ReplayWindow::startPlayback() {
-    if (!engine.isLoaded() || engine.totalHalfTurns() == 0) return;
-    if (engine.currentHalfTurn() >= engine.totalHalfTurns()) seekToHalfTurn(0);
+    if (engine.totalHalfTurns() == 0) return;
+    if (engine.currentHalfTurn() == engine.totalHalfTurns()) seekToHalfTurn(0);
     playing = true;
     updatePlayButtonVisual();
     scheduleNextTick(currentHalfTurnDurationMs());
@@ -408,7 +397,7 @@ void ReplayWindow::startPlayback() {
 
 void ReplayWindow::pausePlayback() {
     playing = false;
-    if (playbackTimer != nullptr) playbackTimer->stop();
+    playbackTimer.stop();
     updatePlayButtonVisual();
 }
 
@@ -417,31 +406,24 @@ void ReplayWindow::togglePlayback() {
 }
 
 void ReplayWindow::scheduleNextTick(double delayMs) {
-    if (!playing || playbackTimer == nullptr) return;
-    playbackTimer->start(std::max(1, static_cast<int>(std::lround(delayMs))));
+    playbackTimer.start(std::max(1, static_cast<int>(std::lround(delayMs))));
 }
 
 void ReplayWindow::onPlaybackTick() {
-    if (!playing || !engine.isLoaded()) return;
-
     QElapsedTimer elapsed;
     elapsed.start();
-    if (!engine.stepForward()) {
-        pausePlayback();
-        return;
-    }
+    engine.stepForward();
     refreshDisplay();
-    if (engine.currentHalfTurn() >= engine.totalHalfTurns()) {
+    if (engine.currentHalfTurn() == engine.totalHalfTurns()) {
         pausePlayback();
         return;
     }
 
     const double elapsedMs = static_cast<double>(elapsed.nsecsElapsed()) / 1e6;
-    scheduleNextTick(std::max(0.0, currentHalfTurnDurationMs() - elapsedMs));
+    scheduleNextTick(currentHalfTurnDurationMs() - elapsedMs);
 }
 
 void ReplayWindow::stepBy(int deltaHalfTurns) {
-    if (!engine.isLoaded()) return;
     const int64_t next = std::clamp<int64_t>(
         static_cast<int64_t>(engine.currentHalfTurn()) + deltaHalfTurns, 0,
         static_cast<int64_t>(engine.totalHalfTurns()));
@@ -449,10 +431,9 @@ void ReplayWindow::stepBy(int deltaHalfTurns) {
 }
 
 void ReplayWindow::seekToHalfTurn(turn_t targetHalfTurn) {
-    if (!engine.isLoaded()) return;
     engine.seekTo(targetHalfTurn);
     refreshDisplay();
-    if (playing && engine.currentHalfTurn() >= engine.totalHalfTurns()) {
+    if (playing && engine.currentHalfTurn() == engine.totalHalfTurns()) {
         pausePlayback();
     }
 }
@@ -463,7 +444,6 @@ void ReplayWindow::adjustSpeedStep(int deltaIndex) {
 }
 
 uint16_t ReplayWindow::alivePlayersMask() const noexcept {
-    if (!engine.isLoaded()) return 0;
     uint16_t mask = 0;
     for (index_t i = 0; i < engine.data().playerCount(); ++i) {
         if (engine.isAlive(i)) mask |= static_cast<uint16_t>(1u << i);
@@ -473,7 +453,6 @@ uint16_t ReplayWindow::alivePlayersMask() const noexcept {
 
 void ReplayWindow::cyclePov() {
     const index_t count = engine.data().playerCount();
-    if (count <= 0) return;
 
     index_t start = 0;
     if (povMask != 0) {
@@ -493,25 +472,16 @@ void ReplayWindow::cyclePov() {
 }
 
 void ReplayWindow::setPovMask(uint16_t mask) {
-    const uint16_t clamped = static_cast<uint16_t>(mask & alivePlayersMask());
-    if (clamped == povMask) return;
-    povMask = clamped;
+    if (mask == povMask) return;
+    povMask = mask;
     leaderboardWidget->setPovMask(povMask);
     refreshMapView();
     refreshMoveOverlays();
 }
 
-void ReplayWindow::pruneDeadPovPlayers() {
-    const uint16_t nextMask =
-        static_cast<uint16_t>(povMask & alivePlayersMask());
-    if (nextMask != povMask) {
-        povMask = nextMask;
-        leaderboardWidget->setPovMask(povMask);
-    }
-}
-
 void ReplayWindow::refreshDisplay() {
-    pruneDeadPovPlayers();
+    povMask &= alivePlayersMask();
+    leaderboardWidget->setPovMask(povMask);
     refreshMapView();
     refreshMoveOverlays();
     refreshLeaderboard();
@@ -524,7 +494,7 @@ void ReplayWindow::refreshMapView() {
 }
 
 void ReplayWindow::refreshMoveOverlays() {
-    if (!showMoveQueues || !engine.data().hasMoveQueues()) {
+    if (!showMoveQueues) {
         gameMap->clearMoveOverlays();
         return;
     }
@@ -533,12 +503,7 @@ void ReplayWindow::refreshMoveOverlays() {
         std::has_single_bit(povMask) ? Qt::white : QColor(255, 255, 255, 225);
     std::vector<MoveOverlay> overlays;
     for (const ReplayPlayerQueueEntry& pq : engine.currentMoveQueues()) {
-        if (pq.queue.empty()) continue;
-        if (povMask != 0 &&
-            (pq.player < 0 || pq.player >= 16 ||
-             (povMask & static_cast<uint16_t>(1u << pq.player)) == 0)) {
-            continue;
-        }
+        if (povMask != 0 && (povMask & (1u << pq.player)) == 0) continue;
         overlays.push_back({arrowColor, pq.queue});
     }
     gameMap->setMoveOverlays(std::move(overlays));
@@ -587,20 +552,16 @@ void ReplayWindow::refreshTurnIndicators() {
     progressLabel->setText(QString("%1 / %2").arg(
         game_display::formatCompactTurn(engine.currentHalfTurn()),
         game_display::formatCompactTurn(engine.totalHalfTurns())));
-    if (analysisChartWidget != nullptr) {
-        analysisChartWidget->setCurrentStep(
-            static_cast<int>(engine.currentHalfTurn()));
-    }
+    analysisChartWidget->setCurrentStep(
+        static_cast<int>(engine.currentHalfTurn()));
 }
 
 void ReplayWindow::updatePlayButtonVisual() {
-    if (btnPlayPause == nullptr) return;
     btnPlayPause->setIcon(playing ? pauseIcon : playIcon);
     btnPlayPause->setToolTip(playing ? "Pause [Space]" : "Play [Space]");
 }
 
 void ReplayWindow::positionFloatingWidgets() {
-    if (viewportContainer == nullptr) return;
     game_display::positionFloatingHud(
         {viewportContainer->size(), turnBadge, topToolbar, leaderboardWidget,
          chatBox, analysisChartWidget, showChatPanel, showChartPanel});
@@ -616,9 +577,6 @@ void ReplayWindow::showMatchInfoDialog() {
 }
 
 void ReplayWindow::warnIfIncompatible() {
-    if (!engine.hasRulesVersionMismatch() && !engine.hasStateHashMismatch()) {
-        return;
-    }
     QStringList lines;
     if (engine.hasRulesVersionMismatch()) {
         lines << QString(
@@ -632,8 +590,10 @@ void ReplayWindow::warnIfIncompatible() {
             "Final state checksum mismatch detected — simulation may have "
             "diverged from the original match.");
     }
-    QMessageBox::warning(this, QStringLiteral("Replay Compatibility"),
-                         lines.join('\n'));
+    if (!lines.isEmpty()) {
+        QMessageBox::warning(this, QStringLiteral("Replay Compatibility"),
+                             lines.join('\n'));
+    }
 }
 
 void ReplayWindow::onSaveReplayClicked() {
@@ -660,7 +620,7 @@ void ReplayWindow::onOpenReplayClicked() {
         ReplayData loaded = loadReplay(filename, errMsg);
         if (errMsg.isEmpty() &&
             applyLoadedReplay(std::move(loaded), filename, errMsg)) {
-            if (engine.totalHalfTurns() > 0) startPlayback();
+            startPlayback();
             return;
         }
         QMessageBox::critical(this, QStringLiteral("Load Replay"), errMsg);
@@ -683,16 +643,11 @@ bool ReplayWindow::applyLoadedReplay(ReplayData replay,
 }
 
 QString ReplayWindow::playerDisplayName(index_t playerId) const {
-    const ReplayData& data = engine.data();
-    return playerId >= 0 && playerId < data.playerCount()
-               ? QString::fromStdString(data.players[playerId].name)
-               : QString("Player %1").arg(playerId);
+    return QString::fromStdString(engine.data().players.at(playerId).name);
 }
 
 double ReplayWindow::currentHalfTurnDurationMs() const noexcept {
-    const double speed =
-        speedCombo != nullptr ? speedCombo->currentData().toDouble() : 1.0;
-    return 500.0 / std::max(speed, 0.25);
+    return 500.0 / speedCombo->currentData().toDouble();
 }
 
 bool ReplayWindow::eventFilter(QObject* watched, QEvent* event) {
@@ -774,9 +729,4 @@ void ReplayWindow::keyPressEvent(QKeyEvent* event) {
     }
 
     QDialog::keyPressEvent(event);
-}
-
-void ReplayWindow::resizeEvent(QResizeEvent* event) {
-    QDialog::resizeEvent(event);
-    positionFloatingWidgets();
 }

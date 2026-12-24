@@ -36,25 +36,22 @@ inline constexpr double MAX_MAPGEN_MOUNTAIN_DENSITY = 0.5;
 
 namespace detail::mapgen {
 
-/// Deterministic xorshift64* PRNG seeded via SplitMix64.
+/// Deterministic 256-bit SFC64 PRNG with stream IDs.
 class Rng {
-    std::uint64_t state_;
+    std::uint64_t a_, b_, c_, counter_ = 1;
 
    public:
-    explicit constexpr Rng(std::uint64_t& seed) noexcept {
-        std::uint64_t z = (seed += 0x9E3779B97F4A7C15ull);
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
-        z ^= z >> 31;
-        state_ = z != 0 ? z : 0x9E3779B97F4A7C15ull;
+    constexpr Rng(std::uint64_t seed, std::uint64_t stream) noexcept
+        : a_(seed), b_(stream), c_(~seed) {
+        for (int i = 0; i < 12; ++i) nextU32();
     }
 
     constexpr std::uint32_t nextU32() noexcept {
-        state_ ^= state_ >> 12;
-        state_ ^= state_ << 25;
-        state_ ^= state_ >> 27;
-        return static_cast<std::uint32_t>((state_ * 0x2545F4914F6CDD1Dull) >>
-                                          32);
+        const std::uint64_t tmp = a_ + b_ + counter_++;
+        a_ = b_ ^ (b_ >> 11);
+        b_ = c_ + (c_ << 3);
+        c_ = std::rotl(c_, 24) + tmp;
+        return static_cast<std::uint32_t>(tmp >> 32);
     }
 
     /// Uniform integer in `[0, bound)`.
@@ -126,9 +123,9 @@ class MapGenerator {
         : width_(width),
           height_(height),
           spawnCount_(spawnCount),
-          terrainRng_(seed),
-          decorRng_(seed),
-          armyRng_(seed) {
+          terrainRng_(seed, 0),
+          decorRng_(seed, 1),
+          armyRng_(seed, 2) {
         mountainCount_ =
             static_cast<int>(mountainCountFor(width, height, density));
         assert(1LL * (height + 2) * (width + 2) <= kInfDist);

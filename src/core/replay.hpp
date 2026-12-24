@@ -354,10 +354,8 @@ class ReplayEngine {
             1024, replay.initialBoard.tiles().size() * 32);
         const std::size_t maxSnapshots =
             std::max<std::size_t>(4, (32u * 1024u * 1024u) / snapshotBytes);
-        snapshotInterval_ = std::max<turn_t>(
-            50, total / 50 + 1 > maxSnapshots
-                    ? static_cast<turn_t>(total / maxSnapshots + 1)
-                    : 50);
+        snapshotInterval_ =
+            std::max<turn_t>(50, static_cast<turn_t>(total / maxSnapshots + 1));
 
         snapshots_.reserve(total / snapshotInterval_ + 2);
         rankHistory_.reserve(static_cast<std::size_t>(total) + 1);
@@ -411,36 +409,32 @@ class ReplayEngine {
             }
         }
 
-        if (replay.hasChat()) {
-            for (const ReplayChatMessage& msg : replay.chatMessages) {
-                const turn_t h = std::min(msg.halfTurn, total);
-                events_.push_back(
-                    {h, GameEvent{h >> 1, static_cast<uint8_t>(h & 1u),
-                                  GameMessageText{msg.sender, msg.text}}});
-            }
+        for (const ReplayChatMessage& msg : replay.chatMessages) {
+            const turn_t h = msg.halfTurn;
+            assert(h <= total);
+            events_.push_back(
+                {h, GameEvent{h >> 1, static_cast<uint8_t>(h & 1u),
+                              GameMessageText{msg.sender, msg.text}}});
         }
         std::ranges::stable_sort(events_, {},
                                  &ReplayTimelineEvent::visibleAtHalfTurn);
 
-        const ReplayStateHash simulatedFinalHash = computeStateHash(sim);
         stateHashMismatch_ =
             replay.metadata.hasFinalStateHash() &&
-            replay.metadata.finalStateHash != simulatedFinalHash;
+            replay.metadata.finalStateHash != computeStateHash(sim);
 
         state_ = snapshots_.front();
         data_ = std::move(replay);
-        loaded_ = true;
-        currentHalfTurn_ = 0;
         return true;
     }
 
-    bool isLoaded() const noexcept { return loaded_; }
+    bool isLoaded() const noexcept { return !data_.players.empty(); }
     bool hasStateHashMismatch() const noexcept { return stateHashMismatch_; }
     bool hasRulesVersionMismatch() const noexcept {
         return data_.metadata.rulesVersion != REPLAY_RULES_VERSION;
     }
     const ReplayData& data() const noexcept { return data_; }
-    turn_t currentHalfTurn() const noexcept { return currentHalfTurn_; }
+    turn_t currentHalfTurn() const noexcept { return state_.getCurHalfTurn(); }
     turn_t totalHalfTurns() const noexcept { return data_.totalHalfTurns(); }
     turn_t currentTurn() const noexcept { return state_.getCurTurn(); }
     uint8_t currentHalfTurnPhase() const noexcept {
@@ -448,48 +442,42 @@ class ReplayEngine {
     }
 
     bool stepForward() {
-        if (currentHalfTurn_ >= data_.totalHalfTurns()) return false;
+        if (currentHalfTurn() == totalHalfTurns()) return false;
         advanceOneStep();
         return true;
     }
 
     bool stepBackward() {
-        return currentHalfTurn_ > 0 && seekTo(currentHalfTurn_ - 1);
+        if (currentHalfTurn() == 0) return false;
+        seekTo(currentHalfTurn() - 1);
+        return true;
     }
 
-    bool seekTo(turn_t targetHalfTurn) {
-        targetHalfTurn = std::min(targetHalfTurn, data_.totalHalfTurns());
-        if (targetHalfTurn == currentHalfTurn_) return true;
+    void seekTo(turn_t targetHalfTurn) {
+        assert(targetHalfTurn <= totalHalfTurns());
 
         const std::size_t keyIdx =
             static_cast<std::size_t>(targetHalfTurn / snapshotInterval_);
         const turn_t keyHalfTurn =
             static_cast<turn_t>(keyIdx) * snapshotInterval_;
 
-        if (targetHalfTurn < currentHalfTurn_ ||
-            keyHalfTurn > currentHalfTurn_) {
-            state_ = snapshots_[keyIdx];
-            currentHalfTurn_ = keyHalfTurn;
+        if (targetHalfTurn < currentHalfTurn() ||
+            keyHalfTurn > currentHalfTurn()) {
+            state_ = snapshots_.at(keyIdx);
         }
-        while (currentHalfTurn_ < targetHalfTurn) advanceOneStep();
-        return true;
+        while (currentHalfTurn() < targetHalfTurn) advanceOneStep();
     }
 
     BoardView fullView() const { return state_.fullView(); }
 
     BoardView playerView(index_t player) const {
-        if (player < 0 || player >= data_.playerCount())
-            return state_.fullView();
-        return state_.view(player);
+        return player == -1 ? fullView() : state_.view(player);
     }
 
     /// Return the union of perspectives for all players whose bit is set in
     /// `playerMask`, or the unobstructed full map when `playerMask == 0`.
     BoardView viewForMask(uint16_t playerMask) const {
-        if (playerMask == 0) return state_.fullView();
-        const uint16_t validMask =
-            static_cast<uint16_t>((uint32_t(1) << data_.playerCount()) - 1u);
-        return state_.unionView(static_cast<uint16_t>(playerMask & validMask));
+        return playerMask == 0 ? fullView() : state_.unionView(playerMask);
     }
 
     const Board& currentBoard() const { return state_.getBoard(); }
@@ -498,7 +486,7 @@ class ReplayEngine {
         return state_.tileView(player, pos);
     }
     const std::vector<RankItem>& currentRanklist() const noexcept {
-        return rankHistory_[currentHalfTurn_];
+        return rankHistory_[currentHalfTurn()];
     }
     bool isAlive(index_t player) const noexcept {
         return state_.isAlive(player);
@@ -527,11 +515,9 @@ class ReplayEngine {
     const std::vector<ReplayPlayerQueueEntry>& currentMoveQueues()
         const noexcept {
         static const std::vector<ReplayPlayerQueueEntry> kEmpty;
-        if (!data_.hasMoveQueues() ||
-            currentHalfTurn_ >= data_.halfTurnQueues.size()) {
+        if (!data_.hasMoveQueues() || currentHalfTurn() == totalHalfTurns())
             return kEmpty;
-        }
-        return data_.halfTurnQueues[currentHalfTurn_];
+        return data_.halfTurnQueues[currentHalfTurn()];
     }
 
    private:
@@ -539,11 +525,9 @@ class ReplayEngine {
         detail::fillStepMoves(data_.halfTurnMoves.at(currentHalfTurn()),
                               stepBuffer_);
         state_.step(stepBuffer_, visionScratch_);
-        ++currentHalfTurn_;
     }
 
     void reset() {
-        loaded_ = false;
         stateHashMismatch_ = false;
         state_ = GameState{};
         data_ = ReplayData{};
@@ -551,12 +535,8 @@ class ReplayEngine {
         rankHistory_.clear();
         events_.clear();
         markers_.clear();
-        stepBuffer_.clear();
-        snapshotInterval_ = 50;
-        currentHalfTurn_ = 0;
     }
 
-    bool loaded_ = false;
     bool stateHashMismatch_ = false;
     ReplayData data_;
     GameState state_;
@@ -567,5 +547,4 @@ class ReplayEngine {
     std::vector<ReplayTimelineMarker> markers_;
     std::vector<Move> stepBuffer_;
     turn_t snapshotInterval_ = 50;
-    turn_t currentHalfTurn_ = 0;
 };

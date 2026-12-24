@@ -18,51 +18,52 @@
 
 namespace LGset {
 
-inline vector<wchar_t> Settings::serialize() const {
+inline vector<wchar_t> serialize(const app::Config& appConfig,
+                                 const game::Config& gameConfig) {
     vector<wchar_t> buf;
     buf.push_back(VER_BUILD >> 16);
     buf.push_back(VER_BUILD & ((1u << 16) - 1u));
-    for (wchar_t wch : userName) buf.push_back(wch);
+    for (wchar_t wch : appConfig.userName) buf.push_back(wch);
     buf.push_back(L'\n');
-    buf.push_back(enableGodPower);
-    buf.push_back(defaultPlayerNum);
-    buf.push_back(defaultSpeed);
-    buf.push_back(defaultUserId);
-    buf.push_back(enableGongSound);
+    buf.push_back(gameConfig.enableGodPower);
+    buf.push_back(appConfig.defaultPlayerNum);
+    buf.push_back(appConfig.defaultSpeed);
+    buf.push_back(appConfig.defaultUserId);
+    buf.push_back(appConfig.enableGongSound);
     buf.push_back(L'\n');
-    for (wchar_t wch : replayFileName) buf.push_back(wch);
+    for (wchar_t wch : appConfig.replayFileName) buf.push_back(wch);
     buf.push_back(L'\n');
-    buf.push_back(enableBetaTag);
-    buf.push_back(socketPort);
+    buf.push_back(appConfig.enableBetaTag);
+    buf.push_back(appConfig.socketPort);
     buf.push_back(L'\n');
-    for (wchar_t wch : mainFontName) buf.push_back(wch);
+    for (wchar_t wch : appConfig.mainFontName) buf.push_back(wch);
     buf.push_back(L'\n');
     // build 2365+ settings
-    buf.push_back(blockMinFontSize);
-    buf.push_back(blockMaxFontSize);
+    buf.push_back(appConfig.blockMinFontSize);
+    buf.push_back(appConfig.blockMaxFontSize);
     buf.push_back(L'\n');
-    buf.push_back(enableAnalysisInGame);
-    buf.push_back(gameMode);
+    buf.push_back(appConfig.enableAnalysisInGame);
+    buf.push_back(gameConfig.gameMode);
     buf.push_back(L'\n');
-    buf.push_back(modifier.Leapfrog);
-    buf.push_back(modifier.CityState);
-    buf.push_back(modifier.MistyVeil);
-    buf.push_back(modifier.SilentWar);
-    buf.push_back(modifier.SuburbPlain);
-    buf.push_back(modifier.DeepSwamp);
-    buf.push_back(modifier.NeutralResist);
-    buf.push_back(modifier.Watchtower);
+    buf.push_back(gameConfig.modifier.Leapfrog);
+    buf.push_back(gameConfig.modifier.CityState);
+    buf.push_back(gameConfig.modifier.MistyVeil);
+    buf.push_back(gameConfig.modifier.SilentWar);
+    buf.push_back(gameConfig.modifier.SuburbPlain);
+    buf.push_back(gameConfig.modifier.DeepSwamp);
+    buf.push_back(gameConfig.modifier.NeutralResist);
+    buf.push_back(gameConfig.modifier.Watchtower);
     buf.push_back(L'\n');
     return buf;
 }
-inline bool Settings::createIfMissing() const {
+inline bool createIfMissing() {
     /* CHECK WHETHER THE SETTING FILE EXISTS */ {
         WIN32_FIND_DATAW findData;
-        HANDLE findHandle = FindFirstFileW(settingFile.c_str(), &findData);
+        HANDLE findHandle = FindFirstFileW(configFile.c_str(), &findData);
         if (findHandle == INVALID_HANDLE_VALUE &&
             GetLastError() == ERROR_FILE_NOT_FOUND) {
             HANDLE fileHandle =
-                CreateFileW(settingFile.c_str(), 0, 0, nullptr, CREATE_ALWAYS,
+                CreateFileW(configFile.c_str(), 0, 0, nullptr, CREATE_ALWAYS,
                             FILE_ATTRIBUTE_HIDDEN, nullptr);
             CloseHandle(fileHandle);
             return true;
@@ -71,76 +72,81 @@ inline bool Settings::createIfMissing() const {
     }
     return false;
 }
-inline void Settings::load() {
-    if (serializedLength_ == 0) serializedLength_ = serialize().size();
-    if (createIfMissing()) save();
+inline void load(app::Config& appConfig, game::Config& gameConfig) {
+    const size_t serializedLength =
+        serialize(appConfig, gameConfig).size();
+    if (createIfMissing()) save(appConfig, gameConfig);
     HANDLE fileHandle =
-        CreateFileW(settingFile.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+        CreateFileW(configFile.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
                     OPEN_EXISTING, FILE_ATTRIBUTE_HIDDEN, nullptr);
     if (fileHandle == INVALID_HANDLE_VALUE)
         LGnotice::toast(
             L"SETTINGS",
             L"Open File Failed: CODE " + to_wstring(GetLastError()), 3);
-    vector<wchar_t> buf(serializedLength_ * 2, 0);
+    vector<wchar_t> buf(serializedLength * 2, 0);
     DWORD bytesRead = 0;
-    bool f = ReadFile(fileHandle, buf.data(), serializedLength_ * sizeof(wchar_t),
+    bool f = ReadFile(fileHandle, buf.data(), serializedLength * sizeof(wchar_t),
                       &bytesRead, nullptr);
     CloseHandle(fileHandle);
-    if (!f || bytesRead < serializedLength_ * sizeof(wchar_t)) {
+    if (!f || bytesRead < serializedLength * sizeof(wchar_t)) {
         LGnotice::toast(
             L"SETTINGS",
             L"Reading setting file failed: CODE " + to_wstring(GetLastError()),
             3);
         return;
     }
-    const int n = serializedLength_;
+    const int n = static_cast<int>(serializedLength);
     int i = 0, storedBuild = 0;
     storedBuild = (buf[0] << 16) | buf[1];
     i = 2;
-    userName.clear();
-    while (i < n && buf[i++] != L'\n') userName.push_back(buf[i - 1]);
-    userName.resize(16);
-    enableGodPower = buf[i++];
-    defaultPlayerNum = buf[i++];
-    defaultSpeed = static_cast<unsigned short>(
+    appConfig.userName.clear();
+    while (i < n && buf[i++] != L'\n')
+        appConfig.userName.push_back(buf[i - 1]);
+    appConfig.userName.resize(16);
+    gameConfig.enableGodPower = buf[i++];
+    appConfig.defaultPlayerNum = buf[i++];
+    appConfig.defaultSpeed = static_cast<unsigned short>(
         min(static_cast<int>(buf[i++]), MAX_GAME_SPEED));
-    defaultUserId = buf[i++];
-    enableGongSound = buf[i++];
+    appConfig.defaultUserId = buf[i++];
+    appConfig.enableGongSound = buf[i++];
     buf[i++];  // L'\n'
-    replayFileName.clear();
-    while (i < n && buf[i++] != L'\n') replayFileName.push_back(buf[i - 1]);
-    replayFileName.resize(50);
-    enableBetaTag = buf[i++];
-    socketPort = buf[i++];
+    appConfig.replayFileName.clear();
+    while (i < n && buf[i++] != L'\n')
+        appConfig.replayFileName.push_back(buf[i - 1]);
+    appConfig.replayFileName.resize(50);
+    appConfig.enableBetaTag = buf[i++];
+    appConfig.socketPort = buf[i++];
     buf[i++];  // L'\n'
-    mainFontName.clear();
-    while (i < n && buf[i++] != L'\n') mainFontName.push_back(buf[i - 1]);
-    mainFontName.resize(30);
+    appConfig.mainFontName.clear();
+    while (i < n && buf[i++] != L'\n')
+        appConfig.mainFontName.push_back(buf[i - 1]);
+    appConfig.mainFontName.resize(30);
     if (storedBuild <= 2365) return;  // build 2365+ settings
-    blockMinFontSize = buf[i++];
-    blockMaxFontSize = buf[i++];
+    appConfig.blockMinFontSize = buf[i++];
+    appConfig.blockMaxFontSize = buf[i++];
     if (storedBuild <= 2619) return;  // build 2619+ settings
     buf[i++];                     // L'\n'
-    enableAnalysisInGame = buf[i++];
-    gameMode = buf[i++];
+    appConfig.enableAnalysisInGame = buf[i++];
+    gameConfig.gameMode = buf[i++];
     if (storedBuild <= 2630) return;  // build 2630+ settings
     buf[i++];                     // L'\n'
-    modifier.Leapfrog = buf[i++];
-    modifier.CityState = buf[i++];
-    modifier.MistyVeil = buf[i++];
-    modifier.SilentWar = buf[i++];
+    gameConfig.modifier.Leapfrog = buf[i++];
+    gameConfig.modifier.CityState = buf[i++];
+    gameConfig.modifier.MistyVeil = buf[i++];
+    gameConfig.modifier.SilentWar = buf[i++];
     if (storedBuild <= 2746) return;  // build 2746+ settings
-    modifier.SuburbPlain = buf[i++];
-    modifier.DeepSwamp = buf[i++];
-    modifier.NeutralResist = buf[i++];
+    gameConfig.modifier.SuburbPlain = buf[i++];
+    gameConfig.modifier.DeepSwamp = buf[i++];
+    gameConfig.modifier.NeutralResist = buf[i++];
     if (storedBuild <= 2962) return;  // build 2962+ settings
-    modifier.Watchtower = buf[i++];
+    gameConfig.modifier.Watchtower = buf[i++];
     buf[i++];  // L'\n'
 }
-inline void Settings::save() const {
-    vector<wchar_t> buf = serialize();
+inline void save(const app::Config& appConfig,
+                 const game::Config& gameConfig) {
+    vector<wchar_t> buf = serialize(appConfig, gameConfig);
     HANDLE fileHandle =
-        CreateFileW(settingFile.c_str(), GENERIC_WRITE, FILE_SHARE_WRITE, nullptr,
+        CreateFileW(configFile.c_str(), GENERIC_WRITE, FILE_SHARE_WRITE, nullptr,
                     OPEN_ALWAYS, FILE_ATTRIBUTE_HIDDEN, nullptr);
     if (fileHandle == INVALID_HANDLE_VALUE)
         LGnotice::toast(

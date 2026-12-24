@@ -44,7 +44,7 @@ void LGgame::capture(int capturer, int capturedPlayer) {
         }
     }
     mapTypeAt(generalPositions[capturedPlayer]) = BLOCK_CITY;
-    if (LGset::settings.modifier.Leapfrog) {
+    if (LGset::game::config.modifier.Leapfrog) {
         // modifier Leap Frog
         mapTypeAt(generalPositions[capturer]) = BLOCK_CITY;
         mapTypeAt(generalPositions[capturedPlayer]) = BLOCK_GENERAL;
@@ -145,7 +145,7 @@ void LGgame::resolveMoves() {
         }
         if (!LGgame::isAlive[currentMove.id]) continue;
         if (gameMap[currentMove.from.x][currentMove.from.y].player != currentMove.id &&
-            !LGset::settings.enableGodPower)
+            !LGset::game::config.enableGodPower)
             continue;
         if (gameMap[currentMove.to.x][currentMove.to.y].player == currentMove.id) {
             gameMap[currentMove.to.x][currentMove.to.y].army +=
@@ -203,10 +203,10 @@ void LGgame::initGenerals(Coord generalCoordinates[]) {
             if (gameMap[i][j].type == BLOCK_GENERAL &&
                 gameMap[i][j].player == 0)
                 gameMap[i][j].type = BLOCK_PLAIN;
-    if (LGset::settings.gameMode == 1) {
+    if (LGset::game::config.gameMode == 1) {
         for (int i = 1; i <= LGgame::playerCount; ++i)
             mapTypeAt(LGgame::generalPositions[i]) = BLOCK_CITY, mapArmyAt(LGgame::generalPositions[i]) = 1;
-    } else if (LGset::settings.gameMode == 2) {
+    } else if (LGset::game::config.gameMode == 2) {
         for (int i = 1; i <= LGgame::playerCount; ++i)
             mapTypeAt(LGgame::generalPositions[i]) = BLOCK_PLAIN, mapArmyAt(LGgame::generalPositions[i]) = 1;
     }
@@ -220,7 +220,7 @@ void LGgame::updateMap() {
                     case BLOCK_PLAIN: {
                         /* plain */
                         if (LGgame::curTurn %
-                                LGset::settings.plainRate[LGset::settings.gameMode] ==
+                                LGset::game::config.plainRate[LGset::game::config.gameMode] ==
                             0)
                             ++gameMap[i][j].army;
                         break;
@@ -237,7 +237,7 @@ void LGgame::updateMap() {
                         /* general */
                         ++gameMap[i][j].army;
                         if (LGgame::curTurn %
-                                LGset::settings.plainRate[LGset::settings.gameMode] ==
+                                LGset::game::config.plainRate[LGset::game::config.gameMode] ==
                             0)
                             ++gameMap[i][j].army;
                         break;
@@ -246,18 +246,18 @@ void LGgame::updateMap() {
                         /* city */
                         ++gameMap[i][j].army;
                         if (LGgame::curTurn %
-                                LGset::settings.plainRate[LGset::settings.gameMode] ==
+                                LGset::game::config.plainRate[LGset::game::config.gameMode] ==
                             0)
                             ++gameMap[i][j].army;
                         break;
                     }
                 }
-            } else if (LGset::settings.modifier.NeutralResist) {
+            } else if (LGset::game::config.modifier.NeutralResist) {
                 switch (gameMap[i][j].type) {
                     case BLOCK_PLAIN: {
                         /* plain */
                         if (LGgame::curTurn %
-                                (2 * LGset::settings.plainRate[LGset::settings.gameMode]) ==
+                                (2 * LGset::game::config.plainRate[LGset::game::config.gameMode]) ==
                             0)
                             ++gameMap[i][j].army;
                         break;
@@ -322,7 +322,7 @@ void LGgame::statistics() {
  * @pre statistics() has run for the current turn.
  */
 void LGgame::applyElimination() {
-    if (LGset::settings.gameMode == 1) {
+    if (LGset::game::config.gameMode == 1) {
         for (int id = 1; id <= LGgame::playerCount; ++id) {
             if (LGgame::gameStatistics[id].back().city <= 0) {
                 LGgame::isAlive[id] = 0;
@@ -331,7 +331,7 @@ void LGgame::applyElimination() {
                         if (mapPlayerAt(i, j) == id) mapPlayerAt(i, j) = 0;
             }
         }
-    } else if (LGset::settings.gameMode == 2) {
+    } else if (LGset::game::config.gameMode == 2) {
         for (int id = 1; id <= LGgame::playerCount; ++id)
             if (LGgame::gameStatistics[id].back().totalLand() <= 0)
                 LGgame::isAlive[id] = 0;
@@ -379,7 +379,7 @@ void init(int initialCheatCode, int playerCountValue, int gameSpeedValue) {
 namespace LGlocal {
 int runLocalGame() {
     // gong sound
-    if (LGset::settings.enableGongSound) {
+    if (LGset::app::config.enableGongSound) {
         MUSIC gongsound;
         gongsound.OpenFile("sound/gong.mp3");
         if (gongsound.IsOpen()) {
@@ -399,7 +399,7 @@ int runLocalGame() {
     speedUpBut.move(LGGraphics::zoomX(0), LGGraphics::zoomY(0))
         .size(LGGraphics::zoomX(25), LGGraphics::zoomY(25))
         .addtext(L"∧")
-        .fontname(LGset::settings.mainFontName)
+        .fontname(LGset::app::config.mainFontName)
         .fontsize(20 * LGGraphics::windowData.zoomY, 0)
         .textalign(CENTER_TEXT, CENTER_TEXT)
         .bgcolor(theme::panel)
@@ -415,7 +415,7 @@ int runLocalGame() {
     speedDownBut.move(LGGraphics::zoomX(0), LGGraphics::zoomY(25))
         .size(LGGraphics::zoomX(25), LGGraphics::zoomY(25))
         .addtext(L"∨")
-        .fontname(LGset::settings.mainFontName)
+        .fontname(LGset::app::config.mainFontName)
         .fontsize(20 * LGGraphics::windowData.zoomY, 0)
         .textalign(CENTER_TEXT, CENTER_TEXT)
         .bgcolor(theme::panel)
@@ -439,9 +439,9 @@ int runLocalGame() {
         // LGgame::robotId[i] = mtrd() % 200 + 300;
         // LGgame::robotId[i] = mtrd() % 100 + 400;
         // LGgame::robotId[i] = mtrd() % 100 + 300;
-        while (((LGset::settings.gameMode == 1 || LGset::settings.gameMode == 2) &&
+        while (((LGset::game::config.gameMode == 1 || LGset::game::config.gameMode == 2) &&
                 (200 <= LGgame::robotId[i] && LGgame::robotId[i] < 300)) ||
-               (LGset::settings.gameMode != 0 &&
+               (LGset::game::config.gameMode != 0 &&
                 (700 <= LGgame::robotId[i] && LGgame::robotId[i] < 800)))
             LGgame::robotId[i] = botid_dis(mtrd);
         // LGgame::robotId[i] = mtrd() % 100 + 400 + (i % 3) * 100;
@@ -736,7 +736,7 @@ int runLocalGame() {
             if (lackTurn <= 0 || gamePaused) {
                 speedUpBut.display();
                 speedDownBut.display();
-                if (LGset::settings.enableAnalysisInGame) LGgame::printAnalysis();
+                if (LGset::app::config.enableAnalysisInGame) LGgame::printAnalysis();
                 LGview::drawHudBar(
                     {(LGgame::curTurn + 1) >> 1,
                      (LGgame::curTurn & 1 ? '\0' : '.'), true, true,

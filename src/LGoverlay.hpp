@@ -72,14 +72,14 @@ inline void drawLines(const vector<wstring>& lines, int x, int y, int lineH,
                       bool centered = false) {
     settextjustify(centered ? CENTER_TEXT : LEFT_TEXT, TOP_TEXT);
     setcolor(color);
-    setfont(-fontHeight, 0, LGset::settings.mainFontName.c_str());
+    setfont(-fontHeight, 0, LGset::app::config.mainFontName.c_str());
     for (size_t i = 0; i < lines.size(); ++i)
         xyprintf(x, y + static_cast<int>(i) * lineH, L"%ls",
                  lines[i].c_str());
 }
 
 inline int textWidth(const wstring& text, int fontHeight) {
-    setfont(-fontHeight, 0, LGset::settings.mainFontName.c_str());
+    setfont(-fontHeight, 0, LGset::app::config.mainFontName.c_str());
     return textwidth(text.c_str());
 }
 }  // namespace detail
@@ -148,7 +148,7 @@ inline void paint() {
         if (!item.title.empty()) {
             settextjustify(CENTER_TEXT, TOP_TEXT);
             setcolor(tone);
-            setfont(-titleFont, 0, LGset::settings.mainFontName.c_str());
+            setfont(-titleFont, 0, LGset::app::config.mainFontName.c_str());
             xyprintf(x + tw / 2, ty, L"%ls", item.title.c_str());
             ty += titleBlock;
         }
@@ -218,7 +218,7 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
     okButton.size(buttonW, buttonH)
         .move(dx + (dw - buttonW) / 2, buttonY)
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::settings.mainFontName.c_str())
+        .fontname(LGset::app::config.mainFontName.c_str())
         .fontsize(int(20 * zy), 0)
         .radius(int(10 * z))
         .frame(1)
@@ -232,7 +232,7 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
     noButton.size(buttonW, buttonH)
         .move(dx + dw / 2 - buttonW - buttonGap / 2, buttonY)
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::settings.mainFontName.c_str())
+        .fontname(LGset::app::config.mainFontName.c_str())
         .fontsize(int(20 * zy), 0)
         .radius(int(10 * z))
         .frame(1)
@@ -242,7 +242,7 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
     yesButton.size(buttonW, buttonH)
         .move(dx + dw / 2 + buttonGap / 2, buttonY)
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::settings.mainFontName.c_str())
+        .fontname(LGset::app::config.mainFontName.c_str())
         .fontsize(int(20 * zy), 0)
         .radius(int(10 * z))
         .frame(1)
@@ -324,7 +324,7 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
 
         settextjustify(CENTER_TEXT, TOP_TEXT);
         setcolor(theme::primary);
-        setfont(-titleFont, 0, LGset::settings.mainFontName.c_str());
+        setfont(-titleFont, 0, LGset::app::config.mainFontName.c_str());
         xyprintf(dx + dw / 2, titleY, L"%ls", title.c_str());
         detail::drawLines(lines, dx + dw / 2, bodyY, lineH, theme::text,
                           bodyFont, true);
@@ -338,7 +338,7 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
 
         settextjustify(CENTER_TEXT, TOP_TEXT);
         setcolor(theme::textMuted);
-        setfont(-hintFont, 0, LGset::settings.mainFontName.c_str());
+        setfont(-hintFont, 0, LGset::app::config.mainFontName.c_str());
         xyprintf(dx + dw / 2, hintY, L"%ls", hint.c_str());
         settextjustify(LEFT_TEXT, TOP_TEXT);
 

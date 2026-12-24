@@ -35,7 +35,7 @@ inline int getType(int id, int x, int y) {
 }
 
 inline void initBot(int id) {
-    blockValueWeight[id] = {30 - LGset::settings.plainRate[LGset::settings.gameMode] + 1,
+    blockValueWeight[id] = {30 - LGset::game::config.plainRate[LGset::game::config.gameMode] + 1,
                             -1500,
                             -INF,
                             5,

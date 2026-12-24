@@ -467,14 +467,15 @@ void decodeMap();  // dezip map
 
 bool initSock();  // initialize socket web
 
-/*** settings ***/
+/*** configuration ***/
 
-// LocalGen settings.
+// LocalGen configuration.
 namespace LGset {
-inline const wstring settingFileExt = L".lgsts";
-inline const wstring settingFile = L"_settings" + settingFileExt;
+inline const wstring configFileExt = L".lgsts";
+inline const wstring configFile = L"_settings" + configFileExt;
 inline const wstring replayFileExt = L".lgr";
 
+namespace game {
 struct Modifiers {
     bool Leapfrog = false;   // unavailable when gameMode != 0
     bool CityState = false;
@@ -486,10 +487,30 @@ struct Modifiers {
     bool NeutralResist = false;
 };
 
-class Settings {
+/// Configuration that affects the rules of one game.
+class Config {
+   public:
+    bool enableGodPower = false;  // god power - originated from v1.0.0 bug
+
+    /**
+     * game mode:
+     * 0: normal 普通
+     * 1: city state 城邦，只要 CITY > 0 即可为国
+     * 2: land state 社稷江山，只要 TOT > 0 即可为国
+     */
+    int gameMode = 0;
+    std::array<short, 3> plainRate = {25, 25, 2};
+    Modifiers modifier;
+};
+
+inline Config config;
+}  // namespace game
+
+namespace app {
+/// Configuration shared by every game in the application.
+class Config {
    public:
     wstring userName{(L"Anonymous"s + wstring(16, 0)).c_str(), 16};
-    bool enableGodPower = false;  // god power - originated from v1.0.0 bug
     unsigned short defaultPlayerNum = 2;
     unsigned short defaultSpeed = 1;
     unsigned short defaultUserId = 1;  // for player color
@@ -501,27 +522,17 @@ class Settings {
     unsigned short blockMinFontSize = 8;
     unsigned short blockMaxFontSize = 18;
     bool enableAnalysisInGame = true;
-
-    /**
-     * game mode:
-     * 0: normal 普通
-     * 1: city state 城邦，只要 CITY > 0 即可为国
-     * 2: land state 社稷江山，只要 TOT > 0 即可为国
-     */
-    int gameMode = 0;
-    std::array<short, 3> plainRate = {25, 25, 2};
-    Modifiers modifier;
-
-    vector<wchar_t> serialize() const;
-    bool createIfMissing() const;
-    void load();
-    void save() const;
-
-   private:
-    size_t serializedLength_ = 0;
 };
 
-inline Settings settings;
+inline Config config;
+}  // namespace app
+
+inline vector<wchar_t> serialize(const app::Config& appConfig,
+                                 const game::Config& gameConfig);
+inline bool createIfMissing();
+inline void load(app::Config& appConfig, game::Config& gameConfig);
+inline void save(const app::Config& appConfig,
+                 const game::Config& gameConfig);
 }  // namespace LGset
 
 /*** graphics ***/
@@ -581,13 +592,13 @@ inline void dragMap(const mouse_msg& msg, int& lastMouseX, int& lastMouseY, bool
     if (moved) *moved = true;
 }
 void WelcomePage();
-void settingsPage();
+void configPage();
 void localOptions();
 void webOptions();
 void createMapPage();
 void replayPage();
 void doMapSelect();
-void importGameSettings(bool hasPreview = false,
+void importGameConfig(bool hasPreview = false,
                         std::function<void()> refreshPreview = nullptr);
 void setMapMetrics(int blockHeight, int blockWidth, int mapHeight, int mapWidth);
 int selectedWindowSizeIndex = 0;
@@ -597,7 +608,7 @@ void init();
 void initPages();
 }  // namespace LGGraphics
 
-page::Page p_settings;
+page::Page p_config;
 
 // get LGGraphics::windowData.heightPerBlock; deprecated
 SZXC_DEPRECATED inline int getHeightPerBlock();

@@ -72,7 +72,7 @@ inline void initBot(int botId) {
     // memset(passedTimes[botId], 0, sizeof(passedTimes[botId]));
     memset(isSeenBefore[botId], 0, sizeof(isSeenBefore[botId]));
     blockValueWeight[botId] = {
-        300 - LGset::settings.plainRate[LGset::settings.gameMode] * 10 + 10,
+        300 - LGset::game::config.plainRate[LGset::game::config.gameMode] * 10 + 10,
         -1500000000,
         -INF,
         10,
@@ -230,7 +230,7 @@ inline void calcData(int playerId) {
                     -blockValueWeight[playerId][getType(playerId, i, j)];
                 blockDanger[playerId][i][j] -= distToSpawn[playerId][i][j] * 2;
                 blockDanger[playerId][i][j] -= dist1[playerId][i][j];
-                if (LGset::settings.gameMode == 0)
+                if (LGset::game::config.gameMode == 0)
                     blockValue[playerId][i][j] -=
                         isSeenBefore[playerId][i][j] *
                         (LGgame::curTurn -

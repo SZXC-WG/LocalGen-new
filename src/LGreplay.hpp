@@ -91,7 +91,7 @@ constexpr int REPLAY_VERSION = 2;
 
 /// Bit order of the modifiers stored in a replay header.
 inline int modifierBits() {
-    const auto& modifier = LGset::settings.modifier;
+    const auto& modifier = LGset::game::config.modifier;
     return (modifier.Leapfrog << 0) | (modifier.CityState << 1) |
            (modifier.MistyVeil << 2) | (modifier.SilentWar << 3) |
            (modifier.SuburbPlain << 4) | (modifier.DeepSwamp << 5) |
@@ -99,7 +99,7 @@ inline int modifierBits() {
 }
 
 inline void setModifierBits(int bits) {
-    auto& modifier = LGset::settings.modifier;
+    auto& modifier = LGset::game::config.modifier;
     modifier.Leapfrog = bits & 1;
     modifier.CityState = (bits >> 1) & 1;
     modifier.MistyVeil = (bits >> 2) & 1;
@@ -133,7 +133,7 @@ void ReplayRecorder::initReplay(string Fname) {
         fclose(file);
         file = nullptr;
     }
-    recording = LGset::settings.gameMode == 0;
+    recording = LGset::game::config.gameMode == 0;
     if (!recording) return;
     const auto timestamp =
         formatReplayTimestamp(std::chrono::system_clock::now());
@@ -359,7 +359,7 @@ bool ReplayEngine::initReplay(string Fname) {
     setModifierBits(decodeBase64Number(std::span<const char>(readBuf + 6, 2)));
     // Local games are only recorded in the normal mode; restore that rule
     // when the replay is opened from a different settings selection.
-    LGset::settings.gameMode = 0;
+    LGset::game::config.gameMode = 0;
     LGgame::inReplay = true;
     curTurn = 0;
     resetGame();

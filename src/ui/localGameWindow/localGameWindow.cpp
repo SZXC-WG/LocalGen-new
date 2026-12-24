@@ -97,15 +97,12 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
     game =
         std::make_unique<BasicGame>(std::move(players), std::move(names),
                                     std::move(initialBoard), config.modifiers);
-    if (const int initResult = game->init()) {
-        QString errMsg = "Failed to initialize local game.";
-        if (initResult == 1) {
-            errMsg = QString(
-                         "The selected map does not have enough spawn points "
-                         "or blank tiles to accommodate %1 players.")
-                         .arg(numPlayers);
-        }
-        QMessageBox::critical(this, "Local Game", errMsg);
+    if (game->init() != 0) {
+        QMessageBox::critical(
+            this, "Local Game",
+            QString("The selected map does not have enough spawn points "
+                    "or blank tiles to accommodate %1 players.")
+                .arg(numPlayers));
         return;
     }
 

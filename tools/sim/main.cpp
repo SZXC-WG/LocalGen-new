@@ -684,10 +684,9 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
     BasicGame game(players, std::move(names), std::move(board),
                    options.modifiers);
     game.setSpawnSeed(job.spawnSeed);
-    if (const int rc = game.init(); rc != 0) {
-        throw std::runtime_error("Failed to initialize game " +
-                                 std::to_string(gameNumber) + " (error code " +
-                                 std::to_string(rc) + ")");
+    if (game.init() != 0) {
+        throw std::runtime_error("Insufficient spawn locations for game " +
+                                 std::to_string(gameNumber) + ".");
     }
 
     const bool recordReplay = !options.saveReplayDir.isEmpty();

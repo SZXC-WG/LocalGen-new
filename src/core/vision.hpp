@@ -310,19 +310,18 @@ class Vision {
             softVision.clear();
         }
 
-        if (scratch.plane.size() != totalSize || scratch.height != height ||
-            scratch.width != width) {
-            scratch.plane.assign(totalSize, 0);
-            scratch.softReach.clear();
-            scratch.height = height;
-            scratch.width = width;
-        }
-
         if (modifiers.crystalClear) {
             for (pos_t x = 1; x <= height; ++x)
                 std::fill_n(vision.begin() + x * stride + 1, width, allPlayers);
             softVision.clear();
             return;
+        }
+
+        if (scratch.height != height || scratch.width != width) {
+            scratch.plane.assign(totalSize, 0);
+            scratch.softReach.clear();
+            scratch.height = height;
+            scratch.width = width;
         }
 
         if (modifiers.watchtower)
@@ -336,12 +335,9 @@ class Vision {
         if (!modifiers.fadingSmog) {
             softVision.clear();
         } else if (softVision.empty() || halfTurn == 0) {
-            scratch.softReach.assign(totalSize, 0);
             softVision = vision;
         } else {
-            if (scratch.softReach.size() != totalSize) {
-                scratch.softReach.assign(totalSize, 0);
-            }
+            scratch.softReach.resize(totalSize);
             updateSoftVision(board, halfTurn % 25 == 0, scratch);
         }
 
@@ -371,12 +367,12 @@ class Vision {
 
     /// Populate the union view of all players selected in `playerMask` into
     /// `boardView` (bit `i` corresponds to player `i`).
+    /// `boardView` must have the same dimensions as `board`.
     constexpr void unionView(const Board& board, uint16_t playerMask,
                              BoardView& boardView) const {
         const pos_t height = board.getHeight(), width = board.getWidth();
-        if (boardView.getHeight() != height || boardView.getWidth() != width) {
-            boardView = BoardView(height, width);
-        }
+        assert(boardView.getHeight() == height &&
+               boardView.getWidth() == width);
         const pos_t stride = board.stride();
         const Tile* __restrict src = board.tiles().data();
         TileView* __restrict dst = boardView.tiles().data();

@@ -351,27 +351,14 @@ struct ReplayTimelineMarker {
 /// value-type `GameState` snapshots.
 class ReplayEngine {
    public:
+    /// Build the timeline from a decoded replay or a live recorder snapshot.
     bool load(ReplayData replay, QString& errMsg) {
         errMsg.clear();
         reset();
 
         const index_t count = replay.playerCount();
-        if (count <= 0 || count > detail::MAX_REPLAY_PLAYERS)
-            return detail::setReplayError(
-                errMsg, "Replay has an invalid number of players.");
-        if (replay.initialBoard.getWidth() <= 0 ||
-            replay.initialBoard.getHeight() <= 0) {
-            return detail::setReplayError(
-                errMsg, "Replay has an empty or invalid board.");
-        }
-        if (!isValidModifiers(replay.modifiers))
-            return detail::setReplayError(
-                errMsg, "Replay has an invalid combination of modifiers.");
-
         GameState sim(replay.initialBoard, count, replay.modifiers);
-        const bool initialized = sim.init(visionScratch_);
-        assert(initialized);
-        (void)initialized;
+        sim.init(visionScratch_);
 
         const turn_t total = replay.totalHalfTurns();
         const std::size_t snapshotBytes = std::max<std::size_t>(

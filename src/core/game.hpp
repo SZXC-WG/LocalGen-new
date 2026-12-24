@@ -25,7 +25,6 @@
 #include <functional>
 #include <limits>
 #include <random>
-#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -127,11 +126,9 @@ class GameState {
             }
 
             // Special tile types present on board
-            bool hasTile[TILE_TYPE_COUNT] = {};
+            bool hasTile[TILE_CAPTURED_GENERAL + 1] = {};
             for (const Tile& tile : board.tiles()) {
-                if (tile.type >= 0 && tile.type < TILE_TYPE_COUNT) {
-                    hasTile[tile.type] = true;
-                }
+                hasTile[tile.type] = true;
             }
 
             static constexpr std::pair<tile_type_e, const char*>
@@ -366,12 +363,10 @@ class GameState {
         : mod(_mod), board(std::move(_board)), playerCount(_playerCount) {}
 
     /// Initialize player state and turn-0 visibility for an already-spawned
-    /// board. Returns false if modifiers, player count, or board are invalid.
-    [[nodiscard]] bool init(Vision::Scratch& scratch) {
-        if (!isValidModifiers(mod) || playerCount <= 0 || playerCount > 16 ||
-            board.getWidth() <= 0 || board.getHeight() <= 0) {
-            return false;
-        }
+    /// board with 1 to 16 players and a valid set of modifiers.
+    void init(Vision::Scratch& scratch) {
+        assert(playerCount > 0 && playerCount <= 16);
+        assert(board.getWidth() > 0 && board.getHeight() > 0);
 
         curTurn = 0;
         curHalfTurnPhase = 0;
@@ -383,13 +378,12 @@ class GameState {
         surrenderQueue.clear();
 
         vision.update(board, mod, playerCount, 0, scratch);
-        return true;
     }
 
     /// Convenience overload allocating a temporary vision scratch buffer.
-    [[nodiscard]] bool init() {
+    void init() {
         Vision::Scratch scratch;
-        return init(scratch);
+        init(scratch);
     }
 
     /// Check whether `move` is currently legal for `player`.
@@ -446,11 +440,10 @@ class GameState {
         }
 
         for (const Tile& tile : board.tiles()) {
-            if (isValidPlayer(tile.occupier)) {
-                RankItem& item = rank[tile.occupier];
-                item.army += tile.army;
-                ++item.land;
-            }
+            if (tile.occupier == -1) continue;
+            RankItem& item = rank[tile.occupier];
+            item.army += tile.army;
+            ++item.land;
         }
 
         std::ranges::sort(
@@ -487,7 +480,8 @@ class GameState {
     }
     constexpr bool isOver() const noexcept { return aliveCount <= 1; }
     constexpr bool isAlive(index_t player) const noexcept {
-        return isValidPlayer(player) && alive[player] != 0;
+        assert(isValidPlayer(player));
+        return alive[player] != 0;
     }
     std::vector<index_t> getAlivePlayers() const {
         std::vector<index_t> res;
@@ -498,14 +492,20 @@ class GameState {
     }
 
     void view(index_t player, BoardView& out) const {
+        assert(isValidPlayer(player));
         vision.view(board, player, out);
     }
-    BoardView view(index_t player) const { return vision.view(board, player); }
+    BoardView view(index_t player) const {
+        assert(isValidPlayer(player));
+        return vision.view(board, player);
+    }
 
+    /// Return the tile at `pos` as seen by `player` (`-1` for the full view).
     TileView tileView(index_t player, Coord pos) const noexcept {
         assert(board.isValidPos(pos));
+        assert(player == -1 || isValidPlayer(player));
         return {board.tileAt(pos),
-                !isValidPlayer(player) || vision.visible(board, pos, player)};
+                player == -1 || vision.visible(board, pos, player)};
     }
 
     void unionView(uint16_t playerMask, BoardView& out) const {
@@ -623,18 +623,8 @@ class BasicGame {
           playerViews(players.size(), BoardView(state.getBoard().getHeight(),
                                                 state.getBoard().getWidth())),
           lastMoves(players.size()) {
-        if (players.empty()) {
-            throw std::invalid_argument(
-                "BasicGame requires at least one player");
-        }
-        if (players.size() != names.size()) {
-            throw std::invalid_argument(
-                "BasicGame players/names size mismatch");
-        }
-        if (std::ranges::find(players, nullptr) != players.end()) {
-            throw std::invalid_argument(
-                "BasicGame received null player pointer");
-        }
+        assert(!players.empty() && players.size() == names.size());
+        assert(std::ranges::find(players, nullptr) == players.end());
     }
 
     ~BasicGame() {
@@ -649,14 +639,10 @@ class BasicGame {
     }
 
     /// Initialize spawns, board tiles, players, and initial vision.
-    /// Returns 0 on success, 1 if spawns are insufficient, 2 if modifiers are
-    /// invalid.
+    /// Returns 0 on success, 1 if spawns are insufficient.
     [[nodiscard]] int init() {
-        if (!isValidModifiers(state.getModifiers())) return 2;
         if (!initSpawn()) return 1;
-        if (!state.init(visionScratch)) return 2;
-
-        lastMoves.assign(players.size(), Move{});
+        state.init(visionScratch);
 
         const GameConstantsPack constants{
             state.getBoard().getHeight(), state.getBoard().getWidth(),

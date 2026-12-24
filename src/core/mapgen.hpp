@@ -164,6 +164,13 @@ class MapGenerator {
                 fn(base + col);
     }
 
+    auto neighbors(int cell, bool includeDiag = false) const noexcept {
+        return std::views::transform(
+            includeDiag ? std::span<const int>(ring8_)
+                        : std::span<const int>(dirs4_),
+            [cell](int d) noexcept { return cell + d; });
+    }
+
     bool isOpen(int cell) const noexcept {
         return grid_[cell] == TILE_BLANK || grid_[cell] == TILE_SPAWN;
     }
@@ -175,10 +182,9 @@ class MapGenerator {
 
     bool hasNeighbor(int cell, tile_type_e type,
                      bool includeDiag = false) const noexcept {
-        const auto dirs = includeDiag ? std::span<const int>(ring8_)
-                                      : std::span<const int>(dirs4_);
         return std::ranges::any_of(
-            dirs, [&](int d) noexcept { return grid_[cell + d] == type; });
+            neighbors(cell, includeDiag),
+            [this, type](int nb) noexcept { return grid_[nb] == type; });
     }
 
     // ---- 1. Terrain Generation (Uniform Connected Scatter) ------------------
@@ -298,8 +304,7 @@ class MapGenerator {
             const int cell = queue_[head];
             if (dist_[cell] == maxDepth) continue;
             const int nextDist = dist_[cell] + 1;
-            for (int d : dirs4_) {
-                const int nb = cell + d;
+            for (int nb : neighbors(cell)) {
                 if (grid_[nb] == TILE_BLANK && nextDist < dist_[nb]) {
                     dist_[nb] = nextDist;
                     queue_[tail++] = nb;
@@ -381,8 +386,7 @@ class MapGenerator {
             Region& reg = regions_[own];
             ++reg.area;
             if (dist_[cell] <= kNearRadius) ++reg.nearArea;
-            for (int d : dirs4_) {
-                const int nb = cell + d;
+            for (int nb : neighbors(cell)) {
                 if (grid_[nb] != TILE_BLANK) continue;
                 if (owner_[nb] == kNoOwner) {
                     owner_[nb] = own;
@@ -461,8 +465,7 @@ class MapGenerator {
         forEachCell([&](int cell) noexcept {
             if (grid_[cell] != TILE_MOUNTAIN) return;
             BorderTile tile{.cell = cell};
-            for (int d : dirs4_) {
-                const int nb = cell + d;
+            for (int nb : neighbors(cell)) {
                 if (!isOpen(nb)) continue;
                 ++tile.openDeg;
                 tile.spawnDist = std::min(tile.spawnDist, dist_[nb]);
@@ -590,8 +593,8 @@ class MapGenerator {
         // Place one adjacent -1 starter city per spawn on an unclaimed blank.
         for (int sp : spawns_) {
             int cands[4], count = 0;
-            for (int d : dirs4_)
-                if (grid_[sp + d] == TILE_BLANK) cands[count++] = sp + d;
+            for (int nb : neighbors(sp))
+                if (grid_[nb] == TILE_BLANK) cands[count++] = nb;
             if (count > 0) {
                 const int pick = cands[armyRng_.nextInt(count)];
                 grid_[pick] = TILE_CITY;

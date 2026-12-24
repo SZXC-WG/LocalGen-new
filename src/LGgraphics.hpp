@@ -29,7 +29,6 @@ bool FullScreen(HWND hwnd, int fullscreenWidth, int fullscreenHeight,
                 int colourBits, int refreshRate) {
     DEVMODE fullscreenSettings;
     bool isChangeSuccessful;
-    RECT windowBoundary;
 
     EnumDisplaySettings(nullptr, 0, &fullscreenSettings);
     fullscreenSettings.dmPelsWidth = fullscreenWidth;
@@ -154,7 +153,6 @@ void initWindowSize() {
         if (!changeMade) break;
     }
     flushmouse();
-finishSelect:
     if (selectedWindowSizeIndex == windowSizeCount) {
         movewindow(0, 0, false);
         resizewindow(-1, -1);
@@ -166,9 +164,6 @@ finishSelect:
         windowData.zoomX = windowData.zoomY =
             static_cast<double>(windowWidths[selectedWindowSizeIndex]) /
             1600.0;
-        int nScreenWidth, nScreenHeight;
-        nScreenWidth = GetSystemMetrics(SM_CXSCREEN);
-        nScreenHeight = GetSystemMetrics(SM_CYSCREEN);
         initgraph(1600 * windowData.zoomX, 900 * windowData.zoomY,
                   RENDER_MANUAL);
     }
@@ -430,7 +425,6 @@ void configPage() {
         for (const auto& it : p_config.gContent()) {
             switch (it.iType) {
                 case page::ItemType::SUBPAGE: {
-                    it.info.subPage;
                 } break;
                 case page::ItemType::BUTTON_RECT: {
                     if (it.info.rButton->status == 2) {
@@ -497,7 +491,6 @@ void testPage() {
     cleardevice();
     int screenWidth = windowData.zoomX * 1600, screenHeight = windowData.zoomY * 900;
     for (int i = 1; i <= 12; ++i) LGgame::team[i].clear();
-    int team = 1;
     // receive team id and player names from server
     LGgame::playerNames[1] = username;
     LGgame::team[1].push_back(1);
@@ -689,7 +682,6 @@ void localOptions() {
             const int x = int(cardX(i) * windowData.zoomX);
             const int y = int((cardY(i) + shiftval) * windowData.zoomY);
             const int w = int(cardW * windowData.zoomX);
-            const int h = int(cardH * windowData.zoomY);
             mapbut[i].move(x, y).display();
 
             const MapInfoS& mi = mapInfo[i];
@@ -771,7 +763,7 @@ void localOptions() {
     doMapSelect();
 
     LGgame::init(cheatCode, optionPlayerCount, optionGameSpeed * 2);
-    int ret = LGlocal::runLocalGame();
+    LGlocal::runLocalGame();
 }
 
 void webOptions() {
@@ -783,7 +775,7 @@ void webOptions() {
     button::Rect serverBox;
     button::Rect clientBox;
     button::Rect mapbut[505];
-    int shiftval = 0, ret;
+    int shiftval = 0;
     const double zx = windowData.zoomX, zy = windowData.zoomY;
     const double z = min(zx, zy);
 
@@ -848,7 +840,7 @@ void webOptions() {
         if (action) break;
     }
     if (action == 2) {
-        ret = LGclient::runClientGame();
+        LGclient::runClientGame();
         return;
     }
     if (action != 1) return;
@@ -904,7 +896,6 @@ void webOptions() {
             const int x = int(cardX(i) * windowData.zoomX);
             const int y = int((cardY(i) + shiftval) * windowData.zoomY);
             const int w = int(cardW * windowData.zoomX);
-            const int h = int(cardH * windowData.zoomY);
             mapbut[i].move(x, y).display();
 
             const MapInfoS& mi = mapInfo[i];
@@ -983,7 +974,7 @@ void webOptions() {
     doMapSelect();
 
     LGgame::init(cheatCode, optionPlayerCount, optionGameSpeed);
-    ret = LGserver::runHostGame();
+    LGserver::runHostGame();
     return;
 }
 
@@ -1201,7 +1192,7 @@ void createMapPage() {
     drawMapTypeOptions(0, screenHeight / 2 - zoomY(140));
     setfillcolor(mainColor);
     int lastMouseX = 0, lastMouseY = 0, mouseHeld = 0, type = 0, citynum = 40, plainnum = 40;
-    bool moved = false, saved = false;
+    bool moved = false;
     std::chrono::steady_clock::duration pressTime;
     for (; is_run(); delay_fps(120)) {
         while (mousemsg()) {
@@ -1256,7 +1247,6 @@ void createMapPage() {
                                         "maps/" + ss + ".lg",
                                         std::ios::binary | std::ios::trunc);
                                     output << encodeMap();
-                                    saved = true;
                                     LGgame::inCreate = 0;
                                     return;
                                 }
@@ -1718,7 +1708,7 @@ void doMapSelect() {
                     createFullCityMap(height, width, armymin, armymax, optionPlayerCount);
                     break;
                 case MAP_PLAIN_ID:
-                    createFullPlainMap(height, width, optionPlayerCount);
+                    createFullPlainMap(height, width);
                     break;
             }
         };
@@ -2412,9 +2402,5 @@ void initPages() {
     p_config.addItem(tmp);
 }
 }  // namespace LGGraphics
-
-inline int getHeightPerBlock() { return LGGraphics::windowData.heightPerBlock; }
-
-inline int getWidthPerBlock() { return LGGraphics::windowData.widthPerBlock; }
 
 #endif  // LGGRAPHICS_HPP_

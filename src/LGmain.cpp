@@ -49,7 +49,7 @@ use the C++20 standard.
 #include "LGzipmap.hpp"
 
 /*************** the main function ***************/
-int main(int argc, char** argv) {
+int main() {
     // FreeConsole();
     initMaps();
     LGset::load(LGset::app::config, LGset::game::config);

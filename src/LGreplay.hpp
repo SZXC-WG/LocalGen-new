@@ -163,14 +163,6 @@ void ReplayRecorder::newMove(Movement mov) {
     }
 }
 
-string toDecimalString(int x) {
-    string s = " ";
-    while (x) {
-        s = static_cast<char>(x % 10 + '0') + s;
-        x /= 10;
-    }
-    return s;
-}
 Tile decodeBlock(std::span<const char> readBuf) {
     Tile B;
     B.lit = fromBase64Char(readBuf[0]) >> 3;

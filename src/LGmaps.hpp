@@ -109,7 +109,7 @@ bool isVisible(int x, int y, int visibilityMask) {
     }
     return false;
 }
-void printBlockNum(bool visible, long long army, int player, int cellRow,
+void printBlockNum(bool visible, long long army, int cellRow,
                    int cellColumn) {
     int luX = LGGraphics::windowData.mapOffsetX +
               int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1);
@@ -198,7 +198,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     if (gameMap[cellRow][cellColumn].army != 0)
                         printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
                                       gameMap[cellRow][cellColumn].army,
-                                      gameMap[cellRow][cellColumn].player, cellRow, cellColumn);
+                                      cellRow, cellColumn);
                     break;
                 }
                 case 1: {
@@ -213,7 +213,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     if (gameMap[cellRow][cellColumn].army != 0)
                         printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
                                       gameMap[cellRow][cellColumn].army,
-                                      gameMap[cellRow][cellColumn].player, cellRow, cellColumn);
+                                      cellRow, cellColumn);
                     break;
                 }
                 case 2: {
@@ -251,7 +251,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
                                     (cellRow - 1));
                     printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
                                   gameMap[cellRow][cellColumn].army,
-                                  gameMap[cellRow][cellColumn].player, cellRow, cellColumn);
+                                  cellRow, cellColumn);
                     break;
                 }
                 case 4: {
@@ -276,7 +276,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
                                     (cellRow - 1));
                     printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
                                   gameMap[cellRow][cellColumn].army,
-                                  gameMap[cellRow][cellColumn].player, cellRow, cellColumn);
+                                  cellRow, cellColumn);
                     break;
                 }
                 case 5: {
@@ -291,7 +291,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     if (gameMap[cellRow][cellColumn].army != 0)
                         printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
                                       gameMap[cellRow][cellColumn].army,
-                                      gameMap[cellRow][cellColumn].player, cellRow, cellColumn);
+                                      cellRow, cellColumn);
                     break;
                 }
                 case 6: {
@@ -648,7 +648,7 @@ void createFullCityMap(int height, int width, long long armyMN, long long armyMX
         gameMap[x][y].army = 0;
     }
 }
-void createFullPlainMap(int height, int width, int playerCount) {
+void createFullPlainMap(int height, int width) {
     mapH = height, mapW = width;
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {

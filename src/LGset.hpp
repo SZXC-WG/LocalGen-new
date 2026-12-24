@@ -109,14 +109,14 @@ inline void load(app::Config& appConfig, game::Config& gameConfig) {
         min(static_cast<int>(buf[i++]), MAX_GAME_SPEED));
     appConfig.defaultUserId = buf[i++];
     appConfig.enableGongSound = buf[i++];
-    buf[i++];  // L'\n'
+    ++i;  // L'\n'
     appConfig.replayFileName.clear();
     while (i < n && buf[i++] != L'\n')
         appConfig.replayFileName.push_back(buf[i - 1]);
     appConfig.replayFileName.resize(50);
     appConfig.enableBetaTag = buf[i++];
     appConfig.socketPort = buf[i++];
-    buf[i++];  // L'\n'
+    ++i;  // L'\n'
     appConfig.mainFontName.clear();
     while (i < n && buf[i++] != L'\n')
         appConfig.mainFontName.push_back(buf[i - 1]);
@@ -125,11 +125,11 @@ inline void load(app::Config& appConfig, game::Config& gameConfig) {
     appConfig.blockMinFontSize = buf[i++];
     appConfig.blockMaxFontSize = buf[i++];
     if (storedBuild <= 2619) return;  // build 2619+ settings
-    buf[i++];                     // L'\n'
+    ++i;                          // L'\n'
     appConfig.enableAnalysisInGame = buf[i++];
     gameConfig.gameMode = buf[i++];
     if (storedBuild <= 2630) return;  // build 2630+ settings
-    buf[i++];                     // L'\n'
+    ++i;                          // L'\n'
     gameConfig.modifier.Leapfrog = buf[i++];
     gameConfig.modifier.CityState = buf[i++];
     gameConfig.modifier.MistyVeil = buf[i++];
@@ -140,7 +140,7 @@ inline void load(app::Config& appConfig, game::Config& gameConfig) {
     gameConfig.modifier.NeutralResist = buf[i++];
     if (storedBuild <= 2962) return;  // build 2962+ settings
     gameConfig.modifier.Watchtower = buf[i++];
-    buf[i++];  // L'\n'
+    ++i;  // L'\n'
 }
 inline void save(const app::Config& appConfig,
                  const game::Config& gameConfig) {

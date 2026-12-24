@@ -124,12 +124,7 @@ using f128 = float128_t;
 
 inline constexpr int dx[5] = {0, -1, 0, 1, 0};
 inline constexpr int dy[5] = {0, 0, -1, 0, 1};
-constexpr char NUM_s[20] = {
-    0,   'H', 'K', 'W', 'L', 'M',
-    'Q', 'I', 'G', 'B', 'N', 'T'};  // number suffixes; 10^2<->10^12
-constexpr int LEN_ZIP = 100005, CHAR_AD = 48, LEN_MOVE = 30005,
-              replaySorter = 2000;
-constexpr int SSN = 205, SSL = 100005;
+constexpr int LEN_ZIP = 100005, CHAR_AD = 48;
 constexpr int SKPORT = 14514;
 constexpr int MAX_PLAYERS = 16;
 /// Maximum map width and height.
@@ -234,13 +229,6 @@ bool operator>=(Coord a, Coord b) {
 }
 
 /**
- * @brief Struct saving player's passing info.
- */
-struct passS {
-    int id, turn;  // id: player; turn: passing turn.
-};
-
-/**
  * @brief Struct saving the basic information of a player.
  */
 struct playerS {
@@ -309,10 +297,7 @@ int mapH, mapW;               // height and width of map
 int blockWidth, blockHeight;  // block height and width when printing
 int mapCount;                   // count of imported maps
 
-std::vector<passS> passId[MAX_MAP_SIZE + 5][MAX_MAP_SIZE + 5];  // every block's passing info
 Coord lastTurnPositions[20];  // every player's last turn coordinate (in game)
-
-int failSock;
 
 /**** ALL functions ****/
 
@@ -368,7 +353,7 @@ bool isVisible(int x, int y, int visibilityMask);
  * @param cellRow block coordinate on x-axis
  * @param cellColumn block coordinate on y-axis
  */
-void printBlockNum(bool visible, long long army, int player, int cellRow,
+void printBlockNum(bool visible, long long army, int cellRow,
                    int cellColumn);
 
 void createRandomMap(int height,
@@ -380,7 +365,7 @@ void createMazeMap(
     int routeTYPE);  // generate labyrinth map (special) with H and W
 void createFullCityMap(int height, int width, long long armyMN, long long armyMX,
                        int playerCount);
-void createFullPlainMap(int height, int width, int playerCount);
+void createFullPlainMap(int height, int width);
 
 void getAllFiles(string path, std::vector<string>& files, string fileExt);
 void initMaps();
@@ -392,15 +377,12 @@ std::pair<long long, long long> binarySearch(long long curTurn);
 std::string encodeMap();
 bool decodeMap(std::string_view encoded);
 
-bool initSock();  // initialize socket web
-
 /*** configuration ***/
 
 // LocalGen configuration.
 namespace LGset {
 inline const wstring configFileExt = L".lgsts";
 inline const wstring configFile = L"_settings" + configFileExt;
-inline const wstring replayFileExt = L".lgr";
 
 namespace game {
 struct Modifiers {
@@ -537,11 +519,6 @@ void initPages();
 
 page::Page p_config;
 
-// get LGGraphics::windowData.heightPerBlock; deprecated
-SZXC_DEPRECATED inline int getHeightPerBlock();
-// get LGGraphics::windowData.widthPerBlock; deprecated
-SZXC_DEPRECATED inline int getWidthPerBlock();
-
 /**** others ****/
 
 namespace LGgame {
@@ -555,7 +532,6 @@ int playerCount;
 int isAlive[64];
 int robotId[64];
 int gameSpeed;
-int gameMesC;
 string playerNames[64];
 std::vector<int> team[64];
 Coord generalPositions[64];
@@ -616,7 +592,6 @@ struct ReplayRecorder {
     void newTurn();
     void newMove(Movement mov);
 } replayRecorder;
-string toDecimalString(int x);
 int queueReplayMove(Movement mov);
 struct ReplayEngine {
     string Filename;
@@ -639,34 +614,11 @@ int runLocalGame();
 };
 
 namespace LGserver {
-std::mutex mLock;
-int totSock;
-bool sockCon[SSN], lisEnd, lisCon;
-SOCKET serverSocket[SSN];
-char sendBuf[SSL], recvBuf[SSL];
-
-void zipSendBuf(int viewer);
-void sockSendMaps();
-void sockListen();
-void procMessage(int sockID);
-void sockBroadcast();
-void sockCollect();
 int runHostGame();
 };  // namespace LGserver
 
 namespace LGclient {
-std::mutex mLock;
-char sendBuf[SSL], recvBuf[SSL];
 int playerNumber;
-SOCKET clientSocket;
-bool lisCon;
-
-void dezipRecvBuf();
-void sockConnect();
-void procMessage();
-void sockMessage();
-bool sockCollect();
-void quitGame();
 int runClientGame();
 };  // namespace LGclient
 

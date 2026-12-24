@@ -328,6 +328,9 @@ int parseGenOptions(const QStringList& args, GenOptions& opts) {
     if (opts.outputPath.isEmpty())
         return p.usageError(args[0], "-o / --output is required.");
 
+    if (!isValidBoardSize(opts.width, opts.height))
+        return p.usageError(args[0], "Map dimensions are too large.");
+
     const long long maxPassable = maxPassableTilesForMapGen(
         opts.width, opts.height, opts.mountainDensity);
     if (static_cast<long long>(opts.spawns) > maxPassable) {

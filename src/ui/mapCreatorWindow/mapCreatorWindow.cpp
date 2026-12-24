@@ -641,11 +641,11 @@ Board MapCreatorWindow::toBoard() const {
             Tile& boardTile = board.tileAt({r + 1, c + 1});
             boardTile.type = tile.type;
             boardTile.lit = tile.lightIcon;
-            if (tile.text.isEmpty()) {
-                boardTile.army = 0;
-            } else if (tile.type == TILE_SPAWN) {
-                boardTile.spawnTeam = tile.text.at(0).unicode() - 'A' + 1;
-            } else {
+            if (tile.type == TILE_SPAWN) {
+                boardTile.spawnTeam = tile.text.isEmpty()
+                                          ? 0
+                                          : tile.text.at(0).unicode() - 'A' + 1;
+            } else if (!tile.text.isEmpty()) {
                 boardTile.army = tile.text.toInt();
             }
         }

@@ -906,6 +906,8 @@ int parseMatchOptions(const QStringList& args, MatchOptions& options) {
         return 1;
     }
     if (options.mapPath.isEmpty()) {
+        if (!isValidBoardSize(options.width, options.height))
+            return p.usageError(args[0], "Map dimensions are too large.");
         const long long maxPassable =
             maxPassableTilesForMapGen(options.width, options.height);
         if (static_cast<long long>(options.bots.size()) > maxPassable) {

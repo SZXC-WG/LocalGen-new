@@ -25,6 +25,7 @@
 #include <QString>
 #include <QStringTokenizer>
 #include <QStringView>
+#include <cassert>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -102,10 +103,8 @@ constexpr std::string v5Zip(const Board& board) {
             const Tile& tile = board.tileAt(i, j);
             strZip.push_back(tile.occupier + CHAR_AD);
 
-            const int type = tile.type >= 0 && tile.type < TILE_TYPE_COUNT
-                                 ? V5_TYPE_CODES[tile.type]
-                                 : 0;
-
+            assert(tile.type >= 0 && tile.type < TILE_TYPE_COUNT);
+            const int type = V5_TYPE_CODES[tile.type];
             const char ch = (type << 2) + (tile.lit << 1);
             k1 = tile.type == TILE_SPAWN ? 0 : tile.army;
 
@@ -119,9 +118,8 @@ constexpr std::string v5Zip(const Board& board) {
     return strZip;
 }
 
-constexpr Board v5Unzip(std::string_view s) {
+constexpr Board v5Unzip(std::string_view s, int height, int width) {
     auto dec = [&](std::size_t i) noexcept { return s[i] - CHAR_AD; };
-    const int height = (dec(1) << 6) + dec(0), width = (dec(3) << 6) + dec(2);
 
     Board board(height, width);
     std::size_t k = 4;
@@ -138,7 +136,7 @@ constexpr Board v5Unzip(std::string_view s) {
                             : TILE_BLANK;
 
             if (tile.type == TILE_SPAWN)
-                tile.army = 0;
+                tile.spawnTeam = 0;
             else {
                 army_t army = 0;
                 for (int p = 7; p >= 0; p--) army = (army << 6) + dec(k + p);
@@ -182,7 +180,8 @@ inline Board openMap_v5(const QString& filename, QString& errMsg) {
         return {};
     }
     return detail::v5Unzip(
-        std::string_view(encoded.constData(), std::size_t(encoded.size())));
+        std::string_view(encoded.constData(), std::size_t(encoded.size())),
+        height, width);
 }
 
 inline MapDocument openMap_v6(const QString& filename, QString& errMsg) {
@@ -228,14 +227,18 @@ inline MapDocument openMap_v6(const QString& filename, QString& errMsg) {
 
     // decompress map data
     const int width = w16, height = h16;
+    if (!isValidBoardSize(width, height)) {
+        errMsg = "Invalid map dimensions.";
+        return {};
+    }
     const QByteArray raw = qUncompress(compressed);
     if (raw.isEmpty()) {
         errMsg = "Failed to decompress map data. The file is corrupted.";
         return {};
     }
 
-    const int expectedBits = width * height * 19;
-    const int expectedBytes = (expectedBits + 7) / 8;
+    const qsizetype expectedBits = width * height * 19LL;
+    const qsizetype expectedBytes = (expectedBits + 7) / 8;
     if (raw.size() != expectedBytes) {
         errMsg = "Decompressed data size mismatch. The file is corrupted.";
         return {};
@@ -257,7 +260,7 @@ inline MapDocument openMap_v6(const QString& filename, QString& errMsg) {
     };
 
     Board board(height, width);
-    int offset = 0;
+    qsizetype offset = 0;
     for (int r = 1; r <= height; ++r) {
         for (int c = 1; c <= width; ++c) {
             quint32 packed = 0;
@@ -283,7 +286,7 @@ inline MapDocument openOfficialMap(const QByteArray& data, QString& errMsg) {
     int width = obj.value(QLatin1StringView("width")).toInt(),
         height = obj.value(QLatin1StringView("height")).toInt();
     const QString mapStr = obj.value(QLatin1StringView("map")).toString();
-    if (width <= 0 || height <= 0 || mapStr.isEmpty()) {
+    if (!isValidBoardSize(width, height) || mapStr.isEmpty()) {
         errMsg = "Missing or invalid map configuration.";
         return {};
     }
@@ -420,9 +423,9 @@ inline void saveMap_v6(const QString& filename, const MapDocument& doc,
         return (type << 16) | (lit << 15) | (val + MAP_V6_VALUE_BIAS);
     };
 
-    QByteArray raw((height * width * 19 + 7) / 8, '\0');
+    QByteArray raw((height * width * 19LL + 7) / 8, '\0');
     auto* bytes = reinterpret_cast<uchar*>(raw.data());
-    int offset = 0;
+    qsizetype offset = 0;
     for (int r = 1; r <= height; ++r) {
         for (int c = 1; c <= width; ++c) {
             quint32 packed = packTile(board.tileAt(r, c));

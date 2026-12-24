@@ -17,12 +17,19 @@
 #include <cassert>
 #include <concepts>
 #include <functional>
+#include <limits>
 #include <span>
 #include <type_traits>
 #include <vector>
 
 #include "tile.hpp"
 #include "utils.hpp"
+
+/// Board offsets, including the dummy border, must fit in pos_t.
+constexpr bool isValidBoardSize(pos_t width, pos_t height) noexcept {
+    return width > 0 && height > 0 &&
+           (width + 2LL) * (height + 2LL) <= std::numeric_limits<pos_t>::max();
+}
 
 /// Fixed-size 1-indexed 2D tile grid with a 1-tile dummy border around the
 /// perimeter.
@@ -36,7 +43,7 @@ class BasicBoard {
     constexpr BasicBoard() = default;
     constexpr BasicBoard(pos_t height, pos_t width)
         : height_(height), width_(width) {
-        assert(height_ >= 0 && width_ >= 0);
+        assert(isValidBoardSize(width_, height_));
         // 1-indexed, dummy padding around
         tiles_.resize((height_ + 2) * (width_ + 2));
     }

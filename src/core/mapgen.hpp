@@ -129,7 +129,7 @@ class MapGenerator {
           armyRng_(seed, 2) {
         mountainCount_ =
             static_cast<int>(mountainCountFor(width, height, density));
-        assert(1LL * (height + 2) * (width + 2) <= kInfDist);
+        assert(isValidBoardSize(width, height));
         const int tileCount = width * height;
         blankCount_ = tileCount - mountainCount_;
         assert(spawnCount >= 0 && spawnCount <= blankCount_);

@@ -16,6 +16,7 @@
 
 #include <cassert>
 #include <concepts>
+#include <cstdlib>
 #include <functional>
 #include <limits>
 #include <span>
@@ -25,7 +26,7 @@
 #include "tile.hpp"
 #include "utils.hpp"
 
-/// Board offsets, including the dummy border, must fit in pos_t.
+/// Board offsets, including the dummy border, must fit in `pos_t`.
 constexpr bool isValidBoardSize(pos_t width, pos_t height) noexcept {
     return width > 0 && height > 0 &&
            (width + 2LL) * (height + 2LL) <= std::numeric_limits<pos_t>::max();
@@ -126,6 +127,11 @@ class BasicBoard {
     }
     constexpr bool isInvalidPos(Coord pos) const noexcept {
         return !isValidPos(pos);
+    }
+
+    bool isValidStep(Coord from, Coord to) const noexcept {
+        return isValidPos(from) && isValidPos(to) &&
+               std::abs(from.x - to.x) + std::abs(from.y - to.y) == 1;
     }
 
     constexpr TileT& tileAt(pos_t x, pos_t y) noexcept {

@@ -20,11 +20,11 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <deque>
 #include <functional>
 #include <limits>
 #include <random>
+#include <span>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -85,6 +85,7 @@ class GameState {
     }
 
     void eliminatePlayer(index_t player) noexcept {
+        // A surrendered general can still be captured during the countdown.
         if (alive[player]) {
             alive[player] = 0;
             --aliveCount;
@@ -224,26 +225,20 @@ class GameState {
 
     /// Tick surrender countdowns and neutralize players whose timers expire.
     void processSurrenderQueue() noexcept {
-        if (surrenderQueue.empty()) return;
         for (auto& [_, turnsLeft] : surrenderQueue) --turnsLeft;
-        std::size_t expired = 0;
-        while (expired < surrenderQueue.size() &&
-               surrenderQueue[expired].second <= 0) {
-            neutralize(surrenderQueue[expired].first);
-            ++expired;
+        auto first = surrenderQueue.begin();
+        while (first != surrenderQueue.end() && first->second == 0) {
+            neutralize(first->first);
+            ++first;
         }
-        if (expired > 0) {
-            surrenderQueue.erase(
-                surrenderQueue.begin(),
-                surrenderQueue.begin() + static_cast<std::ptrdiff_t>(expired));
-        }
+        surrenderQueue.erase(surrenderQueue.begin(), first);
     }
 
     // ---- Move Ordering & Execution ------------------------------------------
 
     /// Compute move execution priority: `(categoryRank, sourceArmy, tieBreak)`.
     std::tuple<int, army_t, index_t> movePriority(
-        index_t player, const std::array<Move, 16>& moves) const noexcept {
+        index_t player, std::span<const Move> moves) const noexcept {
         const Move& move = moves[player];
         const Tile& target = board.tileAt(move.to);
 
@@ -252,7 +247,7 @@ class GameState {
         int rank = 1;
         if (target.occupier == player) {
             rank = 2;
-        } else if (isValidPlayer(target.occupier)) {
+        } else if (target.occupier != -1) {
             if (moves[target.occupier].type == MoveType::MOVE_ARMY &&
                 moves[target.occupier].from == move.to) {
                 rank = 3;
@@ -270,13 +265,11 @@ class GameState {
     /// Execute a single army move for `player` if still valid.
     template <typename EmitFn>
     void executeMove(index_t player, const Move& move, EmitFn&& onEvent) {
-        if (!alive[player] || !isMoveAvailable(player, move)) {
-            return;  // Skip just-captured players or invalid moves.
-        }
-
+        // Earlier moves can capture the source or deplete its army.
         Tile& fromTile = board.tileAt(move.from);
-        Tile& toTile = board.tileAt(move.to);
+        if (fromTile.occupier != player || fromTile.army <= 1) return;
 
+        Tile& toTile = board.tileAt(move.to);
         const army_t takenArmy =
             move.takeHalf ? (fromTile.army >> 1) : (fromTile.army - 1);
         fromTile.army -= takenArmy;
@@ -299,17 +292,15 @@ class GameState {
 
     /// Process surrenders, sort valid army moves by priority, and execute them.
     template <typename EmitFn>
-    void resolveMoves(const std::vector<Move>& moves, EmitFn&& onEvent) {
-        assert(moves.size() == static_cast<std::size_t>(playerCount));
-        std::array<Move, 16> activeMoves{};
+    void resolveMoves(std::span<const Move> moves, EmitFn&& onEvent) {
         std::array<index_t, 16> moveOrder{};
         std::size_t moveCount = 0;
 
         for (index_t i = 0; i < playerCount; ++i) {
-            if (!alive[i]) continue;
             const Move& move = moves[i];
-            if (move.type == MoveType::MOVE_ARMY && isMoveAvailable(i, move)) {
-                activeMoves[i] = move;
+            assert(move.type == MoveType::EMPTY ||
+                   (alive[i] && isMoveAvailable(i, move)));
+            if (move.type == MoveType::MOVE_ARMY) {
                 moveOrder[moveCount++] = i;
             } else if (move.type == MoveType::SURRENDER) {
                 surrenderQueue.emplace_back(i, 50);
@@ -318,18 +309,15 @@ class GameState {
             }
         }
 
-        if (moveCount > 1) {
-            std::ranges::sort(
-                moveOrder.begin(),
-                moveOrder.begin() + static_cast<std::ptrdiff_t>(moveCount),
-                std::ranges::greater{}, [&](index_t i) noexcept {
-                    return movePriority(i, activeMoves);
-                });
-        }
+        std::ranges::sort(
+            moveOrder.begin(),
+            moveOrder.begin() + static_cast<std::ptrdiff_t>(moveCount),
+            std::ranges::greater{},
+            [&](index_t i) noexcept { return movePriority(i, moves); });
 
         for (std::size_t k = 0; k < moveCount; ++k) {
             const index_t player = moveOrder[k];
-            executeMove(player, activeMoves[player], onEvent);
+            executeMove(player, moves[player], onEvent);
         }
     }
 
@@ -387,34 +375,45 @@ class GameState {
     }
 
     /// Check whether `move` is currently legal for `player`.
-    bool isMoveAvailable(index_t player, Move move) const noexcept {
-        if (!isValidPlayer(player)) return false;
-        if (move.type == MoveType::EMPTY) return false;
-        if (move.type == MoveType::SURRENDER) return true;
-        if (move.type != MoveType::MOVE_ARMY) return false;
+    bool isMoveAvailable(index_t player, const Move& move) const noexcept {
+        assert(isValidPlayer(player));
+        if (move.type != MoveType::MOVE_ARMY)
+            return move.type == MoveType::SURRENDER;
 
-        const Coord &from = move.from, &to = move.to;
-        if (board.isInvalidPos(from) || board.isInvalidPos(to)) return false;
-        if (std::abs(from.x - to.x) + std::abs(from.y - to.y) != 1)
-            return false;
-
-        const Tile& fromTile = board.tileAt(from);
-        if (fromTile.occupier != player || fromTile.army <= 1) return false;
-        return !isImpassableTile(board.tileAt(to).type);
+        if (!board.isValidStep(move.from, move.to)) return false;
+        const Tile& source = board.tileAt(move.from);
+        return source.occupier == player && source.army > 1 &&
+               !isImpassableTile(board.tileAt(move.to).type);
     }
 
-    /// Advance the simulation by one half-turn using `moves`. Pass a callable
-    /// `onEvent(GameEvent&&)` to observe emitted events, or `nullptr` to skip
-    /// event construction entirely.
-    template <typename EmitFn = std::nullptr_t>
-    void step(const std::vector<Move>& moves, Vision::Scratch& scratch,
-              EmitFn&& onEvent = nullptr) {
+    /// Advance one half-turn with legal moves from `BasicGame::collectMoves()`.
+    /// Use `MoveType::EMPTY` for idle or eliminated players.
+    template <typename EmitFn>
+    void stepWithLegalMoves(std::span<const Move> moves,
+                            Vision::Scratch& scratch, EmitFn&& onEvent) {
         assert(!isOver());
+        assert(moves.size() == static_cast<std::size_t>(playerCount));
         if (curTurn == 0 && curHalfTurnPhase == 0) {
             emitInitialNotices(onEvent);
         }
         resolveMoves(moves, onEvent);
         advanceHalfTurn(scratch, onEvent);
+    }
+
+    /// Advance the simulation by one half-turn using `moves`. Pass a callable
+    /// `onEvent(GameEvent&&)` to observe emitted events, or `nullptr` to skip
+    /// event construction entirely. Illegal moves are ignored.
+    template <typename EmitFn = std::nullptr_t>
+    void step(const std::vector<Move>& moves, Vision::Scratch& scratch,
+              EmitFn&& onEvent = nullptr) {
+        assert(moves.size() == static_cast<std::size_t>(playerCount));
+        std::array<Move, 16> legalMoves{};
+        for (index_t i = 0; i < playerCount; ++i) {
+            if (alive[i] && isMoveAvailable(i, moves[i]))
+                legalMoves[i] = moves[i];
+        }
+        stepWithLegalMoves(std::span(legalMoves).first(moves.size()), scratch,
+                           std::forward<EmitFn>(onEvent));
     }
 
     /// Convenience overload allocating a temporary vision scratch buffer.
@@ -666,9 +665,9 @@ class BasicGame {
     void step() {
         assert(!state.isOver());
         collectMoves();
-        state.step(lastMoves, visionScratch, [this](GameEvent event) {
-            dispatchEvent(std::move(event));
-        });
+        state.stepWithLegalMoves(
+            lastMoves, visionScratch,
+            [this](GameEvent event) { dispatchEvent(std::move(event)); });
 
         state.ranklist(rankBuffer);
         for (index_t i = 0; i < getPlayerCount(); ++i) {

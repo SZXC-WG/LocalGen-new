@@ -51,7 +51,7 @@ inline void computeRanking(RankRow* rows) {
         rows[i].plain = LGgame::gameStatistics[i].back().plain;
         rows[i].city = LGgame::gameStatistics[i].back().city;
         rows[i].income = LGgame::gameStatistics[i].back().plain /
-                          LGset::plainRate[LGset::gameMode] +
+                          LGset::settings.plainRate[LGset::settings.gameMode] +
                       LGgame::gameStatistics[i].back().city -
                       LGgame::gameStatistics[i].back().swamp;
         rows[i].landTotal = LGgame::gameStatistics[i].back().totalLand();
@@ -72,9 +72,9 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
     const int rowHeight = max(1, int(23 * zy));
     const int hpad = max(4, int(10 * zx));
     const int gap = max(2, int(8 * zx));
-    const bool stats = !LGset::modifier::SilentWar;
+    const bool stats = !LGset::settings.modifier.SilentWar;
 
-    setfont(fontH, 0, LGset::mainFontName.c_str());
+    setfont(fontH, 0, LGset::settings.mainFontName.c_str());
     int nlen = textwidth(L"PLAYER");
     int alen = 0, plen = 0, clen = 0, tlen = 0, inclen = 0, aihlen = 0,
         botlen = 0;
@@ -224,7 +224,7 @@ inline void ranklist(bool print) {
     const bool showBotNames =
         !(LGgame::inReplay | LGgame::inServer | LGgame::inClient);
     const bool showArmyInHand = !(LGgame::inReplay);
-    setfont(20 * LGGraphics::windowData.zoomY, 0, LGset::mainFontName.c_str());
+    setfont(20 * LGGraphics::windowData.zoomY, 0, LGset::settings.mainFontName.c_str());
     setfillcolor(LGGraphics::bgColor);
     if (!print) return;
 
@@ -259,7 +259,7 @@ inline void drawHudBar(const HudBar& hud) {
     const int gap = max(4, int(10 * zx));
     const int pad = max(4, int(10 * zx));
 
-    setfont(h, 0, LGset::mainFontName.c_str());
+    setfont(h, 0, LGset::settings.mainFontName.c_str());
     wstring turnText = L"Turn " + to_wstring(hud.turn);
     if (hud.turnSuffix) turnText += hud.turnSuffix;
     wstring fpsText = L"FPS " + to_wstring(int(getfps() + 0.5f));
@@ -354,7 +354,7 @@ inline void printAnalysis() {
                 upperLimit = max(
                     upperLimit,
                     (long long)(x.city +
-                                x.plain / LGset::plainRate[LGset::gameMode]));
+                                x.plain / LGset::settings.plainRate[LGset::settings.gameMode]));
         return upperLimit;
     };
     static const auto redrawLand = [&]() -> void {
@@ -418,7 +418,7 @@ inline void printAnalysis() {
                 int ct = j;
                 long long a;
                 a = LGgame::gameStatistics[i][j].city +
-                    LGgame::gameStatistics[i][j].plain / LGset::plainRate[LGset::gameMode];
+                    LGgame::gameStatistics[i][j].plain / LGset::settings.plainRate[LGset::settings.gameMode];
                 double nx =
                     _log(lB, ct) * (graphRDX - 0) * 1.0 / _log(lB, XTurn);
                 double ny =
@@ -492,7 +492,7 @@ inline void printAnalysis() {
             int ct = LGgame::curTurn;
             long long a;
             a = LGgame::gameStatistics[i].back().city +
-                LGgame::gameStatistics[i].back().plain / LGset::plainRate[LGset::gameMode];
+                LGgame::gameStatistics[i].back().plain / LGset::settings.plainRate[LGset::settings.gameMode];
             cx = _log(lB, ct) * (graphRDX - 0) * 1.0 / _log(lB, XTurn);
             cy = _log(lB, a) * (graphRDY - 0) * 1.0 / _log(lB, YMaxCity);
             if (cx - cityX[i] <= 1 && !(cy == 0 && cityY[i] != 0)) continue;
@@ -513,7 +513,7 @@ inline void printAnalysis() {
         setbkmode(TRANSPARENT);
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setfont(-int(17 * LGGraphics::windowData.zoomY), 0,
-                LGset::mainFontName.c_str());
+                LGset::settings.mainFontName.c_str());
         setcolor(theme::textMuted);
         xyprintf(gx + int(14 * LGGraphics::windowData.zoomX),
                  int(308 * LGGraphics::windowData.zoomY), L"LAND");

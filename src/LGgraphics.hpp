@@ -74,7 +74,7 @@ void initWindowSize() {
     cleardevice();
     setbkmode(TRANSPARENT);
     settextjustify(CENTER_TEXT, CENTER_TEXT);
-    setfont(-80, 0, LGset::mainFontName.c_str(), 0, 0, FW_BOLD, 0, 0, 0);
+    setfont(-80, 0, LGset::settings.mainFontName.c_str(), 0, 0, FW_BOLD, 0, 0, 0);
     setcolor(mainColor);
     xyprintf(252, 82, L"Local");
     setcolor(WHITE);
@@ -90,7 +90,7 @@ void initWindowSize() {
     xyprintf(500 + getwidth(iconImg) / 2, 10 + getheight(iconImg) + 20 / 2 + 10,
              L"version %ls (%d)", version.wstr().c_str(), VER_BUILD);
     delimage(iconImg);
-    setfont(50, 0, LGset::mainFontName.c_str());
+    setfont(50, 0, LGset::settings.mainFontName.c_str());
     setcolor(mainColor);
     xyprintf(251, 251, L"Please Select Window Size:");
     setcolor(WHITE);
@@ -105,7 +105,7 @@ void initWindowSize() {
         windowSizeButtons[i].size(400.0 / 3.0, 50);
         windowSizeButtons[i].bgcolor(bgColor);
         windowSizeButtons[i].textcolor(WHITE);
-        windowSizeButtons[i].fontname(LGset::mainFontName.c_str());
+        windowSizeButtons[i].fontname(LGset::settings.mainFontName.c_str());
         windowSizeButtons[i].fontsize(20, 0);
         windowSizeButtons[i].move(50 + i % 3 * 400.0 / 3.0, 280 + i / 3 * 50);
         windowSizeButtons[i].addtext(to_wstring(windowWidths[i]) + L" × " +
@@ -120,7 +120,7 @@ void initWindowSize() {
         windowSizeButtons[i].size(400, 50);
         windowSizeButtons[i].bgcolor(bgColor);
         windowSizeButtons[i].textcolor(WHITE);
-        windowSizeButtons[i].fontname(LGset::mainFontName.c_str());
+        windowSizeButtons[i].fontname(LGset::settings.mainFontName.c_str());
         windowSizeButtons[i].fontsize(30, 0);
         windowSizeButtons[i].move(50, 280 + i / 3 * 50);
         windowSizeButtons[i].addtext(L"Full Screen (" +
@@ -174,19 +174,19 @@ void initname() {
     setfillcolor(WHITE);
     bar(screenWidth / 2 - 120, screenHeight / 2 - 80, screenWidth / 2 + 120, screenHeight / 2 + 80);
     setcolor(BLACK);
-    setfont(30, 0, LGset::mainFontName.c_str());
+    setfont(30, 0, LGset::settings.mainFontName.c_str());
     settextjustify(CENTER_TEXT, CENTER_TEXT);
     xyprintf(screenWidth / 2, screenHeight / 2 - 60, "Enter your username:");
     nameBox.create();
     nameBox.size(220, 40);
     nameBox.move(screenWidth / 2 - 110, screenHeight / 2 - 40);
-    nameBox.setfont(30, 0, LGset::mainFontName.c_str());
+    nameBox.setfont(30, 0, LGset::settings.mainFontName.c_str());
     nameBox.setcolor(mainColor);
     nameBox.settext("Anonymous");
     nameBox.visible(true);
     submitButton.size(100, 40)
         .move(screenWidth / 2 - 50, screenHeight / 2 + 30)
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(zoomY(40), 0)
         .bgcolor(mainColor)
         .textcolor(WHITE)
@@ -205,7 +205,7 @@ void initname() {
                 bar(screenWidth / 2 - 110, screenHeight / 2 + 5, screenWidth / 2 + 110,
                     screenHeight / 2 + 25);
                 setcolor(BLACK);
-                setfont(15, 0, LGset::mainFontName.c_str());
+                setfont(15, 0, LGset::settings.mainFontName.c_str());
                 xyprintf(screenWidth / 2, screenHeight / 2 + 15,
                          "Username must be between 3 and 16 letters.");
             }
@@ -250,14 +250,14 @@ WelcomePageStartLabel:;
                        getheight(zfavi));
     delimage(zfavi);
     settextjustify(CENTER_TEXT, TOP_TEXT);
-    setfont(150 * windowData.zoomY, 0, LGset::mainFontName.c_str(), 0, 0,
+    setfont(150 * windowData.zoomY, 0, LGset::settings.mainFontName.c_str(), 0, 0,
             FW_BOLD, 0, 0, 0);
     setcolor(theme::text);
     xyprintf(330 * windowData.zoomX, 500 * windowData.zoomY, "Local");
     setcolor(theme::primary);
     xyprintf(330 * windowData.zoomX, 600 * windowData.zoomY, "generals.io");
     setcolor(theme::textMuted);
-    setfont(zoomY(26), 0, LGset::mainFontName.c_str());
+    setfont(zoomY(26), 0, LGset::settings.mainFontName.c_str());
     xyprintf(330 * windowData.zoomX, 755 * windowData.zoomY,
              "a local & online board game");
     setfont(zoomY(22), 0, "Lucida Fax");
@@ -269,7 +269,7 @@ WelcomePageStartLabel:;
     auto styleMenu = [z](button::Rect& b) {
         b.textalign(CENTER_TEXT, CENTER_TEXT)
             .textcolor(theme::text)
-            .fontname(LGset::mainFontName.c_str())
+            .fontname(LGset::settings.mainFontName.c_str())
             .bgcolor(theme::panel)
             .radius(int(18 * z))
             .frame(max(1, int(2 * z)));
@@ -413,7 +413,7 @@ WelcomePageStartLabel:;
 void settingsPage() {
     cleardevice();
     flushkey();
-    LGset::load();
+    LGset::settings.load();
     button::Circ* modes[3] = {nullptr, nullptr, nullptr};
     int modeCount = 0;
     for (auto& it : p_settings.gContent())
@@ -456,7 +456,7 @@ void settingsPage() {
         while (kbmsg()) {
             key_msg msg = getkey();
             if (msg.key == 27) {
-                LGset::save();
+                LGset::settings.save();
                 return;
             }
         }
@@ -475,7 +475,7 @@ void settingsPage() {
         cleardevice();
         p_settings.display(nullptr);
         for (int i = 0; i < modeCount; ++i) {
-            const bool selected = LGset::game::gameMode == i;
+            const bool selected = LGset::settings.gameMode == i;
             modes[i]
                 ->bgcolor(selected ? theme::primary : theme::panel)
                 .textcolor(selected ? theme::bg : theme::text)
@@ -523,7 +523,7 @@ void testPage() {
             .textalign(CENTER_TEXT, CENTER_TEXT)
             .bgcolor(WHITE)
             .textcolor(mainColor)
-            .fontname(LGset::mainFontName.c_str())
+            .fontname(LGset::settings.mainFontName.c_str())
             .fontsize(25, 0)
             .framecolor(false, mainColor);
     }
@@ -533,7 +533,7 @@ void testPage() {
         .textalign(CENTER_TEXT, CENTER_TEXT)
         .bgcolor(WHITE)
         .textcolor(mainColor)
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(25, 0)
         .framecolor(false, mainColor);
     forceStart  // need an on/off button
@@ -543,7 +543,7 @@ void testPage() {
         .textalign(CENTER_TEXT, CENTER_TEXT)
         .bgcolor(WHITE)
         .textcolor(mainColor)
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(zoomY(40), 0)
         .framecolor(false, mainColor);
     for (; is_run(); delay_fps(120)) {
@@ -563,9 +563,9 @@ void testPage() {
         for (int i = 1; i <= 12; ++i) {
             width[i] = 0;
             if (LGgame::team[i].size() == 0) continue;
-            setfont(25, 0, LGset::mainFontName.c_str());
+            setfont(25, 0, LGset::settings.mainFontName.c_str());
             width[i] = textwidth(("Team " + to_string(i)).c_str());
-            setfont(15, 0, LGset::mainFontName.c_str());
+            setfont(15, 0, LGset::settings.mainFontName.c_str());
             for (auto x : LGgame::team[i])
                 width[i] =
                     max(width[i], textwidth(LGgame::playerNames[x].c_str()));
@@ -595,12 +595,12 @@ void testPage() {
                 rowHeight[irow[i] - 1] + 15 * LGgame::team[i].size() + 32 +
                     110);
             setcolor(WHITE);
-            setfont(25, 0, LGset::mainFontName.c_str());
+            setfont(25, 0, LGset::settings.mainFontName.c_str());
             settextjustify(CENTER_TEXT, CENTER_TEXT);
             xyprintf(rowWidth[irow[i]] - (width[i] + 25) / 2 + begWid[irow[i]],
                      rowHeight[irow[i] - 1] + 12 + 110,
                      ("Team " + to_string(i)).c_str());
-            setfont(15, 0, LGset::mainFontName.c_str());
+            setfont(15, 0, LGset::settings.mainFontName.c_str());
             settextjustify(LEFT_TEXT, TOP_TEXT);
             for (int j = 0; j < LGgame::team[i].size(); ++j) {
                 setfillcolor(playerInfo[LGgame::team[i][j]].color);
@@ -690,16 +690,16 @@ void localOptions() {
             settextjustify(CENTER_TEXT, TOP_TEXT);
             setcolor(theme::text);
             int titleH = int(21 * windowData.zoomY);
-            setfont(-titleH, 0, LGset::mainFontName.c_str());
+            setfont(-titleH, 0, LGset::settings.mainFontName.c_str());
             if (textwidth(mi.chineseName.c_str()) > w - 18) {
                 titleH = titleH * 3 / 4;
-                setfont(-titleH, 0, LGset::mainFontName.c_str());
+                setfont(-titleH, 0, LGset::settings.mainFontName.c_str());
             }
             xyprintf(cx, y + int(11 * windowData.zoomY), L"%ls",
                      mi.chineseName.c_str());
             setcolor(theme::textMuted);
             setfont(-int(13 * windowData.zoomY), 0,
-                    LGset::mainFontName.c_str());
+                    LGset::settings.mainFontName.c_str());
             xyprintf(cx, y + int(40 * windowData.zoomY), L"%ls",
                      mi.englishName.c_str());
             setcolor(theme::border);
@@ -740,11 +740,11 @@ void localOptions() {
         draw::accentBar(int(50 * zx), int(29 * zy), int(5 * zx), int(38 * zy),
                         theme::primary);
         setcolor(theme::text);
-        setfont(-int(35 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(35 * zy), 0, LGset::settings.mainFontName.c_str());
         settextjustify(LEFT_TEXT, TOP_TEXT);
         xyprintf(int(66 * zx), int(23 * zy), "Map library");
         setcolor(theme::textMuted);
-        setfont(-int(16 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(16 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(67 * zx), int(66 * zy),
                  "Choose a map to start a local game");
         settextjustify(RIGHT_TEXT, TOP_TEXT);
@@ -783,7 +783,7 @@ void webOptions() {
     serverBox.size(int(360 * zx), int(150 * zy))
         .move(int(360 * zx), int(360 * zy))
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(36 * zy), 0)
         .radius(int(18 * z))
         .frame(1)
@@ -793,7 +793,7 @@ void webOptions() {
     clientBox.size(int(360 * zx), int(150 * zy))
         .move(int(880 * zx), int(360 * zy))
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(36 * zy), 0)
         .radius(int(18 * z))
         .frame(1)
@@ -823,10 +823,10 @@ void webOptions() {
                         theme::primary);
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
-        setfont(-int(37 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(37 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(80 * zx), int(24 * zy), "Web game");
         setcolor(theme::textMuted);
-        setfont(-int(17 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(17 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(81 * zx), int(68 * zy),
                  "Host a match for friends on your network, or join one.");
         setcolor(theme::textMuted);
@@ -905,16 +905,16 @@ void webOptions() {
             settextjustify(CENTER_TEXT, TOP_TEXT);
             setcolor(theme::text);
             int titleH = int(21 * windowData.zoomY);
-            setfont(-titleH, 0, LGset::mainFontName.c_str());
+            setfont(-titleH, 0, LGset::settings.mainFontName.c_str());
             if (textwidth(mi.chineseName.c_str()) > w - 18) {
                 titleH = titleH * 3 / 4;
-                setfont(-titleH, 0, LGset::mainFontName.c_str());
+                setfont(-titleH, 0, LGset::settings.mainFontName.c_str());
             }
             xyprintf(cx, y + int(11 * windowData.zoomY), L"%ls",
                      mi.chineseName.c_str());
             setcolor(theme::textMuted);
             setfont(-int(13 * windowData.zoomY), 0,
-                    LGset::mainFontName.c_str());
+                    LGset::settings.mainFontName.c_str());
             xyprintf(cx, y + int(40 * windowData.zoomY), L"%ls",
                      mi.englishName.c_str());
             setcolor(theme::border);
@@ -954,11 +954,11 @@ void webOptions() {
         draw::accentBar(int(50 * zx), int(29 * zy), int(5 * zx), int(38 * zy),
                         theme::primary);
         setcolor(theme::text);
-        setfont(-int(35 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(35 * zy), 0, LGset::settings.mainFontName.c_str());
         settextjustify(LEFT_TEXT, TOP_TEXT);
         xyprintf(int(66 * zx), int(23 * zy), "Map library");
         setcolor(theme::textMuted);
-        setfont(-int(16 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(16 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(67 * zx), int(66 * zy), "Choose a map to host a game");
         settextjustify(RIGHT_TEXT, TOP_TEXT);
         xyprintf(int(1550 * zx), int(38 * zy),
@@ -998,7 +998,7 @@ void replayPage() {
         .bgcolor(theme::panel)
         .textcolor(theme::text)
         .move(int(8 * zx), int(4 * zy))
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(21 * zy), 0)
         .size(int(150 * zx), int(26 * zy))
         .radius(int(8 * z))
@@ -1008,7 +1008,7 @@ void replayPage() {
     jumpbox.create(false);
     jumpbox.size(int(70 * zx), int(26 * zy));
     jumpbox.move(int(158 * zx), int(4 * zy));
-    jumpbox.setfont(int(20 * zy), 0, LGset::mainFontName.c_str());
+    jumpbox.setfont(int(20 * zy), 0, LGset::settings.mainFontName.c_str());
     jumpbox.setbgcolor(theme::panelHi);
     jumpbox.setcolor(theme::text);
     jumpbox.visible(true);
@@ -1017,7 +1017,7 @@ void replayPage() {
         .bgcolor(theme::primary)
         .textcolor(theme::bg)
         .move(int(228 * zx), int(4 * zy))
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(20 * zy), 0)
         .size(int(46 * zx), int(26 * zy))
         .radius(int(8 * z))
@@ -1030,7 +1030,7 @@ void replayPage() {
         .bgcolor(theme::panel)
         .textcolor(theme::text)
         .move(int(286 * zx), int(4 * zy))
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(19 * zy), 0)
         .size(int(64 * zx), int(26 * zy))
         .radius(int(8 * z))
@@ -1041,7 +1041,7 @@ void replayPage() {
         .bgcolor(theme::panel)
         .textcolor(theme::text)
         .move(int(356 * zx), int(4 * zy))
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(19 * zy), 0)
         .size(int(64 * zx), int(26 * zy))
         .radius(int(8 * z))
@@ -1052,7 +1052,7 @@ void replayPage() {
         .bgcolor(theme::panel)
         .textcolor(theme::textMuted)
         .move(int(432 * zx), int(4 * zy))
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(15 * zy), 0)
         .size(int(456 * zx), int(26 * zy))
         .radius(int(8 * z))
@@ -1137,7 +1137,7 @@ void createMapPage() {
     citynumBox.create();
     citynumBox.size(zoomX(80), zoomY(30));
     citynumBox.move(screenWidth / 2 + zoomX(30), screenHeight - zoomY(110));
-    citynumBox.setfont(zoomY(20), 0, LGset::mainFontName.c_str());
+    citynumBox.setfont(zoomY(20), 0, LGset::settings.mainFontName.c_str());
     citynumBox.setbgcolor(theme::panelHi);
     citynumBox.setcolor(theme::text);
     citynumBox.settext("40");
@@ -1145,7 +1145,7 @@ void createMapPage() {
     plainnumBox.create();
     plainnumBox.size(zoomX(80), zoomY(30));
     plainnumBox.move(screenWidth / 2 + zoomX(60), screenHeight - zoomY(110));
-    plainnumBox.setfont(zoomY(20), 0, LGset::mainFontName.c_str());
+    plainnumBox.setfont(zoomY(20), 0, LGset::settings.mainFontName.c_str());
     plainnumBox.setbgcolor(theme::panelHi);
     plainnumBox.setcolor(theme::text);
     plainnumBox.settext("40");
@@ -1153,14 +1153,14 @@ void createMapPage() {
     savenameBox.create();
     savenameBox.size(zoomX(100), zoomY(40));
     savenameBox.move(screenWidth / 2 + zoomX(20), screenHeight / 2 - zoomY(20));
-    savenameBox.setfont(zoomY(30), 0, LGset::mainFontName.c_str());
+    savenameBox.setfont(zoomY(30), 0, LGset::settings.mainFontName.c_str());
     savenameBox.setbgcolor(theme::panelHi);
     savenameBox.setcolor(theme::text);
     savenameBox.settext("map");
     savenameBox.useThemeBorder(int(8 * windowData.zoomY));
     saveButton.size(zoomX(90), zoomY(40))
         .move(screenWidth / 2 - zoomX(100), screenHeight / 2 + zoomY(30))
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(zoomY(40), 0)
         .bgcolor(mainColor)
         .textcolor(WHITE)
@@ -1168,7 +1168,7 @@ void createMapPage() {
         .addtext(L"Save");
     cancelButton.size(zoomX(90), zoomY(40))
         .move(screenWidth / 2 + zoomX(10), screenHeight / 2 + zoomY(30))
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(zoomY(40), 0)
         .bgcolor(mainColor)
         .textcolor(WHITE)
@@ -1176,7 +1176,7 @@ void createMapPage() {
         .addtext(L"Cancel");
     loadButton.size(zoomX(90), zoomY(40))
         .move(screenWidth / 2 - zoomX(100), screenHeight / 2 + zoomY(30))
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(zoomY(40), 0)
         .bgcolor(mainColor)
         .textcolor(WHITE)
@@ -1229,7 +1229,7 @@ void createMapPage() {
                             setcolor(theme::text);
                             bar(screenWidth / 2 - zoomX(130), screenHeight / 2 - zoomY(80),
                                 screenWidth / 2 + zoomX(130), screenHeight / 2 + zoomY(80));
-                            setfont(zoomY(40), 0, LGset::mainFontName.c_str());
+                            setfont(zoomY(40), 0, LGset::settings.mainFontName.c_str());
                             xyprintf(screenWidth / 2, screenHeight / 2 - zoomY(50),
                                      "Save map");
                             xyprintf(screenWidth / 2 - zoomX(55), screenHeight / 2,
@@ -1268,7 +1268,7 @@ void createMapPage() {
                             setcolor(theme::text);
                             bar(screenWidth / 2 - zoomX(130), screenHeight / 2 - zoomY(80),
                                 screenWidth / 2 + zoomX(130), screenHeight / 2 + zoomY(80));
-                            setfont(zoomY(40), 0, LGset::mainFontName.c_str());
+                            setfont(zoomY(40), 0, LGset::settings.mainFontName.c_str());
                             xyprintf(screenWidth / 2, screenHeight / 2 - zoomY(50),
                                      "Load map");
                             xyprintf(screenWidth / 2 - zoomX(55), screenHeight / 2,
@@ -1427,7 +1427,7 @@ void createMapPage() {
         settextjustify(CENTER_TEXT, CENTER_TEXT);
         setcolor(theme::text);
         setfillcolor(theme::panel);
-        setfont(zoomY(20), 0, LGset::mainFontName.c_str());
+        setfont(zoomY(20), 0, LGset::settings.mainFontName.c_str());
         if (type == 0) {
             bar(screenWidth / 2 - zoomX(105), screenHeight - zoomY(110), screenWidth / 2 + zoomX(105),
                 screenHeight - zoomY(80));
@@ -1477,7 +1477,7 @@ void createMapPage() {
         citynumBox.drawThemeBorder();
         plainnumBox.drawThemeBorder();
         setcolor(theme::text);
-        setfont(zoomY(30), 0, LGset::mainFontName.c_str());
+        setfont(zoomY(30), 0, LGset::settings.mainFontName.c_str());
         const int mcRadius = int(9 * windowData.zoomY);
         const int hx = screenWidth / 2 - int(zoomX(200)), hy = int(zoomY(10));
         const int hw = int(zoomX(180)), hh = int(zoomY(30));
@@ -1501,7 +1501,7 @@ void createMapPage() {
         draw::strokeRoundRect(footerX, footerY, int(zoomX(310)), int(zoomY(60)),
                               mcRadius, theme::border, 1);
         setcolor(theme::bg);
-        setfont(zoomY(40), 0, LGset::mainFontName.c_str());
+        setfont(zoomY(40), 0, LGset::settings.mainFontName.c_str());
         const int saveX = screenWidth / 2 - int(zoomX(145));
         const int buttonY = screenHeight - int(zoomY(60));
         draw::fillRoundRect(saveX, buttonY, int(zoomX(140)), int(zoomY(40)),
@@ -1543,7 +1543,7 @@ void doMapSelect() {
             box.size(fieldW, fieldH);
             box.setbgcolor(theme::panelHi);
             box.setcolor(theme::text);
-            box.setfont(int(30 * zy), 0, LGset::mainFontName.c_str());
+            box.setfont(int(30 * zy), 0, LGset::settings.mainFontName.c_str());
             box.visible(true);
             box.useThemeBorder(int(8 * z));
         };
@@ -1560,7 +1560,7 @@ void doMapSelect() {
         nextButton.size(int(300 * zx), int(56 * zy))
             .move(fieldX, int(506 * zy))
             .textalign(CENTER_TEXT, CENTER_TEXT)
-            .fontname(LGset::mainFontName.c_str())
+            .fontname(LGset::settings.mainFontName.c_str())
             .fontsize(int(24 * zy), 0)
             .bgcolor(theme::primary)
             .textcolor(theme::bg)
@@ -1619,10 +1619,10 @@ void doMapSelect() {
                             int(36 * zy), theme::primary);
             settextjustify(LEFT_TEXT, TOP_TEXT);
             setcolor(theme::text);
-            setfont(-int(37 * zy), 0, LGset::mainFontName.c_str());
+            setfont(-int(37 * zy), 0, LGset::settings.mainFontName.c_str());
             xyprintf(int(80 * zx), int(24 * zy), "Map setup");
             setcolor(theme::textMuted);
-            setfont(-int(17 * zy), 0, LGset::mainFontName.c_str());
+            setfont(-int(17 * zy), 0, LGset::settings.mainFontName.c_str());
             xyprintf(int(81 * zx), int(68 * zy),
                      "Review the map and adjust its generation parameters.");
 
@@ -1633,23 +1633,23 @@ void doMapSelect() {
 
             const MapInfoS& mi = mapInfo[mapSelected];
             setcolor(theme::primary);
-            setfont(-int(18 * zy), 0, LGset::mainFontName.c_str());
+            setfont(-int(18 * zy), 0, LGset::settings.mainFontName.c_str());
             xyprintf(int(70 * zx), int(132 * zy), "MAP DETAILS");
 
             setcolor(theme::text);
-            setfont(-int(34 * zy), 0, LGset::mainFontName.c_str());
+            setfont(-int(34 * zy), 0, LGset::settings.mainFontName.c_str());
             if (textwidth(mi.chineseName.c_str()) > int(610 * zx))
-                setfont(-int(26 * zy), 0, LGset::mainFontName.c_str());
+                setfont(-int(26 * zy), 0, LGset::settings.mainFontName.c_str());
             xyprintf(int(70 * zx), int(162 * zy), L"%ls", mi.chineseName.c_str());
             setcolor(theme::textMuted);
-            setfont(-int(20 * zy), 0, LGset::mainFontName.c_str());
+            setfont(-int(20 * zy), 0, LGset::settings.mainFontName.c_str());
             xyprintf(int(70 * zx), int(210 * zy), L"%ls", mi.englishName.c_str());
             setcolor(theme::border);
             setlinewidth(1);
             line(int(70 * zx), int(244 * zy), int(690 * zx), int(244 * zy));
 
             setcolor(theme::textMuted);
-            setfont(-int(21 * zy), 0, LGset::mainFontName.c_str());
+            setfont(-int(21 * zy), 0, LGset::settings.mainFontName.c_str());
             xyprintf(int(70 * zx), int(262 * zy), L"Author: %ls",
                      mi.author.c_str());
             xyprintf(int(70 * zx), int(296 * zy), L"Size: %d × %d", mi.height,
@@ -1666,11 +1666,11 @@ void doMapSelect() {
                      mi.swampCount);
 
             setcolor(theme::primary);
-            setfont(-int(18 * zy), 0, LGset::mainFontName.c_str());
+            setfont(-int(18 * zy), 0, LGset::settings.mainFontName.c_str());
             xyprintf(int(770 * zx), int(132 * zy), "GENERATION PARAMETERS");
 
             setcolor(theme::text);
-            setfont(-int(25 * zy), 0, LGset::mainFontName.c_str());
+            setfont(-int(25 * zy), 0, LGset::settings.mainFontName.c_str());
             xyprintf(int(770 * zx), int(181 * zy), L"Height   (1 - 100)");
             xyprintf(int(770 * zx), int(251 * zy), L"Width    (1 - 100)");
             if (mapSelected == MAP_CITY_ID) {
@@ -1678,7 +1678,7 @@ void doMapSelect() {
                 xyprintf(int(770 * zx), int(391 * zy), L"Maximum army");
             }
             setcolor(theme::textMuted);
-            setfont(-int(16 * zy), 0, LGset::mainFontName.c_str());
+            setfont(-int(16 * zy), 0, LGset::settings.mainFontName.c_str());
             if (mapSelected == MAP_CITY_ID)
                 xyprintf(int(770 * zx), int(455 * zy),
                          "Army values are used for every city on this map.");
@@ -1687,7 +1687,7 @@ void doMapSelect() {
                          "This map will be generated from your settings.");
             if (!error.empty()) {
                 setcolor(theme::danger);
-                setfont(-int(19 * zy), 0, LGset::mainFontName.c_str());
+                setfont(-int(19 * zy), 0, LGset::settings.mainFontName.c_str());
                 xyprintf(int(770 * zx), int(498 * zy), L"%ls", error.c_str());
             }
             nextButton.display();
@@ -1725,7 +1725,7 @@ void doMapSelect() {
         // Generate before opening the setup screen so it can show a real
         // preview.  The two player-count dependent generators re-run through
         // refreshPreview whenever the setup screen changes the count.
-        optionPlayerCount = LGset::defaultPlayerNum;
+        optionPlayerCount = LGset::settings.defaultPlayerNum;
         generateMap();
         std::function<void()> refreshPreview;
         if (mapSelected == MAP_CITY_ID || mapSelected == MAP_PLAIN_ID)
@@ -1798,8 +1798,8 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
     button::Rect checkBox[20]; /* 1~16 */
     button::Rect checkOA;
     button::Rect gameBox;
-    optionPlayerCount = LGset::defaultPlayerNum;
-    optionGameSpeed = LGset::defaultSpeed;
+    optionPlayerCount = LGset::settings.defaultPlayerNum;
+    optionGameSpeed = LGset::settings.defaultSpeed;
     cheatCode = 0b00000000000000010;
 
     const double zx = windowData.zoomX, zy = windowData.zoomY;
@@ -1840,7 +1840,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
             .size(chipW, chipH)
             .move(int((62 + 76 * colNum) * zx), int((175 + 54 * rowNum) * zy))
             .textalign(CENTER_TEXT, CENTER_TEXT)
-            .fontname(LGset::mainFontName.c_str())
+            .fontname(LGset::settings.mainFontName.c_str())
             .fontsize(int(24 * zy), 0)
             .bgcolor(theme::panel)
             .textcolor(theme::text)
@@ -1853,7 +1853,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
     speedSubmit.size(int(118 * zx), int(48 * zy))
         .move(int(338 * zx), int(386 * zy))
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(23 * zy), 0)
         .bgcolor(theme::primary)
         .textcolor(theme::bg)
@@ -1867,7 +1867,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
     speedBox.size(int(258 * zx), int(48 * zy));
     speedBox.setbgcolor(theme::panelHi);
     speedBox.setcolor(theme::text);
-    speedBox.setfont(int(30 * zy), 0, LGset::mainFontName.c_str());
+    speedBox.setfont(int(30 * zy), 0, LGset::settings.mainFontName.c_str());
     speedBox.visible(true);
     speedBox.settext(to_string(optionGameSpeed).c_str());
     speedBox.useThemeBorder(int(8 * z));
@@ -1878,7 +1878,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
         checkBox[i]
             .addtext(playerInfo[i].name)
             .textalign(CENTER_TEXT, CENTER_TEXT)
-            .fontname(LGset::mainFontName.c_str())
+            .fontname(LGset::settings.mainFontName.c_str())
             .fontsize(int(22 * zy), 0)
             .size(int(158 * zx), int(54 * zy))
             .move(int((820 + 170 * colNum) * zx), int((186 + 70 * rowNum) * zy))
@@ -1890,7 +1890,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
         .move(int(820 * zx), int(470 * zy))
         .addtext(L"Crystal Clear")
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(24 * zy), 0)
         .radius(int(12 * z));
     checkOA.enableButtonShadow = false;
@@ -1899,7 +1899,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
         .move(int(1300 * zx), int(790 * zy))
         .addtext(L"Start game")
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(30 * zy), 0)
         .bgcolor(theme::primary)
         .textcolor(theme::bg)
@@ -1976,7 +1976,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
         // Map metadata and thumbnail.
         const int thumbX = int(62 * zx), thumbY = int(632 * zy);
         setcolor(theme::primary);
-        setfont(-int(18 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(18 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(62 * zx), int(602 * zy), "MAP");
         if (previewImg) {
             draw::fillRoundRect(thumbX - int(4 * zx), thumbY - int(4 * zy),
@@ -1991,7 +1991,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
                                 theme::panel, nullptr);
             settextjustify(CENTER_TEXT, CENTER_TEXT);
             setcolor(theme::textMuted);
-            setfont(-int(16 * zy), 0, LGset::mainFontName.c_str());
+            setfont(-int(16 * zy), 0, LGset::settings.mainFontName.c_str());
             xyprintf(thumbX + thumbW / 2, thumbY + thumbH / 2,
                      "No preview available");
             settextjustify(LEFT_TEXT, TOP_TEXT);
@@ -1999,15 +1999,15 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
 
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
-        setfont(-int(30 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(30 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(216 * zx), int(597 * zy), L"%ls", mapName.c_str());
         wstring subline = mapEng;
         if (!mapAuth.empty()) subline += L"  ·  " + mapAuth;
         setcolor(theme::textMuted);
-        setfont(-int(18 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(18 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(217 * zx), int(638 * zy), L"%ls", subline.c_str());
         setcolor(theme::text);
-        setfont(-int(20 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(20 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(217 * zx), int(683 * zy),
                  L"General %d   Plain %d   City %d   Mountain %d", tileCount[3],
                  tileCount[0], tileCount[4], tileCount[2]);
@@ -2017,7 +2017,7 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
                  tileCount[1], tileCount[5], tileCount[6], tileCount[7], shownH,
                  shownW);
         setcolor(theme::textMuted);
-        setfont(-int(15 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(15 * zy), 0, LGset::settings.mainFontName.c_str());
         if (mapSelected > 0 && mapSelected < 9)
             xyprintf(int(217 * zx), int(748 * zy),
                      "Procedural map preview, generated from your settings.");
@@ -2026,48 +2026,48 @@ void importGameSettings(bool hasPreview, std::function<void()> refreshPreview) {
                         theme::primary);
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
-        setfont(-int(37 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(37 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(80 * zx), int(24 * zy), "Match setup");
         setcolor(theme::textMuted);
-        setfont(-int(17 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(17 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(
             int(81 * zx), int(68 * zy),
             "Choose players, speed and visibility before the game starts.");
 
         setcolor(theme::primary);
-        setfont(-int(18 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(18 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(62 * zx), int(130 * zy), "PLAYERS");
         setcolor(theme::textMuted);
-        setfont(-int(16 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(16 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(62 * zx), int(153 * zy),
                  "Choose how many players take part in this match.");
         setcolor(theme::text);
-        setfont(-int(21 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(21 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(62 * zx), int(288 * zy), "Current Count: %d", optionPlayerCount);
 
         setcolor(theme::primary);
-        setfont(-int(18 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(18 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(62 * zx), int(334 * zy), "GAME SPEED");
         setcolor(theme::textMuted);
-        setfont(-int(16 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(16 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(62 * zx), int(358 * zy),
                  "Higher is faster. Valid range: 1 - 1000.");
         setcolor(theme::text);
-        setfont(-int(21 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(21 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(62 * zx), int(456 * zy), "Current Speed: %d", optionGameSpeed);
 
         setcolor(theme::primary);
-        setfont(-int(18 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(18 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(820 * zx), int(130 * zy), "VISIBLE PLAYERS");
         setcolor(theme::textMuted);
-        setfont(-int(16 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(16 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(820 * zx), int(153 * zy),
                  "Click a player to toggle whether you can see them.");
         setcolor(theme::textMuted);
         xyprintf(int(820 * zx), int(545 * zy),
                  "Crystal Clear selects every player at once.");
         setcolor(theme::textMuted);
-        setfont(-int(16 * zy), 0, LGset::mainFontName.c_str());
+        setfont(-int(16 * zy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(62 * zx), int(816 * zy),
                  "Select the number of players and the visibility, then press "
                  "Start game.");
@@ -2183,7 +2183,7 @@ void initPages() {
     tmp.locY = zoomY(20);
     tmp.downLoc();
     tmp.info.lText->push_back(
-        text::Single(WHITE, L"Settings", LGset::mainFontName, -zoomY(50), 0));
+        text::Single(WHITE, L"Settings", LGset::settings.mainFontName, -zoomY(50), 0));
     p_settings.addItem(tmp);
     tmp.iType = page::ItemType::TEXT_LINE;
     tmp.info.lText = new text::Line;
@@ -2193,7 +2193,7 @@ void initPages() {
     tmp.info.lText->push_back(
         text::Single(theme::textMuted,
                      L"Tune rules and modifiers. Press Esc to save and return.",
-                     LGset::mainFontName, -zoomY(18), 0));
+                     LGset::settings.mainFontName, -zoomY(18), 0));
     p_settings.addItem(tmp);
     tmp.iType = page::ItemType::CHKBOX_RECT_WITH_TEXT;
     tmp.info.cBText = new checkbox::RectWithText;
@@ -2203,10 +2203,10 @@ void initPages() {
     tmp.info.cBText->bgColor = LGGraphics::bgColor;
     tmp.info.cBText->boxText.push_back(
         text::Single(WHITE, L"Enable god power (originated from v1.0.0 bug)",
-                     LGset::mainFontName, -zoomY(20), 0));
+                     LGset::settings.mainFontName, -zoomY(20), 0));
     tmp.info.cBText->checkBox.size(zoomX(20), zoomY(20))
         .frame(2)
-        .variable(&LGset::enableGodPower)
+        .variable(&LGset::settings.enableGodPower)
         .bgcolor(bgColor)
         .fillcolor(theme::primary)
         .framecolor(theme::border);
@@ -2220,10 +2220,10 @@ void initPages() {
     tmp.info.cBText->bgColor = LGGraphics::bgColor;
     tmp.info.cBText->boxText.push_back(
         text::Single(WHITE, L"Enable gong sound when starting game",
-                     LGset::mainFontName, -zoomY(20), 0));
+                     LGset::settings.mainFontName, -zoomY(20), 0));
     tmp.info.cBText->checkBox.size(zoomX(20), zoomY(20))
         .frame(2)
-        .variable(&LGset::enableGongSound)
+        .variable(&LGset::settings.enableGongSound)
         .bgcolor(bgColor)
         .fillcolor(theme::primary)
         .framecolor(theme::border);
@@ -2236,10 +2236,10 @@ void initPages() {
     tmp.downLoc();
     tmp.info.cBText->bgColor = LGGraphics::bgColor;
     tmp.info.cBText->boxText.push_back(text::Single(
-        WHITE, L"Enable analysis in game", LGset::mainFontName, -zoomY(20), 0));
+        WHITE, L"Enable analysis in game", LGset::settings.mainFontName, -zoomY(20), 0));
     tmp.info.cBText->checkBox.size(zoomX(20), zoomY(20))
         .frame(2)
-        .variable(&LGset::enableAnalysisInGame)
+        .variable(&LGset::settings.enableAnalysisInGame)
         .bgcolor(bgColor)
         .fillcolor(theme::primary)
         .framecolor(theme::border);
@@ -2247,8 +2247,8 @@ void initPages() {
     p_settings.addItem(tmp);
     tmp.iType = page::ItemType::TEXT_VARINT;
     tmp.info.vIText =
-        new text::VarInt(&LGset::game::gameMode, WHITE, L"Game Mode: ",
-                         LGset::mainFontName, -zoomY(20), 0);
+        new text::VarInt(&LGset::settings.gameMode, WHITE, L"Game Mode: ",
+                         LGset::settings.mainFontName, -zoomY(20), 0);
     tmp.locX = zoomX(100);
     tmp.locY = zoomY(210);
     tmp.downLoc();
@@ -2264,11 +2264,11 @@ void initPages() {
         .textcolor(WHITE)
         .fontsize(zoomY(20), 0)
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::mainFontName);
+        .fontname(LGset::settings.mainFontName);
     tmp.info.cButton->enableShadow = true;
     tmp.info.cButton->enableTextShadow = false;
     tmp.info.cButton->enableButtonShadow = false;
-    tmp.info.cButton->event([&]() -> void { LGset::game::gameMode = 0; });
+    tmp.info.cButton->event([&]() -> void { LGset::settings.gameMode = 0; });
     p_settings.addItem(tmp);
     tmp.info.cButton = new button::Circ;
     tmp.locX = zoomX(300);
@@ -2280,11 +2280,11 @@ void initPages() {
         .textcolor(WHITE)
         .fontsize(zoomY(20), 0)
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::mainFontName);
+        .fontname(LGset::settings.mainFontName);
     tmp.info.cButton->enableShadow = true;
     tmp.info.cButton->enableTextShadow = false;
     tmp.info.cButton->enableButtonShadow = false;
-    tmp.info.cButton->event([&]() -> void { LGset::game::gameMode = 1; });
+    tmp.info.cButton->event([&]() -> void { LGset::settings.gameMode = 1; });
     p_settings.addItem(tmp);
     tmp.info.cButton = new button::Circ;
     tmp.locX = zoomX(340);
@@ -2296,11 +2296,11 @@ void initPages() {
         .textcolor(WHITE)
         .fontsize(zoomY(20), 0)
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::mainFontName);
+        .fontname(LGset::settings.mainFontName);
     tmp.info.cButton->enableShadow = true;
     tmp.info.cButton->enableTextShadow = false;
     tmp.info.cButton->enableButtonShadow = false;
-    tmp.info.cButton->event([&]() -> void { LGset::game::gameMode = 2; });
+    tmp.info.cButton->event([&]() -> void { LGset::settings.gameMode = 2; });
     p_settings.addItem(tmp);
     tmp.iType = page::ItemType::TEXT_LINE;
     tmp.info.lText = new text::Line;
@@ -2308,7 +2308,7 @@ void initPages() {
     tmp.locY = zoomY(110);
     tmp.downLoc();
     tmp.info.lText->push_back(
-        text::Single(WHITE, L"Modifiers", LGset::mainFontName, -zoomY(35), 0));
+        text::Single(WHITE, L"Modifiers", LGset::settings.mainFontName, -zoomY(35), 0));
     p_settings.addItem(tmp);
     tmp.iType = page::ItemType::CHKBOX_RECT_WITH_TEXT;
     tmp.info.cBText = new checkbox::RectWithText;
@@ -2317,10 +2317,10 @@ void initPages() {
     tmp.downLoc();
     tmp.info.cBText->bgColor = LGGraphics::bgColor;
     tmp.info.cBText->boxText.push_back(
-        text::Single(WHITE, L"Leapfrog", LGset::mainFontName, -zoomY(20), 0));
+        text::Single(WHITE, L"Leapfrog", LGset::settings.mainFontName, -zoomY(20), 0));
     tmp.info.cBText->checkBox.size(zoomX(20), zoomY(20))
         .frame(2)
-        .variable(&LGset::modifier::Leapfrog)
+        .variable(&LGset::settings.modifier.Leapfrog)
         .bgcolor(bgColor)
         .fillcolor(theme::primary)
         .framecolor(theme::border);
@@ -2334,10 +2334,10 @@ void initPages() {
     tmp.info.cBText->bgColor = LGGraphics::bgColor;
     tmp.info.cBText->boxText.push_back(
         text::Single(theme::textMuted, L"City-State (unavailable)",
-                     LGset::mainFontName, -zoomY(20), 0));
+                     LGset::settings.mainFontName, -zoomY(20), 0));
     tmp.info.cBText->checkBox.size(zoomX(20), zoomY(20))
         .frame(2)
-        .variable(&LGset::modifier::CityState)
+        .variable(&LGset::settings.modifier.CityState)
         .bgcolor(bgColor)
         .fillcolor(theme::primary)
         .framecolor(theme::border);
@@ -2351,10 +2351,10 @@ void initPages() {
     tmp.downLoc();
     tmp.info.cBText->bgColor = LGGraphics::bgColor;
     tmp.info.cBText->boxText.push_back(
-        text::Single(WHITE, L"Misty Veil", LGset::mainFontName, -zoomY(20), 0));
+        text::Single(WHITE, L"Misty Veil", LGset::settings.mainFontName, -zoomY(20), 0));
     tmp.info.cBText->checkBox.size(zoomX(20), zoomY(20))
         .frame(2)
-        .variable(&LGset::modifier::MistyVeil)
+        .variable(&LGset::settings.modifier.MistyVeil)
         .bgcolor(bgColor)
         .fillcolor(theme::primary)
         .framecolor(theme::border);
@@ -2367,10 +2367,10 @@ void initPages() {
     tmp.downLoc();
     tmp.info.cBText->bgColor = LGGraphics::bgColor;
     tmp.info.cBText->boxText.push_back(
-        text::Single(WHITE, L"Silent War", LGset::mainFontName, -zoomY(20), 0));
+        text::Single(WHITE, L"Silent War", LGset::settings.mainFontName, -zoomY(20), 0));
     tmp.info.cBText->checkBox.size(zoomX(20), zoomY(20))
         .frame(2)
-        .variable(&LGset::modifier::SilentWar)
+        .variable(&LGset::settings.modifier.SilentWar)
         .bgcolor(bgColor)
         .fillcolor(theme::primary)
         .framecolor(theme::border);
@@ -2383,10 +2383,10 @@ void initPages() {
     tmp.downLoc();
     tmp.info.cBText->bgColor = LGGraphics::bgColor;
     tmp.info.cBText->boxText.push_back(
-        text::Single(WHITE, L"Watchtower", LGset::mainFontName, -zoomY(20), 0));
+        text::Single(WHITE, L"Watchtower", LGset::settings.mainFontName, -zoomY(20), 0));
     tmp.info.cBText->checkBox.size(zoomX(20), zoomY(20))
         .frame(2)
-        .variable(&LGset::modifier::Watchtower)
+        .variable(&LGset::settings.modifier.Watchtower)
         .bgcolor(bgColor)
         .fillcolor(theme::primary)
         .framecolor(theme::border);
@@ -2399,10 +2399,10 @@ void initPages() {
     tmp.downLoc();
     tmp.info.cBText->bgColor = LGGraphics::bgColor;
     tmp.info.cBText->boxText.push_back(text::Single(
-        WHITE, L"Neutral Resist", LGset::mainFontName, -zoomY(20), 0));
+        WHITE, L"Neutral Resist", LGset::settings.mainFontName, -zoomY(20), 0));
     tmp.info.cBText->checkBox.size(zoomX(20), zoomY(20))
         .frame(2)
-        .variable(&LGset::modifier::NeutralResist)
+        .variable(&LGset::settings.modifier.NeutralResist)
         .bgcolor(bgColor)
         .fillcolor(theme::primary)
         .framecolor(theme::border);

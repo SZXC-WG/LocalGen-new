@@ -469,66 +469,59 @@ bool initSock();  // initialize socket web
 
 /*** settings ***/
 
-// Namespace for LocalGen settings.
+// LocalGen settings.
 namespace LGset {
-const wstring settingFileExt = L".lgsts";
-const wstring settingFile = L"_settings" + settingFileExt;
-const wstring replayFileExt = L".lgr";
+inline const wstring settingFileExt = L".lgsts";
+inline const wstring settingFile = L"_settings" + settingFileExt;
+inline const wstring replayFileExt = L".lgr";
 
-static size_t settingsLength = 0;
+struct Modifiers {
+    bool Leapfrog = false;   // unavailable when gameMode != 0
+    bool CityState = false;
+    bool MistyVeil = false;
+    bool SilentWar = false;
+    bool Watchtower = false;
+    bool DeepSwamp = false;
+    bool SuburbPlain = false;
+    bool NeutralResist = false;
+};
 
-wstring userName((L"Anonymous"s + wstring(16, 0)).c_str(), 16);
-bool enableGodPower = false;  // god power - originated from v1.0.0 bug
-unsigned short defaultPlayerNum = 2;
-unsigned short defaultSpeed = 1;
-unsigned short defaultUserId = 1;  // for player color
-bool enableGongSound = true;
-wstring replayFileName((L"replay"s + wstring(50, 0)).c_str(), 50);
-bool enableBetaTag = true;          // currently no change allowed
-unsigned short socketPort = 14514;  // no change allowed
-wstring mainFontName((L"Quicksand"s + wstring(30, 0)).c_str(), 30);
-unsigned short blockMinFontSize = 8;
-unsigned short blockMaxFontSize = 18;
-bool enableAnalysisInGame = true;
+class Settings {
+   public:
+    wstring userName{(L"Anonymous"s + wstring(16, 0)).c_str(), 16};
+    bool enableGodPower = false;  // god power - originated from v1.0.0 bug
+    unsigned short defaultPlayerNum = 2;
+    unsigned short defaultSpeed = 1;
+    unsigned short defaultUserId = 1;  // for player color
+    bool enableGongSound = true;
+    wstring replayFileName{(L"replay"s + wstring(50, 0)).c_str(), 50};
+    bool enableBetaTag = true;          // currently no change allowed
+    unsigned short socketPort = 14514;  // no change allowed
+    wstring mainFontName{(L"Quicksand"s + wstring(30, 0)).c_str(), 30};
+    unsigned short blockMinFontSize = 8;
+    unsigned short blockMaxFontSize = 18;
+    bool enableAnalysisInGame = true;
 
-inline namespace game {
-/**
- * game mode:
- * 0: normal 普通
- * 1: city state 城邦
- * 即：只要 CITY > 0 即可为国
- * 2: land state 社稷江山！
- * 即：只要 TOT > 0 即可为国
- */
-int gameMode = 0;
-short plainRate[3] = {25, 25, 2};
-namespace modifier {
-// modifiers available in LocalGen
+    /**
+     * game mode:
+     * 0: normal 普通
+     * 1: city state 城邦，只要 CITY > 0 即可为国
+     * 2: land state 社稷江山，只要 TOT > 0 即可为国
+     */
+    int gameMode = 0;
+    std::array<short, 3> plainRate = {25, 25, 2};
+    Modifiers modifier;
 
-/* generals.io modifiers */
-bool Leapfrog = false;   // note: unavailable when (gameMode != 0)
-bool CityState = false;  // todo))
-bool MistyVeil = false;
-// bool CrystalClear = false; // no use in LocalGen.
-bool SilentWar = false;
-bool Watchtower = false;
+    vector<wchar_t> serialize() const;
+    bool createIfMissing() const;
+    void load();
+    void save() const;
 
-/* LocalGen Modifiers: */
-bool DeepSwamp = false;      // [todo) swamp drain speed increase as the
-                             // dist to land increase.
-bool SuburbPlain = false;    // [todo) plain inc speed increase as the
-                             // dist to cities decrease.
-bool NeutralResist = false;  // neutral troops increase half to one
-                             // third the speed of players.
-}  // namespace modifier
-}  // namespace game
+   private:
+    size_t serializedLength_ = 0;
+};
 
-inline namespace file {
-inline vector<wchar_t> serializeSettings();
-inline bool createIfMissing();
-inline void load();
-inline void save();
-}  // namespace file
+inline Settings settings;
 }  // namespace LGset
 
 /*** graphics ***/

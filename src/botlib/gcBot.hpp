@@ -203,7 +203,7 @@ class Bot {
                         ll blockValue = blockTypeValue[blockType[i][j]] +
                                         eval[i][j] / 5 -
                                         (dist[i][j] + army[i][j] / 2);
-                        if (LGset::gameMode == 0)
+                        if (LGset::settings.gameMode == 0)
                             blockValue -=
                                 approxDist({i, j}, seenGeneral[id]) * 5ll;
                         if (blockValue > maxBlockValue)
@@ -215,7 +215,7 @@ class Bot {
                 ll prevBlockValue = blockTypeValue[blockType[x][y]] +
                                     eval[x][y] / 5 -
                                     (dist[x][y] + army[x][y] / 2);
-                if (LGset::gameMode == 0)
+                if (LGset::settings.gameMode == 0)
                     prevBlockValue -= approxDist({x, y}, seenGeneral[id]) * 5ll;
                 if (std::abs(prevBlockValue - maxBlockValue) < 25)
                     targetPos = prevTarget;

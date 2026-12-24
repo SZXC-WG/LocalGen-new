@@ -68,8 +68,8 @@ int lookoutController(int x, int y) {
 bool isVisible(int x, int y, int visibilityMask) {
     if (gameMap[x][y].lit) return true;
     if (visibilityMask & (1 << gameMap[x][y].player)) return true;
-    if (!LGset::modifier::MistyVeil ||
-        (LGset::modifier::Watchtower && gameMap[x][y].type == BLOCK_CITY)) {
+    if (!LGset::settings.modifier.MistyVeil ||
+        (LGset::settings.modifier.Watchtower && gameMap[x][y].type == BLOCK_CITY)) {
         for (int i = -1; i <= 1; ++i)
             for (int j = -1; j <= 1; ++j)
                 if (inMap(x + i, y + j) && visibilityMask & (1 << gameMap[x + i][y + j].player))
@@ -96,7 +96,7 @@ bool isVisible(int x, int y, int visibilityMask) {
             }
         }
     }
-    if (LGset::modifier::Watchtower) {
+    if (LGset::settings.modifier.Watchtower) {
         for (int i = -4; i <= 4; ++i) {
             for (int j = -4 + abs(i); j <= 4 - abs(i); ++j) {
                 if (!inMap(x + i, y + j)) continue;
@@ -134,13 +134,13 @@ void printMap(int visibilityMask, Coord focusPosition) {
     setcolor(WHITE);
     int blockFontSize =
         std::min(std::max(int(0.375 * blockHeight /* from the site */),
-                          (int)(LGset::blockMinFontSize)),
-                 (int)(LGset::blockMaxFontSize));
-    // setfont(20, 0, LGset::mainFontName.c_str());
+                          (int)(LGset::settings.blockMinFontSize)),
+                 (int)(LGset::settings.blockMaxFontSize));
+    // setfont(20, 0, LGset::settings.mainFontName.c_str());
     // xyprintf(5 * LGGraphics::windowData.zoomX, 800 *
     // LGGraphics::windowData.zoomY,
     //          "block font size: %d px\n", blockFontSize);
-    setfont(-blockFontSize, 0, LGset::mainFontName.c_str());
+    setfont(-blockFontSize, 0, LGset::settings.mainFontName.c_str());
     settextjustify(CENTER_TEXT, CENTER_TEXT);
     PIMAGE npimg[14];
     for (int i = 1; i <= 13; ++i) {

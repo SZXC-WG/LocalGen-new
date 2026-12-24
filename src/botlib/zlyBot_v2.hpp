@@ -67,7 +67,7 @@ inline void initBot(int botId) {
     // memset(passedTimes[botId], 0, sizeof(passedTimes[botId]));
     memset(isSeenBefore[botId], 0, sizeof(isSeenBefore[botId]));
     blockValueWeight[botId] = {
-        300 - LGset::plainRate[LGset::gameMode] * 10 + 10,
+        300 - LGset::settings.plainRate[LGset::settings.gameMode] * 10 + 10,
         -1500000000,
         -INF,
         10,
@@ -152,7 +152,7 @@ inline void calcData(int playerId, Coord position) {
                     blockValueWeight[playerId][getType(playerId, i, j)];
                 blockValue[playerId][i][j] -= dist[playerId][i][j];
                 blockValue[playerId][i][j] -= getArmy(playerId, i, j);
-                if (LGset::gameMode == 0)
+                if (LGset::settings.gameMode == 0)
                     blockValue[playerId][i][j] -=
                         isSeenBefore[playerId][i][j] *
                         (LGgame::curTurn -

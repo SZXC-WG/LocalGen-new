@@ -324,7 +324,7 @@ int runHostGame() {
         .size(int(240 * szx), int(64 * szy))
         .move(int(680 * szx), int(470 * szy))
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(30 * szy), 0)
         .radius(int(16 * sz))
         .frame(1)
@@ -424,10 +424,10 @@ int runHostGame() {
                         int(36 * szy), theme::primary);
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
-        setfont(-int(37 * szy), 0, LGset::mainFontName.c_str());
+        setfont(-int(37 * szy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(80 * szx), int(24 * szy), "Hosting a game");
         setcolor(theme::textMuted);
-        setfont(-int(17 * szy), 0, LGset::mainFontName.c_str());
+        setfont(-int(17 * szy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(81 * szx), int(68 * szy),
                  "Share this computer's address with the players, then start.");
         draw::strokeRoundRect(int(470 * szx), int(180 * szy),
@@ -435,14 +435,14 @@ int runHostGame() {
                               theme::border, 1);
         settextjustify(CENTER_TEXT, CENTER_TEXT);
         setcolor(theme::primary);
-        setfont(-int(22 * szy), 0, LGset::mainFontName.c_str());
+        setfont(-int(22 * szy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(800 * szx), int(230 * szy), "WAITING FOR PLAYERS");
         setcolor(theme::text);
-        setfont(-int(58 * szy), 0, LGset::mainFontName.c_str());
+        setfont(-int(58 * szy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(800 * szx), int(310 * szy), "%d / %d", connectedPlayerCount,
                  LGgame::playerCount);
         setcolor(theme::textMuted);
-        setfont(-int(18 * szy), 0, LGset::mainFontName.c_str());
+        setfont(-int(18 * szy), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(800 * szx), int(390 * szy),
                  "connected players / total seats");
         xyprintf(int(800 * szx), int(420 * szy),
@@ -477,9 +477,9 @@ int runHostGame() {
             continue;
         }
         LGgame::robotId[i] = botid_dis(mtrd);
-        while (((LGset::gameMode == 1 || LGset::gameMode == 2) &&
+        while (((LGset::settings.gameMode == 1 || LGset::settings.gameMode == 2) &&
                 (200 <= LGgame::robotId[i] && LGgame::robotId[i] < 300)) ||
-               (LGset::gameMode != 0 &&
+               (LGset::settings.gameMode != 0 &&
                 (700 <= LGgame::robotId[i] && LGgame::robotId[i] < 800)))
             LGgame::robotId[i] = botid_dis(mtrd);
         LGbot::initBot(i, LGgame::robotId[i]);
@@ -648,7 +648,7 @@ int runClientGame() {
         .size(int(220 * clientScaleX), int(60 * clientScaleY))
         .move(int(520 * clientScaleX), int(400 * clientScaleY))
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(26 * clientScaleY), 0)
         .radius(int(12 * clientScale))
         .frame(1)
@@ -660,7 +660,7 @@ int runClientGame() {
         .size(int(220 * clientScaleX), int(60 * clientScaleY))
         .move(int(760 * clientScaleX), int(400 * clientScaleY))
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::mainFontName.c_str())
+        .fontname(LGset::settings.mainFontName.c_str())
         .fontsize(int(26 * clientScaleY), 0)
         .radius(int(12 * clientScale))
         .frame(1)
@@ -673,7 +673,7 @@ int runClientGame() {
     addressBox.size(int(600 * clientScaleX), int(60 * clientScaleY));
     addressBox.setbgcolor(theme::panelHi);
     addressBox.setcolor(theme::text);
-    addressBox.setfont(int(28 * clientScaleY), 0, LGset::mainFontName.c_str());
+    addressBox.setfont(int(28 * clientScaleY), 0, LGset::settings.mainFontName.c_str());
     addressBox.visible(true);
     addressBox.useThemeBorder(int(8 * clientScale));
 
@@ -690,20 +690,20 @@ int runClientGame() {
                         int(36 * clientScaleY), theme::primary);
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
-        setfont(-int(37 * clientScaleY), 0, LGset::mainFontName.c_str());
+        setfont(-int(37 * clientScaleY), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(80 * clientScaleX), int(24 * clientScaleY), "Join a game");
         setcolor(theme::textMuted);
-        setfont(-int(17 * clientScaleY), 0, LGset::mainFontName.c_str());
+        setfont(-int(17 * clientScaleY), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(81 * clientScaleX), int(68 * clientScaleY),
                  "Enter the host's address, then connect.");
         draw::strokeRoundRect(int(470 * clientScaleX), int(180 * clientScaleY),
                               int(700 * clientScaleX), int(330 * clientScaleY), int(22 * clientScale),
                               theme::border, 1);
         setcolor(theme::primary);
-        setfont(-int(18 * clientScaleY), 0, LGset::mainFontName.c_str());
+        setfont(-int(18 * clientScaleY), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(520 * clientScaleX), int(215 * clientScaleY), "HOST ADDRESS");
         setcolor(theme::textMuted);
-        setfont(-int(16 * clientScaleY), 0, LGset::mainFontName.c_str());
+        setfont(-int(16 * clientScaleY), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(520 * clientScaleX), int(333 * clientScaleY),
                  "The host must be running a game on the same network.");
         connectButton.display();
@@ -798,7 +798,7 @@ int runClientGame() {
             setbkmode(TRANSPARENT);
             settextjustify(CENTER_TEXT, CENTER_TEXT);
             setcolor(theme::text);
-            setfont(-int(32 * clientScaleY), 0, LGset::mainFontName.c_str());
+            setfont(-int(32 * clientScaleY), 0, LGset::settings.mainFontName.c_str());
             xyprintf(int(800 * clientScaleX), int(400 * clientScaleY), "Connecting...");
             if (!pumpClient()) break;
             delay_fps(60);
@@ -822,10 +822,10 @@ int runClientGame() {
                         int(36 * clientScaleY), theme::primary);
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
-        setfont(-int(37 * clientScaleY), 0, LGset::mainFontName.c_str());
+        setfont(-int(37 * clientScaleY), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(80 * clientScaleX), int(24 * clientScaleY), "Connected");
         setcolor(theme::textMuted);
-        setfont(-int(17 * clientScaleY), 0, LGset::mainFontName.c_str());
+        setfont(-int(17 * clientScaleY), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(81 * clientScaleX), int(68 * clientScaleY),
                  "Waiting for the host to start the game.");
         draw::strokeRoundRect(int(470 * clientScaleX), int(180 * clientScaleY),
@@ -833,14 +833,14 @@ int runClientGame() {
                               int(22 * clientScale), theme::border, 1);
         settextjustify(CENTER_TEXT, CENTER_TEXT);
         setcolor(theme::textMuted);
-        setfont(-int(20 * clientScaleY), 0, LGset::mainFontName.c_str());
+        setfont(-int(20 * clientScaleY), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(820 * clientScaleX), int(245 * clientScaleY),
                  "YOU HAVE JOINED THE MATCH");
         setcolor(theme::primary);
-        setfont(-int(54 * clientScaleY), 0, LGset::mainFontName.c_str());
+        setfont(-int(54 * clientScaleY), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(820 * clientScaleX), int(315 * clientScaleY), "Player %d", playerNumber);
         setcolor(theme::textMuted);
-        setfont(-int(16 * clientScaleY), 0, LGset::mainFontName.c_str());
+        setfont(-int(16 * clientScaleY), 0, LGset::settings.mainFontName.c_str());
         xyprintf(int(820 * clientScaleX), int(370 * clientScaleY),
                  "The game starts when the host presses Start.");
         settextjustify(LEFT_TEXT, TOP_TEXT);

@@ -52,8 +52,8 @@ use the C++20 standard.
 int main(int argc, char** argv) {
     // FreeConsole();
     initMaps();
-    LGset::load();
-    LGset::save();
+    LGset::settings.load();
+    LGset::settings.save();
     // init_console();
     // show_console();
     MainPage();  // start main page

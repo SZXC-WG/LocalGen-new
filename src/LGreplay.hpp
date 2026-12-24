@@ -91,18 +91,23 @@ constexpr int REPLAY_VERSION = 2;
 
 /// Bit order of the modifiers stored in a replay header.
 inline int modifierBits() {
-    using namespace LGset::modifier;
-    return (Leapfrog << 0) | (CityState << 1) | (MistyVeil << 2) |
-           (SilentWar << 3) | (SuburbPlain << 4) | (DeepSwamp << 5) |
-           (NeutralResist << 6) | (Watchtower << 7);
+    const auto& modifier = LGset::settings.modifier;
+    return (modifier.Leapfrog << 0) | (modifier.CityState << 1) |
+           (modifier.MistyVeil << 2) | (modifier.SilentWar << 3) |
+           (modifier.SuburbPlain << 4) | (modifier.DeepSwamp << 5) |
+           (modifier.NeutralResist << 6) | (modifier.Watchtower << 7);
 }
 
 inline void setModifierBits(int bits) {
-    using namespace LGset::modifier;
-    Leapfrog = bits & 1, CityState = (bits >> 1) & 1,
-    MistyVeil = (bits >> 2) & 1, SilentWar = (bits >> 3) & 1,
-    SuburbPlain = (bits >> 4) & 1, DeepSwamp = (bits >> 5) & 1,
-    NeutralResist = (bits >> 6) & 1, Watchtower = (bits >> 7) & 1;
+    auto& modifier = LGset::settings.modifier;
+    modifier.Leapfrog = bits & 1;
+    modifier.CityState = (bits >> 1) & 1;
+    modifier.MistyVeil = (bits >> 2) & 1;
+    modifier.SilentWar = (bits >> 3) & 1;
+    modifier.SuburbPlain = (bits >> 4) & 1;
+    modifier.DeepSwamp = (bits >> 5) & 1;
+    modifier.NeutralResist = (bits >> 6) & 1;
+    modifier.Watchtower = (bits >> 7) & 1;
 }
 
 ReplayRecorder::ReplayRecorder(string Fname) { Filename = Fname; }
@@ -128,7 +133,7 @@ void ReplayRecorder::initReplay(string Fname) {
         fclose(file);
         file = nullptr;
     }
-    recording = LGset::gameMode == 0;
+    recording = LGset::settings.gameMode == 0;
     if (!recording) return;
     const auto timestamp =
         formatReplayTimestamp(std::chrono::system_clock::now());
@@ -354,7 +359,7 @@ bool ReplayEngine::initReplay(string Fname) {
     setModifierBits(decodeBase64Number(std::span<const char>(readBuf + 6, 2)));
     // Local games are only recorded in the normal mode; restore that rule
     // when the replay is opened from a different settings selection.
-    LGset::gameMode = 0;
+    LGset::settings.gameMode = 0;
     LGgame::inReplay = true;
     curTurn = 0;
     resetGame();

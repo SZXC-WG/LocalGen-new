@@ -18,9 +18,7 @@
 
 namespace LGset {
 
-// namespace for setting file operation.
-inline namespace file {
-inline vector<wchar_t> serializeSettings() {
+inline vector<wchar_t> Settings::serialize() const {
     vector<wchar_t> buf;
     buf.push_back(VER_BUILD >> 16);
     buf.push_back(VER_BUILD & ((1u << 16) - 1u));
@@ -46,18 +44,18 @@ inline vector<wchar_t> serializeSettings() {
     buf.push_back(enableAnalysisInGame);
     buf.push_back(gameMode);
     buf.push_back(L'\n');
-    buf.push_back(modifier::Leapfrog);
-    buf.push_back(modifier::CityState);
-    buf.push_back(modifier::MistyVeil);
-    buf.push_back(modifier::SilentWar);
-    buf.push_back(modifier::SuburbPlain);
-    buf.push_back(modifier::DeepSwamp);
-    buf.push_back(modifier::NeutralResist);
-    buf.push_back(modifier::Watchtower);
+    buf.push_back(modifier.Leapfrog);
+    buf.push_back(modifier.CityState);
+    buf.push_back(modifier.MistyVeil);
+    buf.push_back(modifier.SilentWar);
+    buf.push_back(modifier.SuburbPlain);
+    buf.push_back(modifier.DeepSwamp);
+    buf.push_back(modifier.NeutralResist);
+    buf.push_back(modifier.Watchtower);
     buf.push_back(L'\n');
     return buf;
 }
-inline bool createIfMissing() {
+inline bool Settings::createIfMissing() const {
     /* CHECK WHETHER THE SETTING FILE EXISTS */ {
         WIN32_FIND_DATAW findData;
         HANDLE findHandle = FindFirstFileW(settingFile.c_str(), &findData);
@@ -73,8 +71,8 @@ inline bool createIfMissing() {
     }
     return false;
 }
-inline void load() {
-    if (settingsLength == 0) settingsLength = serializeSettings().size();
+inline void Settings::load() {
+    if (serializedLength_ == 0) serializedLength_ = serialize().size();
     if (createIfMissing()) save();
     HANDLE fileHandle =
         CreateFileW(settingFile.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
@@ -83,19 +81,19 @@ inline void load() {
         LGnotice::toast(
             L"SETTINGS",
             L"Open File Failed: CODE " + to_wstring(GetLastError()), 3);
-    vector<wchar_t> buf(settingsLength * 2, 0);
+    vector<wchar_t> buf(serializedLength_ * 2, 0);
     DWORD bytesRead = 0;
-    bool f = ReadFile(fileHandle, buf.data(), settingsLength * sizeof(wchar_t),
+    bool f = ReadFile(fileHandle, buf.data(), serializedLength_ * sizeof(wchar_t),
                       &bytesRead, nullptr);
     CloseHandle(fileHandle);
-    if (!f || bytesRead < settingsLength * sizeof(wchar_t)) {
+    if (!f || bytesRead < serializedLength_ * sizeof(wchar_t)) {
         LGnotice::toast(
             L"SETTINGS",
             L"Reading setting file failed: CODE " + to_wstring(GetLastError()),
             3);
         return;
     }
-    const int n = settingsLength;
+    const int n = serializedLength_;
     int i = 0, storedBuild = 0;
     storedBuild = (buf[0] << 16) | buf[1];
     i = 2;
@@ -127,20 +125,20 @@ inline void load() {
     gameMode = buf[i++];
     if (storedBuild <= 2630) return;  // build 2630+ settings
     buf[i++];                     // L'\n'
-    modifier::Leapfrog = buf[i++];
-    modifier::CityState = buf[i++];
-    modifier::MistyVeil = buf[i++];
-    modifier::SilentWar = buf[i++];
+    modifier.Leapfrog = buf[i++];
+    modifier.CityState = buf[i++];
+    modifier.MistyVeil = buf[i++];
+    modifier.SilentWar = buf[i++];
     if (storedBuild <= 2746) return;  // build 2746+ settings
-    modifier::SuburbPlain = buf[i++];
-    modifier::DeepSwamp = buf[i++];
-    modifier::NeutralResist = buf[i++];
+    modifier.SuburbPlain = buf[i++];
+    modifier.DeepSwamp = buf[i++];
+    modifier.NeutralResist = buf[i++];
     if (storedBuild <= 2962) return;  // build 2962+ settings
-    modifier::Watchtower = buf[i++];
+    modifier.Watchtower = buf[i++];
     buf[i++];  // L'\n'
 }
-inline void save() {
-    vector<wchar_t> buf = serializeSettings();
+inline void Settings::save() const {
+    vector<wchar_t> buf = serialize();
     HANDLE fileHandle =
         CreateFileW(settingFile.c_str(), GENERIC_WRITE, FILE_SHARE_WRITE, nullptr,
                     OPEN_ALWAYS, FILE_ATTRIBUTE_HIDDEN, nullptr);
@@ -161,8 +159,6 @@ inline void save() {
     }
     CloseHandle(fileHandle);
 }
-}  // namespace file
-
 }  // namespace LGset
 
 #endif  // LGSET_HPP_

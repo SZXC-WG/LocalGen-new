@@ -146,7 +146,7 @@ class Bot {
     void init(int botId) {
         id = botId;
         blockValueWeight = {
-            31 - LGset::plainRate[LGset::gameMode], -1000, -INF, 6, 35, 25};
+            31 - LGset::settings.plainRate[LGset::settings.gameMode], -1000, -INF, 6, 35, 25};
         memset(knownBlockType, 0, sizeof(knownBlockType));
         for (auto& gen : seenGeneral) gen = Coord(-1, -1);
     }

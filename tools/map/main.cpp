@@ -45,7 +45,7 @@ constexpr int kMaxStandardBoardDim = 100;
 struct BoardAnalysis {
     int width = 0, height = 0, totalTiles = 0;
     int spawns = 0, unlabeledSpawns = 0;
-    std::map<unsigned, int> spawnTeams;
+    std::map<uint16_t, int> spawnTeams;
     int blankTiles = 0, neutralArmyTiles = 0, mountains = 0, cities = 0;
     int swamps = 0, deserts = 0, lookouts = 0, observatories = 0;
     int litTiles = 0, errorTiles = 0, outOfRangeTiles = 0;
@@ -113,7 +113,7 @@ BoardAnalysis analyzeBoard(const Board& board) {
 
         if (tile.type < 0 || tile.type >= TILE_TYPE_COUNT ||
             (tile.type == TILE_SPAWN
-                 ? tile.spawnTeam > static_cast<unsigned>(MAP_V6_MAX_VALUE)
+                 ? tile.spawnTeam > static_cast<uint16_t>(MAP_V6_MAX_VALUE)
                  : tile.army < MAP_V6_MIN_VALUE ||
                        tile.army > MAP_V6_MAX_VALUE)) {
             ++s.outOfRangeTiles;
@@ -147,7 +147,7 @@ BoardAnalysis analyzeBoard(const Board& board) {
 
 // ---- Info, Validation & Metadata Helpers ------------------------------------
 
-QString formatTeamLabel(unsigned team) {
+QString formatTeamLabel(uint16_t team) {
     return team <= 26 ? QString(QChar(static_cast<char16_t>('A' + team - 1)))
                       : QStringLiteral("#%1").arg(team);
 }

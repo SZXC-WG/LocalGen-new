@@ -56,16 +56,11 @@ constexpr bool isCityLikeTile(tile_type_e type) noexcept {
 struct Tile {
     index_t occupier = -1;  // -1 stands for unoccupied
     tile_type_e type = TILE_BLANK;
-    union {
-        army_t army = 0;     // for regular tiles
-        unsigned spawnTeam;  // for spawn tiles
-    };
+    army_t army = 0;
+    uint16_t spawnTeam = 0;
     bool lit = false;
 
-    constexpr Tile() noexcept = default;
-    constexpr Tile(index_t occupier, tile_type_e type, army_t army,
-                   bool lit = false) noexcept
-        : occupier(occupier), type(type), army(army), lit(lit) {}
+    constexpr bool operator==(const Tile&) const noexcept = default;
 };
 
 /// Tile information visible to a specific player.

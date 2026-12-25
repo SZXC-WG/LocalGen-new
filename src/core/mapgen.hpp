@@ -582,9 +582,7 @@ class MapGenerator {
             const auto type = static_cast<tile_type_e>(grid_[cell]);
             Tile& tile = tiles[cell];
             tile.type = type;
-            if (type == TILE_SPAWN) {
-                tile.spawnTeam = 0;
-            } else if (type == TILE_CITY) {
+            if (type == TILE_CITY) {
                 tile.army = armyRng_.nextInt(40, 49);
             }
         });

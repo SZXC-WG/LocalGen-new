@@ -135,9 +135,7 @@ constexpr Board v5Unzip(std::string_view s, int height, int width) {
                             ? V5_TILE_TYPES[type]
                             : TILE_BLANK;
 
-            if (tile.type == TILE_SPAWN)
-                tile.spawnTeam = 0;
-            else {
+            if (tile.type != TILE_SPAWN) {
                 army_t army = 0;
                 for (int p = 7; p >= 0; p--) army = (army << 6) + dec(k + p);
                 tile.army = f ? -army : army;

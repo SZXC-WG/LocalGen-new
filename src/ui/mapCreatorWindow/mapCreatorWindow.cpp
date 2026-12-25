@@ -648,7 +648,7 @@ void MapCreatorWindow::fromBoard(const Board& board) {
                                                       : QColor(128, 128, 128);
             }
             if (loadedTile.type == TILE_SPAWN) {
-                unsigned team = loadedTile.spawnTeam;
+                uint16_t team = loadedTile.spawnTeam;
                 if (team > 0)
                     tile.text = QString(QLatin1Char('A' + team - 1));
                 else

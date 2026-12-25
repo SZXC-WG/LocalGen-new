@@ -585,7 +585,7 @@ class BasicGame {
         for (Tile& tile : board.tiles()) {
             if (tile.type == TILE_SPAWN) {
                 tile.type = TILE_BLANK;
-                tile.army = 0;
+                tile.spawnTeam = 0;
             }
         }
         for (index_t i = 0; i < getPlayerCount(); ++i) {

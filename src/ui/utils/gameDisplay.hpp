@@ -89,22 +89,21 @@ inline std::vector<LeaderboardRow> toLeaderboardRows(
     return rows;
 }
 
-inline QString formatTurnLabel(turn_t turn, uint8_t halfTurnPhase) {
-    return QString(halfTurnPhase == 0 ? "Turn %1" : "Turn %1.").arg(turn);
-}
-
 inline QString formatCompactTurn(turn_t halfTurn) {
     const turn_t turn = halfTurn >> 1;
     return (halfTurn & 1u) != 0 ? QString("%1.").arg(turn)
                                 : QString::number(turn);
 }
 
+inline QString formatTurnLabel(turn_t halfTurn) {
+    return QStringLiteral("Turn ") + formatCompactTurn(halfTurn);
+}
+
 template <typename NameFn>
 inline ChatMessageEntry formatGameEventMessage(const GameEvent& event,
                                                NameFn&& playerDisplayName) {
     ChatMessageEntry entry;
-    entry.turnText = QString::number(event.turn);
-    if (event.halfTurnPhase != 0) entry.turnText.append('.');
+    entry.turnText = formatCompactTurn(event.halfTurn);
 
     auto appendText = [&entry](const QString& text) {
         if (!text.isEmpty()) {

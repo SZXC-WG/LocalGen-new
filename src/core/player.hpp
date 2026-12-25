@@ -56,14 +56,13 @@ class Player {
                              const std::vector<RankItem>& rank) = 0;
 
     virtual void onGameEvent(const GameEvent& event) {
+        const turn_t turn = event.turn();
         std::visit(
             overloaded{
-                [&](const GameMessageWin& m) { onWin(event.turn, m); },
-                [&](const GameMessageCapture& m) { onCapture(event.turn, m); },
-                [&](const GameMessageSurrender& m) {
-                    onSurrender(event.turn, m);
-                },
-                [&](const GameMessageText& m) { onText(event.turn, m); }},
+                [&](const GameMessageWin& m) { onWin(turn, m); },
+                [&](const GameMessageCapture& m) { onCapture(turn, m); },
+                [&](const GameMessageSurrender& m) { onSurrender(turn, m); },
+                [&](const GameMessageText& m) { onText(turn, m); }},
             event.data);
     }
 

@@ -294,7 +294,7 @@ class ReplayRecorder {
 
         if (const auto* text = std::get_if<GameMessageText>(&event.data)) {
             if (data_.includesChat && text->sender >= 0) {
-                turn_t halfTurn = (event.turn << 1) | event.halfTurnPhase;
+                turn_t halfTurn = event.halfTurn;
                 if (inStep_ && halfTurn == data_.totalHalfTurns()) {
                     ++halfTurn;
                 }
@@ -413,8 +413,7 @@ class ReplayEngine {
             const turn_t h = msg.halfTurn;
             assert(h <= total);
             events_.push_back(
-                {h, GameEvent{h >> 1, static_cast<uint8_t>(h & 1u),
-                              GameMessageText{msg.sender, msg.text}}});
+                {h, GameEvent{h, GameMessageText{msg.sender, msg.text}}});
         }
         std::ranges::stable_sort(events_, {},
                                  &ReplayTimelineEvent::visibleAtHalfTurn);
@@ -436,10 +435,6 @@ class ReplayEngine {
     const ReplayData& data() const noexcept { return data_; }
     turn_t currentHalfTurn() const noexcept { return state_.getCurHalfTurn(); }
     turn_t totalHalfTurns() const noexcept { return data_.totalHalfTurns(); }
-    turn_t currentTurn() const noexcept { return state_.getCurTurn(); }
-    uint8_t currentHalfTurnPhase() const noexcept {
-        return state_.getHalfTurnPhase();
-    }
 
     bool stepForward() {
         if (currentHalfTurn() == totalHalfTurns()) return false;

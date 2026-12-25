@@ -82,11 +82,11 @@ Understanding the exact execution order inside `BasicGame::step()` ([`src/core/g
    - Calls `init(playerId, constants)` once per player.
 2. **Each Half-Turn (`BasicGame::step()`):**
    1. Calls `step()` on each alive player to pop the next move from `moveQueue` (discarding illegal moves until a legal move is found or `moveQueue` is empty).
-   2. On half-turn 0 (`curTurn == 0, curHalfTurnPhase == 0`), broadcasts system notices for modifiers and special tiles.
+   2. On half-turn 0 (`curHalfTurn == 0`), broadcasts system notices for modifiers and special tiles.
    3. Processes surrenders, sorts army moves by priority, and executes them.
    4. Ticks active surrender countdowns (50 half-turns to neutralize).
    5. If only 1 player remains alive, broadcasts `GameMessageWin`.
-   6. Advances the clock: `curTurn += curHalfTurnPhase; curHalfTurnPhase ^= 1;`. When `curHalfTurnPhase == 0` (full turn completed), applies city/general `+1`, swamp `-1`, and (every 25 full turns) map-wide `+1` (excluding deserts).
+   6. Advances the clock (`++curHalfTurn`). When `(curHalfTurn & 1) == 0` (full turn completed), applies city/general `+1`, swamp `-1`, and (every 25 full turns / 50 half-turns) map-wide `+1` (excluding deserts).
    7. Updates `Vision` for the new board state.
    8. Computes the sorted `ranklist()` and calls `requestMove(boardView, rank)` for every alive player.
 
@@ -124,9 +124,11 @@ using GameMessageData = std::variant<GameMessageWin, GameMessageCapture,
                                      GameMessageSurrender, GameMessageText>;
 
 struct GameEvent {
-    turn_t turn;               // Full-turn number
-    uint8_t halfTurnPhase = 0; // 0 = first half-turn, 1 = second half-turn
+    turn_t halfTurn = 0;       // Half-turn index (turn() = halfTurn >> 1, halfTurnPhase() = halfTurn & 1)
     GameMessageData data;
+
+    constexpr turn_t turn() const noexcept;
+    constexpr uint8_t halfTurnPhase() const noexcept;
 };
 ```
 

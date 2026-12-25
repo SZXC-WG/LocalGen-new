@@ -536,19 +536,18 @@ void ReplayWindow::refreshChatEvents() {
 }
 
 void ReplayWindow::refreshTurnIndicators() {
+    const turn_t halfTurn = engine.currentHalfTurn();
     const QSize oldSize = turnBadge->size();
-    turnBadge->setText(game_display::formatTurnLabel(
-        engine.currentTurn(), engine.currentHalfTurnPhase()));
+    turnBadge->setText(game_display::formatTurnLabel(halfTurn));
     if (turnBadge->size() != oldSize) {
         positionFloatingWidgets();
     }
 
-    timelineSlider->setValue(static_cast<int>(engine.currentHalfTurn()));
+    timelineSlider->setValue(static_cast<int>(halfTurn));
     progressLabel->setText(QString("%1 / %2").arg(
-        game_display::formatCompactTurn(engine.currentHalfTurn()),
+        game_display::formatCompactTurn(halfTurn),
         game_display::formatCompactTurn(engine.totalHalfTurns())));
-    analysisChartWidget->setCurrentStep(
-        static_cast<int>(engine.currentHalfTurn()));
+    analysisChartWidget->setCurrentStep(static_cast<int>(halfTurn));
 }
 
 void ReplayWindow::updatePlayButtonVisual() {

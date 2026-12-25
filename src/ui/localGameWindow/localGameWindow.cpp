@@ -203,8 +203,7 @@ void LocalGameWindow::runHalfTurn() {
     }
     updateLeaderboard(game->ranklist());
 
-    turnBadge->setText(game_display::formatTurnLabel(game->getCurTurn(),
-                                                     game->getHalfTurnPhase()));
+    turnBadge->setText(game_display::formatTurnLabel(game->getCurHalfTurn()));
 
     double elapsedMs = static_cast<double>(elapsedTimer.nsecsElapsed()) / 1e6;
 
@@ -280,7 +279,7 @@ void LocalGameWindow::onWatchReplayRequested() {
 }
 
 void LocalGameWindow::appendLocalSystemNotice(const QString& text) {
-    const GameEvent notice{game->getCurTurn(), game->getHalfTurnPhase(),
+    const GameEvent notice{game->getCurHalfTurn(),
                            GameMessageText{-1, text.toStdString()}};
     chatBox->appendMessage(formatChatMessage(notice));
 }

@@ -71,8 +71,7 @@ class GameState {
     Vision vision;
     index_t playerCount = 0;
     index_t aliveCount = 0;
-    turn_t curTurn = 0;
-    uint8_t curHalfTurnPhase = 0;
+    turn_t curHalfTurn = 0;
 
     std::array<uint8_t, 16> alive{};
     std::array<int, 16> killCount{};
@@ -89,14 +88,13 @@ class GameState {
         assert(alive[player]);
         alive[player] = 0;
         --aliveCount;
-        eliminatedTurn[player] = getCurHalfTurn();
+        eliminatedTurn[player] = curHalfTurn;
     }
 
     template <typename EmitFn>
     void emitEvent(EmitFn&& onEvent, GameMessageData messageData) const {
         if constexpr (!std::is_same_v<std::decay_t<EmitFn>, std::nullptr_t>) {
-            onEvent(
-                GameEvent{curTurn, curHalfTurnPhase, std::move(messageData)});
+            onEvent(GameEvent{curHalfTurn, std::move(messageData)});
         }
     }
 
@@ -266,7 +264,7 @@ class GameState {
         if (mod.slippery && rank > 0) rank = rank % 3 + 1;
 
         return {rank, board.tileAt(move.from).army,
-                curHalfTurnPhase ? player : -player};
+                (curHalfTurn & 1u) ? player : -player};
     }
 
     /// Execute a single army move for `player` if still valid.
@@ -343,12 +341,11 @@ class GameState {
             }
         }
 
-        curTurn += curHalfTurnPhase;
-        curHalfTurnPhase ^= 1;
-        if (curHalfTurnPhase == 0) {
-            updateBoard(curTurn % 25 == 0);
+        ++curHalfTurn;
+        if ((curHalfTurn & 1u) == 0) {
+            updateBoard(curHalfTurn % 50 == 0);
         }
-        vision.update(board, mod, playerCount, getCurHalfTurn(), scratch);
+        vision.update(board, mod, playerCount, curHalfTurn, scratch);
     }
 
    public:
@@ -363,8 +360,7 @@ class GameState {
         assert(playerCount > 0 && playerCount <= 16);
         assert(board.getWidth() > 0 && board.getHeight() > 0);
 
-        curTurn = 0;
-        curHalfTurnPhase = 0;
+        curHalfTurn = 0;
         aliveCount = playerCount;
         alive.fill(0);
         killCount.fill(0);
@@ -400,7 +396,7 @@ class GameState {
                             Vision::Scratch& scratch, EmitFn&& onEvent) {
         assert(!isOver());
         assert(moves.size() == static_cast<std::size_t>(playerCount));
-        if (curTurn == 0 && curHalfTurnPhase == 0) {
+        if (curHalfTurn == 0) {
             emitInitialNotices(onEvent);
         }
         resolveMoves(moves, onEvent);
@@ -468,13 +464,11 @@ class GameState {
 
     // ---- Queries & View Projection ------------------------------------------
 
-    constexpr turn_t getCurTurn() const noexcept { return curTurn; }
+    constexpr turn_t getCurTurn() const noexcept { return curHalfTurn >> 1; }
     constexpr uint8_t getHalfTurnPhase() const noexcept {
-        return curHalfTurnPhase;
+        return static_cast<uint8_t>(curHalfTurn & 1u);
     }
-    constexpr turn_t getCurHalfTurn() const noexcept {
-        return (curTurn << 1) | curHalfTurnPhase;
-    }
+    constexpr turn_t getCurHalfTurn() const noexcept { return curHalfTurn; }
 
     const Board& getBoard() const noexcept { return board; }
     Board& mutableBoard() noexcept { return board; }
@@ -738,9 +732,9 @@ class BasicGame {
         eventCallback = std::move(callback);
     }
 
-    void broadcast(turn_t turn, GameMessageData messageData) {
+    void broadcast(GameMessageData messageData) {
         dispatchEvent(
-            GameEvent{turn, state.getHalfTurnPhase(), std::move(messageData)});
+            GameEvent{state.getCurHalfTurn(), std::move(messageData)});
     }
 
     void sendPlayerMessage(index_t sender, std::string text) {
@@ -749,12 +743,11 @@ class BasicGame {
             return std::isspace(ch) == 0;
         };
         if (std::ranges::any_of(text, notspace)) {
-            broadcast(state.getCurTurn(),
-                      GameMessageText{sender, std::move(text)});
+            broadcast(GameMessageText{sender, std::move(text)});
         }
     }
 
     void sendSystemMessage(std::string text) {
-        broadcast(state.getCurTurn(), GameMessageText{-1, std::move(text)});
+        broadcast(GameMessageText{-1, std::move(text)});
     }
 };

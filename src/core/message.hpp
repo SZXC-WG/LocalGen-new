@@ -13,6 +13,7 @@
  * Defines the GameEvent and GameMessage data structures.
  */
 
+#include <cstdint>
 #include <string>
 #include <variant>
 
@@ -46,7 +47,11 @@ using GameMessageData = std::variant<GameMessageWin, GameMessageCapture,
 
 // The complete Event wrapper
 struct GameEvent {
-    turn_t turn;
-    uint8_t halfTurnPhase = 0;
+    turn_t halfTurn = 0;
     GameMessageData data;
+
+    constexpr turn_t turn() const noexcept { return halfTurn >> 1; }
+    constexpr uint8_t halfTurnPhase() const noexcept {
+        return static_cast<uint8_t>(halfTurn & 1u);
+    }
 };

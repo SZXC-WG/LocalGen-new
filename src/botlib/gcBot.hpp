@@ -87,7 +87,7 @@ class Bot {
 
     Coord maxArmyPos() {
         ll maxArmy = 0;
-        Coord maxCoo = LGgame::generalPositions[id];
+        Coord maxCoo = game::generalPositions[id];
         for (int i = 1; i <= mapH; ++i)
             for (int j = 1; j <= mapW; ++j) {
                 if (gameMap[i][j].player == id) {
@@ -143,11 +143,11 @@ class Bot {
             }
 
         // Dynamic block values
-        if (LGgame::curTurn < 13) return {id, false, coo, coo};
-        blockTypeValue[0] = 55 + pow(LGgame::curTurn, 0.2);        // plain
-        blockTypeValue[1] = -500 * pow(LGgame::curTurn, -0.1);     // swamp
-        blockTypeValue[4] = 28 * pow(LGgame::curTurn - 12, 0.15);  // city
-        blockTypeValue[5] = 35 + 15 * pow(LGgame::curTurn, 0.15);  // unknown
+        if (game::curTurn < 13) return {id, false, coo, coo};
+        blockTypeValue[0] = 55 + pow(game::curTurn, 0.2);        // plain
+        blockTypeValue[1] = -500 * pow(game::curTurn, -0.1);     // swamp
+        blockTypeValue[4] = 28 * pow(game::curTurn - 12, 0.15);  // city
+        blockTypeValue[5] = 35 + 15 * pow(game::curTurn, 0.15);  // unknown
 
         // Focus disabled?
         if (!isValidPosition(coo.x, coo.y) ||
@@ -162,10 +162,10 @@ class Bot {
         // Attack if possible
         ll minArmy = INF;
         int targetId = -1;
-        for (int i = 1; i <= LGgame::playerCount; ++i) {
+        for (int i = 1; i <= game::playerCount; ++i) {
             if (i != id && seenGeneral[i] != Coord(-1, -1) &&
-                LGgame::isAlive[i]) {
-                ll thatArmy = LGgame::gameStatistics[i].back().army;
+                game::isAlive[i]) {
+                ll thatArmy = game::gameStatistics[i].back().army;
                 if (thatArmy < minArmy) minArmy = thatArmy, targetId = i;
             }
         }
@@ -203,7 +203,7 @@ class Bot {
                         ll blockValue = blockTypeValue[blockType[i][j]] +
                                         eval[i][j] / 5 -
                                         (dist[i][j] + army[i][j] / 2);
-                        if (LGset::game::config.gameMode == 0)
+                        if (game::config.gameMode == 0)
                             blockValue -=
                                 approxDist({i, j}, seenGeneral[id]) * 5ll;
                         if (blockValue > maxBlockValue)
@@ -215,7 +215,7 @@ class Bot {
                 ll prevBlockValue = blockTypeValue[blockType[x][y]] +
                                     eval[x][y] / 5 -
                                     (dist[x][y] + army[x][y] / 2);
-                if (LGset::game::config.gameMode == 0)
+                if (game::config.gameMode == 0)
                     prevBlockValue -= approxDist({x, y}, seenGeneral[id]) * 5ll;
                 if (std::abs(prevBlockValue - maxBlockValue) < 25)
                     targetPos = prevTarget;

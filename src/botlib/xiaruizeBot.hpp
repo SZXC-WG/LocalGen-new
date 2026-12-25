@@ -97,8 +97,8 @@ Move calcNextMove(int id, Coord coord) {
         otherRobotProtection[id] = std::max(
             0, std::min((int)operation[id].size() - 10, (int)mtrd() % 10));
         sendArmyProcess[id] = 1;
-        // return Move{ id, false, coord, LGgame::generalPositions[id] };
-        coord = LGgame::generalPositions[id];
+        // return Move{ id, false, coord, game::generalPositions[id] };
+        coord = game::generalPositions[id];
     }
     if (sendArmyProcess[id]) {
         if (sendArmyProcess[id] > operation[id].size()) {

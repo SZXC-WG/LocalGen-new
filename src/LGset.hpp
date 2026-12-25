@@ -16,7 +16,7 @@
 
 #include "LGdef.hpp"
 
-namespace LGset {
+namespace config {
 
 inline vector<wchar_t> serialize(const app::Config& appConfig,
                                  const game::Config& gameConfig) {
@@ -80,7 +80,7 @@ inline void load(app::Config& appConfig, game::Config& gameConfig) {
         CreateFileW(configFile.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
                     OPEN_EXISTING, FILE_ATTRIBUTE_HIDDEN, nullptr);
     if (fileHandle == INVALID_HANDLE_VALUE)
-        LGnotice::toast(
+        ui::notice::toast(
             L"SETTINGS",
             L"Open File Failed: CODE " + to_wstring(GetLastError()), 3);
     vector<wchar_t> buf(serializedLength * 2, 0);
@@ -89,7 +89,7 @@ inline void load(app::Config& appConfig, game::Config& gameConfig) {
                       &bytesRead, nullptr);
     CloseHandle(fileHandle);
     if (!f || bytesRead < serializedLength * sizeof(wchar_t)) {
-        LGnotice::toast(
+        ui::notice::toast(
             L"SETTINGS",
             L"Reading setting file failed: CODE " + to_wstring(GetLastError()),
             3);
@@ -149,7 +149,7 @@ inline void save(const app::Config& appConfig,
         CreateFileW(configFile.c_str(), GENERIC_WRITE, FILE_SHARE_WRITE, nullptr,
                     OPEN_ALWAYS, FILE_ATTRIBUTE_HIDDEN, nullptr);
     if (fileHandle == INVALID_HANDLE_VALUE)
-        LGnotice::toast(
+        ui::notice::toast(
             L"SETTINGS",
             L"Open File Failed: CODE " + to_wstring(GetLastError()), 3);
     SetFilePointer(fileHandle, 0, 0, FILE_BEGIN);
@@ -157,7 +157,7 @@ inline void save(const app::Config& appConfig,
     bool f = WriteFile(fileHandle, buf.data(), buf.size() * sizeof(wchar_t),
                        &bytesWritten, nullptr);
     if (!f) {
-        LGnotice::toast(
+        ui::notice::toast(
             L"SETTINGS",
             L"Writing setting file failed: CODE " +
                 to_wstring(GetLastError()),
@@ -165,6 +165,6 @@ inline void save(const app::Config& appConfig,
     }
     CloseHandle(fileHandle);
 }
-}  // namespace LGset
+}  // namespace config
 
 #endif  // LGSET_HPP_

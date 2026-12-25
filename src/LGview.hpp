@@ -18,6 +18,7 @@
 #include "LGdef.hpp"
 
 #include <iomanip>
+#include <cmath>
 #include <ranges>
 #include <span>
 #include <sstream>
@@ -25,7 +26,7 @@
 /**
  * @brief EGE rendering of the in-game overlays.
  */
-namespace LGview {
+namespace ui::view {
 
 /**
  * @brief One row of the ranking table.
@@ -38,16 +39,16 @@ struct RankRow {
 };
 
 /**
- * @brief Fill rows[1..LGgame::playerCount] from the latest turn statistics.
+ * @brief Fill rows[1..game::playerCount] from the latest turn statistics.
  *
  * Pure data: no EGE calls. Requires gameStatistics[i] to be non-empty for every
  * player, i.e. statistics() must have run for the current turn.
  */
 inline void computeRanking(RankRow* rows) {
     const int plainRate =
-        LGset::game::config.plainRate[LGset::game::config.gameMode];
-    for (int i = 1; i <= LGgame::playerCount; ++i) {
-        const auto& stat = LGgame::gameStatistics[i].back();
+        game::config.plainRate[game::config.gameMode];
+    for (int i = 1; i <= game::playerCount; ++i) {
+        const auto& stat = game::gameStatistics[i].back();
         auto& row = rows[i];
         row.id = i;
         row.army = stat.army;
@@ -62,24 +63,24 @@ inline void computeRanking(RankRow* rows) {
 /**
  * @brief Draw the ranking table. Requires an open EGE window.
  *
- * @param rklst    rows[1..LGgame::playerCount], already sorted by army
+ * @param rklst    rows[1..game::playerCount], already sorted by army
  * @param showBotNames whether to show the BOT NAME column
  * @param showArmyInHand whether to show the AIH (army in hand) column
  */
 inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyInHand) {
-    const double zx = LGGraphics::windowData.zoomX;
-    const double zy = LGGraphics::windowData.zoomY;
+    const double zx = ui::windowData.zoomX;
+    const double zy = ui::windowData.zoomY;
     const int fontH = max(10, int(20 * zy));
     const int rowHeight = max(1, int(23 * zy));
     const int hpad = max(4, int(10 * zx));
     const int gap = max(2, int(8 * zx));
-    const bool stats = !LGset::game::config.modifier.SilentWar;
+    const bool stats = !game::config.modifier.SilentWar;
 
-    setfont(fontH, 0, LGset::app::config.mainFontName.c_str());
+    setfont(fontH, 0, app::config.mainFontName.c_str());
     int nlen = textwidth(L"PLAYER");
     int alen = 0, plen = 0, clen = 0, tlen = 0, inclen = 0, aihlen = 0,
         botlen = 0;
-    for (int i = 1; i <= LGgame::playerCount; ++i) {
+    for (int i = 1; i <= game::playerCount; ++i) {
         nlen = max(nlen, textwidth(playerInfo[rklst[i].id].name.c_str()));
         if (stats) {
             alen = max(alen, textwidth(to_string(rklst[i].army).c_str()));
@@ -96,7 +97,7 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
             botlen = max(
                 botlen,
                 textwidth(
-                    botName[LGgame::robotId[rklst[i].id] / 100 + 1].c_str()));
+                    botName[game::robotId[rklst[i].id] / 100 + 1].c_str()));
     }
     if (stats) {
         alen = max(alen, textwidth(L"ARMY"));
@@ -132,7 +133,7 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
     const int right = int(1600 * zx) - int(8 * zx);
     const int left = right - totalW;
     const int top = int(24 * zy);
-    const int totalH = rowHeight * (LGgame::playerCount + 1);
+    const int totalH = rowHeight * (game::playerCount + 1);
     const int radius = max(2, int(10 * min(zx, zy)));
 
     std::array<int, 8> cx{};
@@ -155,10 +156,10 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
     for (int j = 0; j < columnCount; ++j)
         xyprintf(cx[j], top + rowHeight / 2, L"%ls", titles[columnKinds[j]]);
 
-    for (int i = 1; i <= LGgame::playerCount; ++i) {
+    for (int i = 1; i <= game::playerCount; ++i) {
         const int y = top + rowHeight * i;
         const int id = rklst[i].id;
-        const bool alive = LGgame::isAlive[id];
+        const bool alive = game::isAlive[id];
         if (i % 2 == 0)
             draw::fillRoundRect(left + 1, y, totalW - 2, rowHeight - 1, 0,
                                 theme::lighten(theme::panel, 16));
@@ -206,7 +207,7 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
                 }
                 case BOT:
                     xyprintf(cx[j], centerY, "%s",
-                             botName[LGgame::robotId[id] / 100 + 1].c_str());
+                             botName[game::robotId[id] / 100 + 1].c_str());
                     break;
             }
         }
@@ -226,15 +227,15 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
  */
 inline void ranklist(bool print) {
     const bool showBotNames =
-        !(LGgame::inReplay | LGgame::inServer | LGgame::inClient);
-    const bool showArmyInHand = !(LGgame::inReplay);
-    setfont(20 * LGGraphics::windowData.zoomY, 0, LGset::app::config.mainFontName.c_str());
-    setfillcolor(LGGraphics::bgColor);
+        !(game::inReplay | game::inServer | game::inClient);
+    const bool showArmyInHand = !(game::inReplay);
+    setfont(20 * ui::windowData.zoomY, 0, app::config.mainFontName.c_str());
+    setfillcolor(ui::bgColor);
     if (!print) return;
 
     RankRow rklst[64];
     computeRanking(rklst);
-    std::ranges::sort(std::span<RankRow>(rklst + 1, LGgame::playerCount),
+    std::ranges::sort(std::span<RankRow>(rklst + 1, game::playerCount),
                       [](const RankRow& a, const RankRow& b) {
                           return a.army > b.army;
                       });
@@ -256,14 +257,14 @@ struct HudBar {
  * @brief Draw the FPS / turn / real-speed status bar.
  */
 inline void drawHudBar(const HudBar& hud) {
-    const double zx = LGGraphics::windowData.zoomX;
-    const double zy = LGGraphics::windowData.zoomY;
+    const double zx = ui::windowData.zoomX;
+    const double zy = ui::windowData.zoomY;
     const int h = max(12, int(20 * zy));
     const int right = int(1600 * zx) - int(8 * zx);
     const int gap = max(4, int(10 * zx));
     const int pad = max(4, int(10 * zx));
 
-    setfont(h, 0, LGset::app::config.mainFontName.c_str());
+    setfont(h, 0, app::config.mainFontName.c_str());
     wstring turnText = L"Turn " + to_wstring(hud.turn);
     if (hud.turnSuffix) turnText += hud.turnSuffix;
     wstring fpsText = L"FPS " + to_wstring(int(getfps() + 0.5f));
@@ -325,12 +326,12 @@ inline void printAnalysis() {
     static int YMaxCity = 1;
     static std::array<double, 64> landX{}, landY{}, armyX{}, armyY{}, cityX{},
         cityY{};
-    static PIMAGE landI = newimage(600 * LGGraphics::windowData.zoomX,
-                                   200 * LGGraphics::windowData.zoomY),
-                  armyI = newimage(600 * LGGraphics::windowData.zoomX,
-                                   200 * LGGraphics::windowData.zoomY),
-                  cityI = newimage(600 * LGGraphics::windowData.zoomX,
-                                   200 * LGGraphics::windowData.zoomY);
+    static PIMAGE landI = newimage(600 * ui::windowData.zoomX,
+                                   200 * ui::windowData.zoomY),
+                  armyI = newimage(600 * ui::windowData.zoomX,
+                                   200 * ui::windowData.zoomY),
+                  cityI = newimage(600 * ui::windowData.zoomX,
+                                   200 * ui::windowData.zoomY);
     ege::ege_enable_aa(true, landI);
     ege::ege_enable_aa(true, armyI);
     ege::ege_enable_aa(true, cityI);
@@ -340,24 +341,24 @@ inline void printAnalysis() {
     setbkcolor_f(theme::panel, landI);
     setbkcolor_f(theme::panel, armyI);
     setbkcolor_f(theme::panel, cityI);
-    const int graphRDX = 600 * LGGraphics::windowData.zoomX,
-              graphRDY = 200 * LGGraphics::windowData.zoomY;
+    const int graphRDX = 600 * ui::windowData.zoomX,
+              graphRDY = 200 * ui::windowData.zoomY;
     static int trackedPlayers = 0;
     static std::array<size_t, 64> processedStats{};
     static long long maxLand = 0, maxArmy = 0, maxCity = 0;
-    bool resetTotals = trackedPlayers != LGgame::playerCount;
-    for (int i = 1; i <= LGgame::playerCount; ++i)
+    bool resetTotals = trackedPlayers != game::playerCount;
+    for (int i = 1; i <= game::playerCount; ++i)
         resetTotals |=
-            LGgame::gameStatistics[i].size() < processedStats[i];
+            game::gameStatistics[i].size() < processedStats[i];
     if (resetTotals) {
-        trackedPlayers = LGgame::playerCount;
+        trackedPlayers = game::playerCount;
         processedStats.fill(0);
         maxLand = maxArmy = maxCity = 0;
     }
     const int plainRate =
-        LGset::game::config.plainRate[LGset::game::config.gameMode];
-    for (int i = 1; i <= LGgame::playerCount; ++i) {
-        const auto& stats = LGgame::gameStatistics[i];
+        game::config.plainRate[game::config.gameMode];
+    for (int i = 1; i <= game::playerCount; ++i) {
+        const auto& stats = game::gameStatistics[i];
         for (size_t j = processedStats[i]; j < stats.size(); ++j) {
             const auto& stat = stats[j];
             maxLand = max(maxLand, static_cast<long long>(stat.totalLand()));
@@ -374,13 +375,13 @@ inline void printAnalysis() {
         setcolor(theme::border, landI);
         rectangle(0, 0, graphRDX, graphRDY, landI);
         setlinewidth(1, landI);
-        for (int i = LGgame::playerCount; i >= 1; --i) {
+        for (int i = game::playerCount; i >= 1; --i) {
             setcolor(playerInfo[i].color, landI);
             double cx = 0, cy = 0;
-            for (int j = 0; j <= LGgame::curTurn; ++j) {
+            for (int j = 0; j <= game::curTurn; ++j) {
                 int ct = j;
                 long long a;
-                a = LGgame::gameStatistics[i][j].totalLand();
+                a = game::gameStatistics[i][j].totalLand();
                 double nx =
                     logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
                 double ny =
@@ -398,13 +399,13 @@ inline void printAnalysis() {
         setcolor(theme::border, armyI);
         rectangle(0, 0, graphRDX, graphRDY, armyI);
         setlinewidth(1, armyI);
-        for (int i = LGgame::playerCount; i >= 1; --i) {
+        for (int i = game::playerCount; i >= 1; --i) {
             setcolor(playerInfo[i].color, armyI);
             double cx = 0, cy = 0;
-            for (int j = 0; j <= LGgame::curTurn; ++j) {
+            for (int j = 0; j <= game::curTurn; ++j) {
                 int ct = j;
                 long long a;
-                a = LGgame::gameStatistics[i][j].army;
+                a = game::gameStatistics[i][j].army;
                 double nx =
                     logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
                 double ny =
@@ -422,14 +423,14 @@ inline void printAnalysis() {
         setcolor(theme::border, cityI);
         rectangle(0, 0, graphRDX, graphRDY, cityI);
         setlinewidth(1, cityI);
-        for (int i = LGgame::playerCount; i >= 1; --i) {
+        for (int i = game::playerCount; i >= 1; --i) {
             setcolor(playerInfo[i].color, cityI);
             double cx = 0, cy = 0;
-            for (int j = 0; j <= LGgame::curTurn; ++j) {
+            for (int j = 0; j <= game::curTurn; ++j) {
                 int ct = j;
                 long long a;
-                a = LGgame::gameStatistics[i][j].city +
-                    LGgame::gameStatistics[i][j].plain / LGset::game::config.plainRate[LGset::game::config.gameMode];
+                a = game::gameStatistics[i][j].city +
+                    game::gameStatistics[i][j].plain / game::config.plainRate[game::config.gameMode];
                 double nx =
                     logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
                 double ny =
@@ -443,7 +444,7 @@ inline void printAnalysis() {
     };
     bool flagLand, flagArmy, flagcity;
     flagLand = flagArmy = flagcity = false;
-    while (XTurn < LGgame::curTurn) {
+    while (XTurn < game::curTurn) {
         XTurn += XTurnINC;
         if (XTurn >= XTurnINC * 10) XTurnINC *= 10;
         flagLand = flagArmy = flagcity = true;
@@ -463,12 +464,12 @@ inline void printAnalysis() {
     if (flagLand)
         redrawLand();
     else {
-        for (int i = LGgame::playerCount; i >= 1; --i) {
+        for (int i = game::playerCount; i >= 1; --i) {
             setcolor(playerInfo[i].color, landI);
             double cx = 0, cy = 0;
-            int ct = LGgame::curTurn;
+            int ct = game::curTurn;
             long long a;
-            a = LGgame::gameStatistics[i].back().totalLand();
+            a = game::gameStatistics[i].back().totalLand();
             cx = logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
             cy = logCoordinate(lB, a) * (graphRDY - 0) * 1.0 / logCoordinate(lB, YMaxLand);
             if (cx - landX[i] <= 1 && !(cy == 0 && landY[i] != 0)) continue;
@@ -480,12 +481,12 @@ inline void printAnalysis() {
     if (flagArmy)
         redrawArmy();
     else {
-        for (int i = LGgame::playerCount; i >= 1; --i) {
+        for (int i = game::playerCount; i >= 1; --i) {
             setcolor(playerInfo[i].color, armyI);
             double cx = 0, cy = 0;
-            int ct = LGgame::curTurn;
+            int ct = game::curTurn;
             long long a;
-            a = LGgame::gameStatistics[i].back().army;
+            a = game::gameStatistics[i].back().army;
             cx = logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
             cy = logCoordinate(lB, a) * (graphRDY - 0) * 1.0 / logCoordinate(lB, YMaxArmy);
             if (cx - armyX[i] <= 1 && !(cy == 0 && armyY[i] != 0)) continue;
@@ -497,13 +498,13 @@ inline void printAnalysis() {
     if (flagcity)
         redrawCity();
     else {
-        for (int i = LGgame::playerCount; i >= 1; --i) {
+        for (int i = game::playerCount; i >= 1; --i) {
             setcolor(playerInfo[i].color, cityI);
             double cx = 0, cy = 0;
-            int ct = LGgame::curTurn;
+            int ct = game::curTurn;
             long long a;
-            a = LGgame::gameStatistics[i].back().city +
-                LGgame::gameStatistics[i].back().plain / LGset::game::config.plainRate[LGset::game::config.gameMode];
+            a = game::gameStatistics[i].back().city +
+                game::gameStatistics[i].back().plain / game::config.plainRate[game::config.gameMode];
             cx = logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
             cy = logCoordinate(lB, a) * (graphRDY - 0) * 1.0 / logCoordinate(lB, YMaxCity);
             if (cx - cityX[i] <= 1 && !(cy == 0 && cityY[i] != 0)) continue;
@@ -512,32 +513,32 @@ inline void printAnalysis() {
             cityX[i] = cx, cityY[i] = cy;
         }
     }
-    putimage(1000 * LGGraphics::windowData.zoomX,
-             300 * LGGraphics::windowData.zoomY, landI);
-    putimage(1000 * LGGraphics::windowData.zoomX,
-             500 * LGGraphics::windowData.zoomY, armyI);
-    putimage(1000 * LGGraphics::windowData.zoomX,
-             700 * LGGraphics::windowData.zoomY, cityI);
+    putimage(1000 * ui::windowData.zoomX,
+             300 * ui::windowData.zoomY, landI);
+    putimage(1000 * ui::windowData.zoomX,
+             500 * ui::windowData.zoomY, armyI);
+    putimage(1000 * ui::windowData.zoomX,
+             700 * ui::windowData.zoomY, cityI);
     {
-        const int gx = int(1000 * LGGraphics::windowData.zoomX);
+        const int gx = int(1000 * ui::windowData.zoomX);
         setbkcolor(theme::panel);
         setbkmode(TRANSPARENT);
         settextjustify(LEFT_TEXT, TOP_TEXT);
-        setfont(-int(17 * LGGraphics::windowData.zoomY), 0,
-                LGset::app::config.mainFontName.c_str());
+        setfont(-int(17 * ui::windowData.zoomY), 0,
+                app::config.mainFontName.c_str());
         setcolor(theme::textMuted);
-        xyprintf(gx + int(14 * LGGraphics::windowData.zoomX),
-                 int(308 * LGGraphics::windowData.zoomY), L"LAND");
-        xyprintf(gx + int(14 * LGGraphics::windowData.zoomX),
-                 int(508 * LGGraphics::windowData.zoomY), L"ARMY");
-        xyprintf(gx + int(14 * LGGraphics::windowData.zoomX),
-                 int(708 * LGGraphics::windowData.zoomY),
+        xyprintf(gx + int(14 * ui::windowData.zoomX),
+                 int(308 * ui::windowData.zoomY), L"LAND");
+        xyprintf(gx + int(14 * ui::windowData.zoomX),
+                 int(508 * ui::windowData.zoomY), L"ARMY");
+        xyprintf(gx + int(14 * ui::windowData.zoomX),
+                 int(708 * ui::windowData.zoomY),
                  L"INCOME  (city + plain / rate)");
-        setbkcolor(LGGraphics::bgColor);
-        setbkcolor_f(LGGraphics::bgColor);
+        setbkcolor(ui::bgColor);
+        setbkcolor_f(ui::bgColor);
     }
 }
 
-}  // namespace LGview
+}  // namespace ui::view
 
 #endif  // LGVIEW_HPP_

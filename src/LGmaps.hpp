@@ -110,8 +110,8 @@ int lookoutController(int x, int y) {
 bool isVisible(int x, int y, int visibilityMask) {
     if (gameMap[x][y].lit) return true;
     if (visibilityMask & (1 << gameMap[x][y].player)) return true;
-    if (!LGset::game::config.modifier.MistyVeil ||
-        (LGset::game::config.modifier.Watchtower && gameMap[x][y].type == BLOCK_CITY)) {
+    if (!game::config.modifier.MistyVeil ||
+        (game::config.modifier.Watchtower && gameMap[x][y].type == BLOCK_CITY)) {
         for (int i = -1; i <= 1; ++i)
             for (int j = -1; j <= 1; ++j)
                 if (inMap(x + i, y + j) && visibilityMask & (1 << gameMap[x + i][y + j].player))
@@ -138,7 +138,7 @@ bool isVisible(int x, int y, int visibilityMask) {
             }
         }
     }
-    if (LGset::game::config.modifier.Watchtower) {
+    if (game::config.modifier.Watchtower) {
         for (int i = -4; i <= 4; ++i) {
             for (int j = -4 + abs(i); j <= 4 - abs(i); ++j) {
                 if (!inMap(x + i, y + j)) continue;
@@ -154,10 +154,10 @@ bool isVisible(int x, int y, int visibilityMask) {
 void printBlockNum(bool visible, long long army, int cellRow,
                    int cellColumn) {
     if (!visible) return;
-    int luX = LGGraphics::windowData.mapOffsetX +
-              int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1);
-    int luY = LGGraphics::windowData.mapOffsetY +
-              int(blockHeight + LGGraphics::zoomY(2)) * (cellRow - 1);
+    int luX = ui::windowData.mapOffsetX +
+              int(blockWidth + ui::zoomX(2)) * (cellColumn - 1);
+    int luY = ui::windowData.mapOffsetY +
+              int(blockHeight + ui::zoomY(2)) * (cellRow - 1);
     string out = to_string(army);
     if (textwidth(out.c_str()) <= blockWidth - 2)
         outtextxy(luX + blockWidth / 2, luY + blockHeight / 2, out.c_str());
@@ -176,13 +176,13 @@ void printMap(int visibilityMask, Coord focusPosition) {
     setcolor(WHITE);
     int blockFontSize =
         std::min(std::max(int(0.375 * blockHeight /* from the site */),
-                          static_cast<int>(LGset::app::config.blockMinFontSize)),
-                 static_cast<int>(LGset::app::config.blockMaxFontSize));
-    // setfont(20, 0, LGset::app::config.mainFontName.c_str());
-    // xyprintf(5 * LGGraphics::windowData.zoomX, 800 *
-    // LGGraphics::windowData.zoomY,
+                          static_cast<int>(app::config.blockMinFontSize)),
+                 static_cast<int>(app::config.blockMaxFontSize));
+    // setfont(20, 0, app::config.mainFontName.c_str());
+    // xyprintf(5 * ui::windowData.zoomX, 800 *
+    // ui::windowData.zoomY,
     //          "block font size: %d px\n", blockFontSize);
-    setfont(-blockFontSize, 0, LGset::app::config.mainFontName.c_str());
+    setfont(-blockFontSize, 0, app::config.mainFontName.c_str());
     settextjustify(CENTER_TEXT, CENTER_TEXT);
     auto& imageCache = mapImages();
     imageCache.update(blockWidth, blockHeight, true);
@@ -203,7 +203,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     else if (gameMap[cellRow][cellColumn].type == 2)
                         setfillcolor(mtcol);
                     else if (gameMap[cellRow][cellColumn].type == 3)
-                        setfillcolor(LGGraphics::mainColor);
+                        setfillcolor(ui::mainColor);
                     else if (gameMap[cellRow][cellColumn].type == 4)
                         setfillcolor(cscol);
                     else if (gameMap[cellRow][cellColumn].type == 5 &&
@@ -219,16 +219,16 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     setfillcolor(playerInfo[gameMap[cellRow][cellColumn].player].color);
             } else
                 setfillcolor(unseen);
-            bar(LGGraphics::windowData.mapOffsetX +
-                    int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1),
-                LGGraphics::windowData.mapOffsetY +
-                    int(blockHeight + LGGraphics::zoomY(2)) * (cellRow - 1),
-                LGGraphics::windowData.mapOffsetX +
-                    int(blockWidth + LGGraphics::zoomX(2)) * cellColumn -
-                    LGGraphics::zoomX(2),
-                LGGraphics::windowData.mapOffsetY +
-                    int(blockHeight + LGGraphics::zoomY(2)) * cellRow -
-                    LGGraphics::zoomX(2));
+            bar(ui::windowData.mapOffsetX +
+                    int(blockWidth + ui::zoomX(2)) * (cellColumn - 1),
+                ui::windowData.mapOffsetY +
+                    int(blockHeight + ui::zoomY(2)) * (cellRow - 1),
+                ui::windowData.mapOffsetX +
+                    int(blockWidth + ui::zoomX(2)) * cellColumn -
+                    ui::zoomX(2),
+                ui::windowData.mapOffsetY +
+                    int(blockHeight + ui::zoomY(2)) * cellRow -
+                    ui::zoomX(2));
             // ege_fillrect(widthPerBlock * (cellColumn - 1), heightPerBlock * (cellRow -
             // 1), widthPerBlock, heightPerBlock);
             switch (gameMap[cellRow][cellColumn].type) {
@@ -244,10 +244,10 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     /* swamp */
                     putimage_withalpha(
                         nullptr, npimg[4],
-                        LGGraphics::windowData.mapOffsetX +
-                            int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1),
-                        LGGraphics::windowData.mapOffsetY +
-                            int(blockHeight + LGGraphics::zoomY(2)) *
+                        ui::windowData.mapOffsetX +
+                            int(blockWidth + ui::zoomX(2)) * (cellColumn - 1),
+                        ui::windowData.mapOffsetY +
+                            int(blockHeight + ui::zoomY(2)) *
                                 (cellRow - 1));
                     if (gameMap[cellRow][cellColumn].army != 0)
                         printBlockNum(visible,
@@ -260,20 +260,20 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     if (visible)
                         putimage_withalpha(
                             nullptr, npimg[3],
-                            LGGraphics::windowData.mapOffsetX +
-                                int(blockWidth + LGGraphics::zoomX(2)) *
+                            ui::windowData.mapOffsetX +
+                                int(blockWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
-                            LGGraphics::windowData.mapOffsetY +
-                                int(blockHeight + LGGraphics::zoomY(2)) *
+                            ui::windowData.mapOffsetY +
+                                int(blockHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     else
                         putimage_withalpha(
                             nullptr, npimg[5],
-                            LGGraphics::windowData.mapOffsetX +
-                                int(blockWidth + LGGraphics::zoomX(2)) *
+                            ui::windowData.mapOffsetX +
+                                int(blockWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
-                            LGGraphics::windowData.mapOffsetY +
-                                int(blockHeight + LGGraphics::zoomY(2)) *
+                            ui::windowData.mapOffsetY +
+                                int(blockHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     break;
                 }
@@ -282,11 +282,11 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     if (visible)
                         putimage_withalpha(
                             nullptr, npimg[2],
-                            LGGraphics::windowData.mapOffsetX +
-                                int(blockWidth + LGGraphics::zoomX(2)) *
+                            ui::windowData.mapOffsetX +
+                                int(blockWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
-                            LGGraphics::windowData.mapOffsetY +
-                                int(blockHeight + LGGraphics::zoomY(2)) *
+                            ui::windowData.mapOffsetY +
+                                int(blockHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     printBlockNum(visible,
                                   gameMap[cellRow][cellColumn].army,
@@ -298,20 +298,20 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     if (visible)
                         putimage_withalpha(
                             nullptr, npimg[1],
-                            LGGraphics::windowData.mapOffsetX +
-                                int(blockWidth + LGGraphics::zoomX(2)) *
+                            ui::windowData.mapOffsetX +
+                                int(blockWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
-                            LGGraphics::windowData.mapOffsetY +
-                                int(blockHeight + LGGraphics::zoomY(2)) *
+                            ui::windowData.mapOffsetY +
+                                int(blockHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     else
                         putimage_withalpha(
                             nullptr, npimg[5],
-                            LGGraphics::windowData.mapOffsetX +
-                                int(blockWidth + LGGraphics::zoomX(2)) *
+                            ui::windowData.mapOffsetX +
+                                int(blockWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
-                            LGGraphics::windowData.mapOffsetY +
-                                int(blockHeight + LGGraphics::zoomY(2)) *
+                            ui::windowData.mapOffsetY +
+                                int(blockHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     printBlockNum(visible,
                                   gameMap[cellRow][cellColumn].army,
@@ -322,10 +322,10 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     /* swamp */
                     putimage_withalpha(
                         nullptr, npimg[11],
-                        LGGraphics::windowData.mapOffsetX +
-                            int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1),
-                        LGGraphics::windowData.mapOffsetY +
-                            int(blockHeight + LGGraphics::zoomY(2)) *
+                        ui::windowData.mapOffsetX +
+                            int(blockWidth + ui::zoomX(2)) * (cellColumn - 1),
+                        ui::windowData.mapOffsetY +
+                            int(blockHeight + ui::zoomY(2)) *
                                 (cellRow - 1));
                     if (gameMap[cellRow][cellColumn].army != 0)
                         printBlockNum(visible,
@@ -338,20 +338,20 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     if (visible)
                         putimage_withalpha(
                             nullptr, npimg[12],
-                            LGGraphics::windowData.mapOffsetX +
-                                int(blockWidth + LGGraphics::zoomX(2)) *
+                            ui::windowData.mapOffsetX +
+                                int(blockWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
-                            LGGraphics::windowData.mapOffsetY +
-                                int(blockHeight + LGGraphics::zoomY(2)) *
+                            ui::windowData.mapOffsetY +
+                                int(blockHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     else
                         putimage_withalpha(
                             nullptr, npimg[5],
-                            LGGraphics::windowData.mapOffsetX +
-                                int(blockWidth + LGGraphics::zoomX(2)) *
+                            ui::windowData.mapOffsetX +
+                                int(blockWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
-                            LGGraphics::windowData.mapOffsetY +
-                                int(blockHeight + LGGraphics::zoomY(2)) *
+                            ui::windowData.mapOffsetY +
+                                int(blockHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     break;
                 }
@@ -360,41 +360,41 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     if (visible)
                         putimage_withalpha(
                             nullptr, npimg[13],
-                            LGGraphics::windowData.mapOffsetX +
-                                int(blockWidth + LGGraphics::zoomX(2)) *
+                            ui::windowData.mapOffsetX +
+                                int(blockWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
-                            LGGraphics::windowData.mapOffsetY +
-                                int(blockHeight + LGGraphics::zoomY(2)) *
+                            ui::windowData.mapOffsetY +
+                                int(blockHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     else
                         putimage_withalpha(
                             nullptr, npimg[5],
-                            LGGraphics::windowData.mapOffsetX +
-                                int(blockWidth + LGGraphics::zoomX(2)) *
+                            ui::windowData.mapOffsetX +
+                                int(blockWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
-                            LGGraphics::windowData.mapOffsetY +
-                                int(blockHeight + LGGraphics::zoomY(2)) *
+                            ui::windowData.mapOffsetY +
+                                int(blockHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     break;
                 }
             }
-            if (LGgame::inCreate && gameMap[cellRow][cellColumn].lit) {
+            if (game::inCreate && gameMap[cellRow][cellColumn].lit) {
                 if (gameMap[cellRow][cellColumn].type == 0 &&
                     gameMap[cellRow][cellColumn].army == 0) {
                     putimage_withalpha(
                         nullptr, npimg[8],
-                        LGGraphics::windowData.mapOffsetX +
-                            int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1),
-                        LGGraphics::windowData.mapOffsetY +
-                            int(blockHeight + LGGraphics::zoomY(2)) *
+                        ui::windowData.mapOffsetX +
+                            int(blockWidth + ui::zoomX(2)) * (cellColumn - 1),
+                        ui::windowData.mapOffsetY +
+                            int(blockHeight + ui::zoomY(2)) *
                                 (cellRow - 1));
                 } else {
                     putimage_withalpha(
                         nullptr, npimg[7],
-                        LGGraphics::windowData.mapOffsetX +
-                            int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1),
-                        LGGraphics::windowData.mapOffsetY +
-                            int(blockHeight + LGGraphics::zoomY(2)) *
+                        ui::windowData.mapOffsetX +
+                            int(blockWidth + ui::zoomX(2)) * (cellColumn - 1),
+                        ui::windowData.mapOffsetY +
+                            int(blockHeight + ui::zoomY(2)) *
                                 (cellRow - 1));
                 }
             }
@@ -403,49 +403,49 @@ void printMap(int visibilityMask, Coord focusPosition) {
     if ((~focusPosition.x) || (~focusPosition.y)) {
         setcolor(WHITE);
         setlinewidth(2);
-        rectangle(LGGraphics::windowData.mapOffsetX +
-                      int(blockWidth + LGGraphics::zoomX(2)) * (focusPosition.y - 1) - 1,
-                  LGGraphics::windowData.mapOffsetY +
-                      int(blockHeight + LGGraphics::zoomY(2)) * (focusPosition.x - 1) - 1,
-                  LGGraphics::windowData.mapOffsetX +
-                      int(blockWidth + LGGraphics::zoomX(2)) * focusPosition.y - 1,
-                  LGGraphics::windowData.mapOffsetY +
-                      int(blockHeight + LGGraphics::zoomY(2)) * focusPosition.x - 1);
+        rectangle(ui::windowData.mapOffsetX +
+                      int(blockWidth + ui::zoomX(2)) * (focusPosition.y - 1) - 1,
+                  ui::windowData.mapOffsetY +
+                      int(blockHeight + ui::zoomY(2)) * (focusPosition.x - 1) - 1,
+                  ui::windowData.mapOffsetX +
+                      int(blockWidth + ui::zoomX(2)) * focusPosition.y - 1,
+                  ui::windowData.mapOffsetY +
+                      int(blockHeight + ui::zoomY(2)) * focusPosition.x - 1);
         setfillcolor(0x80000000);
         if (focusPosition.x > 1)
             ege_fillrect(
-                LGGraphics::windowData.mapOffsetX +
-                    int(blockWidth + LGGraphics::zoomX(2)) * (focusPosition.y - 1),
-                LGGraphics::windowData.mapOffsetY +
-                    int(blockHeight + LGGraphics::zoomY(2)) * (focusPosition.x - 2),
+                ui::windowData.mapOffsetX +
+                    int(blockWidth + ui::zoomX(2)) * (focusPosition.y - 1),
+                ui::windowData.mapOffsetY +
+                    int(blockHeight + ui::zoomY(2)) * (focusPosition.x - 2),
                 int(blockWidth), int(blockHeight));
         if (focusPosition.y > 1)
             ege_fillrect(
-                LGGraphics::windowData.mapOffsetX +
-                    int(blockWidth + LGGraphics::zoomX(2)) * (focusPosition.y - 2),
-                LGGraphics::windowData.mapOffsetY +
-                    int(blockHeight + LGGraphics::zoomY(2)) * (focusPosition.x - 1),
+                ui::windowData.mapOffsetX +
+                    int(blockWidth + ui::zoomX(2)) * (focusPosition.y - 2),
+                ui::windowData.mapOffsetY +
+                    int(blockHeight + ui::zoomY(2)) * (focusPosition.x - 1),
                 int(blockWidth), int(blockHeight));
         if (focusPosition.x < mapH)
             ege_fillrect(
-                LGGraphics::windowData.mapOffsetX +
-                    int(blockWidth + LGGraphics::zoomX(2)) * (focusPosition.y - 1),
-                LGGraphics::windowData.mapOffsetY +
-                    int(blockHeight + LGGraphics::zoomY(2)) * focusPosition.x,
+                ui::windowData.mapOffsetX +
+                    int(blockWidth + ui::zoomX(2)) * (focusPosition.y - 1),
+                ui::windowData.mapOffsetY +
+                    int(blockHeight + ui::zoomY(2)) * focusPosition.x,
                 int(blockWidth), int(blockHeight));
         if (focusPosition.y < mapW)
             ege_fillrect(
-                LGGraphics::windowData.mapOffsetX +
-                    int(blockWidth + LGGraphics::zoomX(2)) * focusPosition.y,
-                LGGraphics::windowData.mapOffsetY +
-                    int(blockHeight + LGGraphics::zoomY(2)) * (focusPosition.x - 1),
+                ui::windowData.mapOffsetX +
+                    int(blockWidth + ui::zoomX(2)) * focusPosition.y,
+                ui::windowData.mapOffsetY +
+                    int(blockHeight + ui::zoomY(2)) * (focusPosition.x - 1),
                 int(blockWidth), int(blockHeight));
         // putimage_withalpha(
         //     nullptr, npimg[6],
-        //     LGGraphics::windowData.mapOffsetX +
-        //         int(blockWidth + LGGraphics::zoomX(2)) * (focusPosition.y - 1),
-        //     LGGraphics::windowData.mapOffsetY +
-        //         int(blockHeight + LGGraphics::zoomX(2)) * (focusPosition.x - 1));
+        //     ui::windowData.mapOffsetX +
+        //         int(blockWidth + ui::zoomX(2)) * (focusPosition.y - 1),
+        //     ui::windowData.mapOffsetY +
+        //         int(blockHeight + ui::zoomX(2)) * (focusPosition.x - 1));
     }
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }
@@ -454,29 +454,29 @@ void drawMapTypeOptions(int selectedType, int top) {
     static const color_t col = 0xffdcdcdc, plcol = 0xff3c3c3c,
                          selcol = theme::primary;
     auto& imageCache = paletteImages();
-    imageCache.update(LGGraphics::zoomX(40), LGGraphics::zoomY(40), false);
+    imageCache.update(ui::zoomX(40), ui::zoomY(40), false);
     const auto& npimg = imageCache.image;
     setcolor(WHITE);
-    setfont(LGGraphics::zoomY(14), 0, "Segoe UI");
+    setfont(ui::zoomY(14), 0, "Segoe UI");
     settextjustify(CENTER_TEXT, CENTER_TEXT);
     setfillcolor(col);
-    bar(0, top, LGGraphics::zoomX(40), top + LGGraphics::zoomY(400));
+    bar(0, top, ui::zoomX(40), top + ui::zoomY(400));
     setfillcolor(selcol);
-    bar(0, top + selectedType * LGGraphics::zoomY(40), LGGraphics::zoomX(40),
-        top + LGGraphics::zoomY(40) + selectedType * LGGraphics::zoomY(40));
+    bar(0, top + selectedType * ui::zoomY(40), ui::zoomX(40),
+        top + ui::zoomY(40) + selectedType * ui::zoomY(40));
     setfillcolor(plcol);
-    bar(LGGraphics::zoomX(5), top + LGGraphics::zoomY(165), LGGraphics::zoomX(35),
-        top + LGGraphics::zoomY(195));
+    bar(ui::zoomX(5), top + ui::zoomY(165), ui::zoomX(35),
+        top + ui::zoomY(195));
     putimage_withalpha(nullptr, npimg[3], 0, top);
-    putimage_withalpha(nullptr, npimg[4], 0, top + LGGraphics::zoomY(40));
-    putimage_withalpha(nullptr, npimg[2], 0, top + LGGraphics::zoomY(80));
-    putimage_withalpha(nullptr, npimg[1], 0, top + LGGraphics::zoomY(120));
-    putimage_withalpha(nullptr, npimg[8], 0, top + LGGraphics::zoomY(200));
-    putimage_withalpha(nullptr, npimg[7], 0, top + LGGraphics::zoomY(240));
-    putimage_withalpha(nullptr, npimg[11], 0, top + LGGraphics::zoomY(280));
-    putimage_withalpha(nullptr, npimg[12], 0, top + LGGraphics::zoomY(320));
-    putimage_withalpha(nullptr, npimg[13], 0, top + LGGraphics::zoomY(360));
-    xyprintf(LGGraphics::zoomX(20), top + LGGraphics::zoomY(180), "40");
+    putimage_withalpha(nullptr, npimg[4], 0, top + ui::zoomY(40));
+    putimage_withalpha(nullptr, npimg[2], 0, top + ui::zoomY(80));
+    putimage_withalpha(nullptr, npimg[1], 0, top + ui::zoomY(120));
+    putimage_withalpha(nullptr, npimg[8], 0, top + ui::zoomY(200));
+    putimage_withalpha(nullptr, npimg[7], 0, top + ui::zoomY(240));
+    putimage_withalpha(nullptr, npimg[11], 0, top + ui::zoomY(280));
+    putimage_withalpha(nullptr, npimg[12], 0, top + ui::zoomY(320));
+    putimage_withalpha(nullptr, npimg[13], 0, top + ui::zoomY(360));
+    xyprintf(ui::zoomX(20), top + ui::zoomY(180), "40");
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }
 

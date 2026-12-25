@@ -52,8 +52,8 @@ use the C++20 standard.
 int main() {
     // FreeConsole();
     initMaps();
-    LGset::load(LGset::app::config, LGset::game::config);
-    LGset::save(LGset::app::config, LGset::game::config);
+    config::load(app::config, game::config);
+    config::save(app::config, game::config);
     // init_console();
     // show_console();
     MainPage();  // start main page

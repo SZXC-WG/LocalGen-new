@@ -146,7 +146,7 @@ class Bot {
     void init(int botId) {
         id = botId;
         blockValueWeight = {
-            31 - LGset::game::config.plainRate[LGset::game::config.gameMode], -1000, -INF, 6, 35, 25};
+            31 - game::config.plainRate[game::config.gameMode], -1000, -INF, 6, 35, 25};
         memset(knownBlockType, 0, sizeof(knownBlockType));
         for (auto& gen : seenGeneral) gen = Coord(-1, -1);
     }
@@ -167,7 +167,7 @@ class Bot {
         if (gameMap[coo.x][coo.y].player != id ||
             gameMap[coo.x][coo.y].army == 0) {
             ll maxArmy = 0;
-            Coord maxCoo = LGgame::generalPositions[id];
+            Coord maxCoo = game::generalPositions[id];
             for (int i = 1; i <= mapH; ++i)
                 for (int j = 1; j <= mapW; ++j) {
                     if (gameMap[i][j].player == id) {
@@ -188,12 +188,12 @@ class Bot {
         mode = BOT_MODE_EXPLORE;
         ll minArmy = INF;
         int targetId = -1;
-        for (int i = 1; i <= LGgame::playerCount; ++i) {
+        for (int i = 1; i <= game::playerCount; ++i) {
             if (i != id && seenGeneral[i] != Coord(-1, -1) &&
-                LGgame::isAlive[i]) {
+                game::isAlive[i]) {
                 mode = BOT_MODE_ATTACK;
-                if (LGgame::gameStatistics[i].back().army < minArmy) {
-                    minArmy = LGgame::gameStatistics[i].back().army;
+                if (game::gameStatistics[i].back().army < minArmy) {
+                    minArmy = game::gameStatistics[i].back().army;
                     targetId = i;
                 }
             }
@@ -201,7 +201,7 @@ class Bot {
 
         computeRoutes(coo);
         double P_multiplier =
-            std::max(0.7, std::pow(0.85, LGgame::curTurn / 1000.0));
+            std::max(0.7, std::pow(0.85, game::curTurn / 1000.0));
         if (mode == BOT_MODE_ATTACK) {
             return smartMove(coo, seenGeneral[targetId], P_multiplier);
         }

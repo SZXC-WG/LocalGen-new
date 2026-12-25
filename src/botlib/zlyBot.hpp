@@ -35,7 +35,7 @@ inline int getType(int id, int x, int y) {
 }
 
 inline void initBot(int id) {
-    blockValueWeight[id] = {30 - LGset::game::config.plainRate[LGset::game::config.gameMode] + 1,
+    blockValueWeight[id] = {30 - game::config.plainRate[game::config.gameMode] + 1,
                             -1500,
                             -INF,
                             5,
@@ -44,7 +44,7 @@ inline void initBot(int id) {
                             -INF,
                             -INF,
                             30};
-    for (int i = 1; i <= LGgame::playerCount; ++i)
+    for (int i = 1; i <= game::playerCount; ++i)
         seenGeneral[id][i] = Coord(-1, -1);
     memset(blockTypeRem[id], -1, sizeof(blockTypeRem[id]));
     // std::ofstream db("player_"s+to_string(id)+"_debug.txt");
@@ -164,7 +164,7 @@ Move calcNextMove(int id, Coord coo) {
     // db("player_"s+to_string(id)+"_debug.txt"s,std::ios::app);
     if (gameMap[coo.x][coo.y].player != id || gameMap[coo.x][coo.y].army == 0) {
         long long mxArmy = 0;
-        Coord mxCoo = LGgame::generalPositions[id];
+        Coord mxCoo = game::generalPositions[id];
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {
                 if (gameMap[i][j].player == id) {
@@ -175,7 +175,7 @@ Move calcNextMove(int id, Coord coo) {
                 }
             }
         }
-        // db << "Turn " << LGgame::curTurn << " from (" << coo.x << "," <<
+        // db << "Turn " << game::curTurn << " from (" << coo.x << "," <<
         // coo.y << ") to (" << mxCoo.x << "," << mxCoo.y << ")" <<
         // std::endl; db.close(); return Move{ id, false, coo, mxCoo };
         coo = mxCoo;
@@ -183,11 +183,11 @@ Move calcNextMove(int id, Coord coo) {
     botMode[id] = BOT_MODE_EXPLORE;
     int goalGeneralId = -1;
     ll goalGeneralArmy = INF;
-    for (int i = 1; i <= LGgame::playerCount; ++i) {
-        if (seenGeneral[id][i] != Coord(-1, -1) && LGgame::isAlive[i]) {
+    for (int i = 1; i <= game::playerCount; ++i) {
+        if (seenGeneral[id][i] != Coord(-1, -1) && game::isAlive[i]) {
             botMode[id] = BOT_MODE_ATTACK;
-            if (LGgame::gameStatistics[i].back().army < goalGeneralArmy) {
-                goalGeneralArmy = LGgame::gameStatistics[i].back().army;
+            if (game::gameStatistics[i].back().army < goalGeneralArmy) {
+                goalGeneralArmy = game::gameStatistics[i].back().army;
                 goalGeneralId = i;
             }
         }
@@ -201,7 +201,7 @@ Move calcNextMove(int id, Coord coo) {
         // db << "stackedMove size: " << stackedMove[id].size() <<
         // std::endl;
         stackedMove[id].pop_front();
-        // db << "Turn " << LGgame::curTurn << " from (" << ret.from.x <<
+        // db << "Turn " << game::curTurn << " from (" << ret.from.x <<
         // "," << ret.from.y << ") to (" << ret.to.x << "," << ret.to.y <<
         // ")" << std::endl; db.close();
         return ret;
@@ -222,7 +222,7 @@ Move calcNextMove(int id, Coord coo) {
         // std::endl;
         Move ret = Move{id, true, coo, stackedMove[id].front()};
         stackedMove[id].pop_front();
-        // db << "Turn " << LGgame::curTurn << " from (" << ret.from.x <<
+        // db << "Turn " << game::curTurn << " from (" << ret.from.x <<
         // "," << ret.from.y << ") to (" << ret.to.x << "," << ret.to.y <<
         // ")" << std::endl; db.close();
         return ret;

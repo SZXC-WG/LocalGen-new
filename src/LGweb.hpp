@@ -25,7 +25,7 @@
 #include <span>
 #include <vector>
 
-namespace webwire {
+namespace web::wire {
 
 using Bytes = std::vector<char>;
 
@@ -155,27 +155,27 @@ inline bool drainSocket(SOCKET s, Bytes& incoming) {
     }
 }
 
-}  // namespace webwire
+}  // namespace web::wire
 
 /// Build the authoritative snapshot for one player.  Hidden tiles are masked
 /// here, in the server, so a client cannot use its own settings to reveal them.
-static webwire::Bytes buildStateSnapshot(int viewer) {
-    using namespace webwire;
+static web::wire::Bytes buildStateSnapshot(int viewer) {
+    using namespace web::wire;
     Bytes b;
     writeValue<uint16_t>(b, static_cast<uint16_t>(mapH));
     writeValue<uint16_t>(b, static_cast<uint16_t>(mapW));
-    writeValue<uint32_t>(b, static_cast<uint32_t>(LGgame::curTurn));
-    writeValue<uint16_t>(b, static_cast<uint16_t>(LGgame::gameSpeed));
-    writeValue<uint8_t>(b, static_cast<uint8_t>(LGgame::playerCount));
+    writeValue<uint32_t>(b, static_cast<uint32_t>(game::curTurn));
+    writeValue<uint16_t>(b, static_cast<uint16_t>(game::gameSpeed));
+    writeValue<uint8_t>(b, static_cast<uint8_t>(game::playerCount));
 
-    for (int i = 1; i <= LGgame::playerCount; ++i) {
-        writeValue<uint8_t>(b, static_cast<uint8_t>(LGgame::isAlive[i] ? 1 : 0));
-        writeValue<uint16_t>(b, static_cast<uint16_t>(LGgame::playerPositions[i].x));
-        writeValue<uint16_t>(b, static_cast<uint16_t>(LGgame::playerPositions[i].y));
+    for (int i = 1; i <= game::playerCount; ++i) {
+        writeValue<uint8_t>(b, static_cast<uint8_t>(game::isAlive[i] ? 1 : 0));
+        writeValue<uint16_t>(b, static_cast<uint16_t>(game::playerPositions[i].x));
+        writeValue<uint16_t>(b, static_cast<uint16_t>(game::playerPositions[i].y));
     }
 
-    for (int i = 1; i <= LGgame::playerCount; ++i) {
-        const auto& st = LGgame::gameStatistics[i].back();
+    for (int i = 1; i <= game::playerCount; ++i) {
+        const auto& st = game::gameStatistics[i].back();
         writeValue<uint32_t>(b, static_cast<uint32_t>(st.plain));
         writeValue<uint32_t>(b, static_cast<uint32_t>(st.city));
         writeValue<uint32_t>(b, static_cast<uint32_t>(st.mount));
@@ -197,8 +197,8 @@ static webwire::Bytes buildStateSnapshot(int viewer) {
 }
 
 /// Replace the client's board and statistics with a server snapshot.
-static bool applyStateSnapshot(const webwire::Bytes& payload) {
-    using namespace webwire;
+static bool applyStateSnapshot(const web::wire::Bytes& payload) {
+    using namespace web::wire;
     Reader r(payload);
     uint16_t h, w, speed;
     uint32_t turn;
@@ -212,7 +212,7 @@ static bool applyStateSnapshot(const webwire::Bytes& payload) {
 
     std::vector<uint8_t> alive(playerCountValue + 1);
     std::vector<Coord> positions(playerCountValue + 1);
-    std::vector<LGgame::turnStatS> playerStats(playerCountValue + 1);
+    std::vector<game::turnStatS> playerStats(playerCountValue + 1);
     for (int i = 1; i <= playerCountValue; ++i) {
         uint8_t a;
         uint16_t x, y;
@@ -226,7 +226,7 @@ static bool applyStateSnapshot(const webwire::Bytes& payload) {
         if (!r.readValue(plain) || !r.readValue(city) || !r.readValue(mount) ||
             !r.readValue(swamp) || !r.readValue(desert) || !r.readValue(army))
             return false;
-        playerStats[i] = LGgame::turnStatS{};
+        playerStats[i] = game::turnStatS{};
         playerStats[i].id = i;
         playerStats[i].plain = static_cast<int>(plain);
         playerStats[i].city = static_cast<int>(city);
@@ -253,52 +253,52 @@ static bool applyStateSnapshot(const webwire::Bytes& payload) {
 
     mapH = h;
     mapW = w;
-    LGgame::curTurn = static_cast<int>(turn);
-    LGgame::gameSpeed = speed;
-    LGgame::playerCount = playerCountValue;
+    game::curTurn = static_cast<int>(turn);
+    game::gameSpeed = speed;
+    game::playerCount = playerCountValue;
     for (int i = 1; i <= playerCountValue; ++i) {
-        LGgame::isAlive[i] = alive[i] != 0;
-        LGgame::playerPositions[i] = positions[i];
-        LGgame::playerFocus[i] = positions[i];
-        LGgame::gameStatistics[i].clear();
-        LGgame::gameStatistics[i].push_back(playerStats[i]);
+        game::isAlive[i] = alive[i] != 0;
+        game::playerPositions[i] = positions[i];
+        game::playerFocus[i] = positions[i];
+        game::gameStatistics[i].clear();
+        game::gameStatistics[i].push_back(playerStats[i]);
     }
     return true;
 }
 
-namespace LGserver {
+namespace web::server {
 
 namespace {
 struct ServerPeer {
     SOCKET sock = INVALID_SOCKET;
-    webwire::Bytes incoming;
+    web::wire::Bytes incoming;
     bool handshakeComplete = false;
 };
 
 void closePeer(std::vector<ServerPeer>& peers, int seat) {
-    webwire::closeSocket(peers[seat].sock);
+    web::wire::closeSocket(peers[seat].sock);
     peers[seat].incoming.clear();
     peers[seat].handshakeComplete = false;
 }
 
-webwire::Bytes rejectMessage(std::string_view text) {
-    return webwire::Bytes(text.begin(), text.end());
+web::wire::Bytes rejectMessage(std::string_view text) {
+    return web::wire::Bytes(text.begin(), text.end());
 }
 }  // namespace
 
 int runHostGame() {
     cleardevice();
     setrendermode(RENDER_MANUAL);
-    LGGraphics::init();
+    ui::init();
 
-    if (!webwire::ensureWinsock()) {
-        LGnotice::alert(L"WEB HOST", L"Could not initialize Winsock.");
+    if (!web::wire::ensureWinsock()) {
+        ui::notice::alert(L"WEB HOST", L"Could not initialize Winsock.");
         return 0;
     }
 
     SOCKET listenSock = socket(AF_INET, SOCK_STREAM, 0);
     if (listenSock == INVALID_SOCKET) {
-        LGnotice::alert(L"WEB HOST", L"Could not create a listening socket.");
+        ui::notice::alert(L"WEB HOST", L"Could not create a listening socket.");
         return 0;
     }
     BOOL reuse = TRUE;
@@ -312,26 +312,26 @@ int runHostGame() {
             SOCKET_ERROR ||
         listen(listenSock, 8) == SOCKET_ERROR) {
         closesocket(listenSock);
-        LGnotice::alert(L"WEB HOST",
+        ui::notice::alert(L"WEB HOST",
                         L"Could not open port 14514 for hosting.");
         return 0;
     }
-    webwire::setNonBlocking(listenSock);
+    web::wire::setNonBlocking(listenSock);
 
-    std::vector<ServerPeer> peers(LGgame::playerCount + 1);
+    std::vector<ServerPeer> peers(game::playerCount + 1);
     int connectedPlayerCount = 0;
     bool startRequested = false;
     bool cancelled = false;
 
     button::Rect startBox;
-    const double szx = LGGraphics::windowData.zoomX;
-    const double szy = LGGraphics::windowData.zoomY;
+    const double szx = ui::windowData.zoomX;
+    const double szy = ui::windowData.zoomY;
     const double sz = min(szx, szy);
     startBox
         .size(int(240 * szx), int(64 * szy))
         .move(int(680 * szx), int(470 * szy))
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::app::config.mainFontName.c_str())
+        .fontname(app::config.mainFontName.c_str())
         .fontsize(int(30 * szy), 0)
         .radius(int(16 * sz))
         .frame(1)
@@ -351,49 +351,49 @@ int runHostGame() {
             const int seat = static_cast<int>(freeSeat - peers.begin());
             SOCKET clientSocket = accept(listenSock, nullptr, nullptr);
             if (clientSocket == INVALID_SOCKET) break;
-            webwire::setNonBlocking(clientSocket);
+            web::wire::setNonBlocking(clientSocket);
             peers[seat].sock = clientSocket;
             peers[seat].incoming.clear();
             peers[seat].handshakeComplete = false;
         }
 
-        for (int seat = 1; seat <= LGgame::playerCount; ++seat) {
+        for (int seat = 1; seat <= game::playerCount; ++seat) {
             if (peers[seat].sock == INVALID_SOCKET) continue;
-            if (!webwire::drainSocket(peers[seat].sock, peers[seat].incoming)) {
+            if (!web::wire::drainSocket(peers[seat].sock, peers[seat].incoming)) {
                 closePeer(peers, seat);
                 continue;
             }
             for (;;) {
                 uint8_t type;
-                webwire::Bytes payload;
-                int frameResult = webwire::takeFrame(peers[seat].incoming, type, payload);
+                web::wire::Bytes payload;
+                int frameResult = web::wire::takeFrame(peers[seat].incoming, type, payload);
                 if (frameResult == 0) break;
                 if (frameResult < 0) {
                     closePeer(peers, seat);
                     break;
                 }
-                if (type == webwire::HELLO) {
-                    webwire::Reader r(payload);
+                if (type == web::wire::HELLO) {
+                    web::wire::Reader r(payload);
                     uint16_t ver = 0;
                     bool ok = r.readValue(ver) && r.atEnd() &&
-                              ver == webwire::PROTOCOL_VERSION;
+                              ver == web::wire::PROTOCOL_VERSION;
                     if (!ok) {
-                        webwire::Bytes text =
+                        web::wire::Bytes text =
                             rejectMessage("Protocol version mismatch.");
-                        webwire::sendFrame(peers[seat].sock, webwire::REJECT,
+                        web::wire::sendFrame(peers[seat].sock, web::wire::REJECT,
                                            text);
                         closePeer(peers, seat);
                         break;
                     }
                     if (!peers[seat].handshakeComplete) {
                         peers[seat].handshakeComplete = true;
-                        webwire::Bytes seatPayload;
-                        webwire::writeValue<uint8_t>(
+                        web::wire::Bytes seatPayload;
+                        web::wire::writeValue<uint8_t>(
                             seatPayload, static_cast<uint8_t>(seat));
-                        webwire::sendFrame(peers[seat].sock, webwire::WELCOME,
+                        web::wire::sendFrame(peers[seat].sock, web::wire::WELCOME,
                                            seatPayload);
                     }
-                } else if (type == webwire::LEAVE) {
+                } else if (type == web::wire::LEAVE) {
                     closePeer(peers, seat);
                     break;
                 }
@@ -431,10 +431,10 @@ int runHostGame() {
                         int(36 * szy), theme::primary);
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
-        setfont(-int(37 * szy), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(37 * szy), 0, app::config.mainFontName.c_str());
         xyprintf(int(80 * szx), int(24 * szy), "Hosting a game");
         setcolor(theme::textMuted);
-        setfont(-int(17 * szy), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(17 * szy), 0, app::config.mainFontName.c_str());
         xyprintf(int(81 * szx), int(68 * szy),
                  "Share this computer's address with the players, then start.");
         draw::strokeRoundRect(int(470 * szx), int(180 * szy),
@@ -442,95 +442,95 @@ int runHostGame() {
                               theme::border, 1);
         settextjustify(CENTER_TEXT, CENTER_TEXT);
         setcolor(theme::primary);
-        setfont(-int(22 * szy), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(22 * szy), 0, app::config.mainFontName.c_str());
         xyprintf(int(800 * szx), int(230 * szy), "WAITING FOR PLAYERS");
         setcolor(theme::text);
-        setfont(-int(58 * szy), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(58 * szy), 0, app::config.mainFontName.c_str());
         xyprintf(int(800 * szx), int(310 * szy), "%d / %d", connectedPlayerCount,
-                 LGgame::playerCount);
+                 game::playerCount);
         setcolor(theme::textMuted);
-        setfont(-int(18 * szy), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(18 * szy), 0, app::config.mainFontName.c_str());
         xyprintf(int(800 * szx), int(390 * szy),
                  "connected players / total seats");
         xyprintf(int(800 * szx), int(420 * szy),
                  "Empty seats are filled by bots when you start.");
         startBox.display();
         settextjustify(LEFT_TEXT, TOP_TEXT);
-        LGnotice::paint();
+        ui::notice::paint();
     }
 
-    webwire::closeSocket(listenSock);
-    for (int i = 1; i <= LGgame::playerCount; ++i) {
+    web::wire::closeSocket(listenSock);
+    for (int i = 1; i <= game::playerCount; ++i) {
         if (peers[i].sock == INVALID_SOCKET) continue;
         if (!peers[i].handshakeComplete) closePeer(peers, i);
     }
     if (!startRequested || !is_run()) {
-        for (int i = 1; i <= LGgame::playerCount; ++i)
+        for (int i = 1; i <= game::playerCount; ++i)
             if (peers[i].sock != INVALID_SOCKET) closePeer(peers, i);
         return 0;
     }
     // Any seat that connected but did not complete the handshake is now closed.
-    for (int i = 1; i <= LGgame::playerCount; ++i)
+    for (int i = 1; i <= game::playerCount; ++i)
         if (peers[i].sock != INVALID_SOCKET && !peers[i].handshakeComplete)
             closePeer(peers, i);
 
-    LGgame::cheatCode = 1048575;
+    game::cheatCode = 1048575;
     std::mt19937 mtrd(
         std::chrono::system_clock::now().time_since_epoch().count());
     std::uniform_int_distribution<int> botid_dis(0, 799);
-    for (int i = 1; i <= LGgame::playerCount; ++i) {
+    for (int i = 1; i <= game::playerCount; ++i) {
         if (peers[i].sock != INVALID_SOCKET) {
-            LGgame::robotId[i] = -100;  // human player, no bot
+            game::robotId[i] = -100;  // human player, no bot
             continue;
         }
-        LGgame::robotId[i] = botid_dis(mtrd);
-        while (((LGset::game::config.gameMode == 1 || LGset::game::config.gameMode == 2) &&
-                (200 <= LGgame::robotId[i] && LGgame::robotId[i] < 300)) ||
-               (LGset::game::config.gameMode != 0 &&
-                (700 <= LGgame::robotId[i] && LGgame::robotId[i] < 800)))
-            LGgame::robotId[i] = botid_dis(mtrd);
-        LGbot::initBot(i, LGgame::robotId[i]);
+        game::robotId[i] = botid_dis(mtrd);
+        while (((game::config.gameMode == 1 || game::config.gameMode == 2) &&
+                (200 <= game::robotId[i] && game::robotId[i] < 300)) ||
+               (game::config.gameMode != 0 &&
+                (700 <= game::robotId[i] && game::robotId[i] < 800)))
+            game::robotId[i] = botid_dis(mtrd);
+        bot::initBot(i, game::robotId[i]);
     }
 
-    LGgame::initGenerals(LGgame::playerPositions);
-    LGgame::curTurn = 0;
-    LGgame::updateMap();
-    LGgame::curTurn = 0;
-    for (int i = 1; i <= LGgame::playerCount; ++i)
-        LGgame::playerFocus[i] = LGgame::playerPositions[i];
-    LGgame::statistics();
-    LGGraphics::windowData.mapOffsetX =
-        -(LGgame::playerPositions[1].y) * blockWidth + 800 * szx;
-    LGGraphics::windowData.mapOffsetY =
-        -(LGgame::playerPositions[1].x) * blockHeight + 450 * szy;
+    game::initGenerals(game::playerPositions);
+    game::curTurn = 0;
+    game::updateMap();
+    game::curTurn = 0;
+    for (int i = 1; i <= game::playerCount; ++i)
+        game::playerFocus[i] = game::playerPositions[i];
+    game::statistics();
+    ui::windowData.mapOffsetX =
+        -(game::playerPositions[1].y) * blockWidth + 800 * szx;
+    ui::windowData.mapOffsetY =
+        -(game::playerPositions[1].x) * blockHeight + 450 * szy;
     flushkey();
     flushmouse();
-    LGgame::gameStartTime = std::chrono::steady_clock::now().time_since_epoch();
-    LGgame::inServer = true;
+    game::gameStartTime = std::chrono::steady_clock::now().time_since_epoch();
+    game::inServer = true;
 
     // Initial snapshot must be sent after the first statistics() has run:
     // several bots read gameStatistics[].back() on their first move.
-    for (int seat = 1; seat <= LGgame::playerCount; ++seat) {
+    for (int seat = 1; seat <= game::playerCount; ++seat) {
         if (peers[seat].sock == INVALID_SOCKET) continue;
-        if (!webwire::sendFrame(peers[seat].sock, webwire::STATE,
+        if (!web::wire::sendFrame(peers[seat].sock, web::wire::STATE,
                                 buildStateSnapshot(seat))) {
             closePeer(peers, seat);
-            LGgame::isAlive[seat] = 0;
+            game::isAlive[seat] = 0;
         }
     }
 
-    for (; is_run(); delay_fps(LGgame::gameSpeed)) {
+    for (; is_run(); delay_fps(game::gameSpeed)) {
         while (mousemsg()) {
             mouse_msg msg = getmouse();
-            if (msg.is_wheel()) LGGraphics::zoomBlocks(msg.wheel);
+            if (msg.is_wheel()) ui::zoomBlocks(msg.wheel);
         }
 
         while (kbmsg()) {
             key_msg ch = getkey();
             if (ch.msg == key_msg_up) continue;
             if (ch.key == 27) {
-                LGnotice::alert(L"EXIT", L"YOU QUIT THE GAME.");
-                for (int i = 1; i <= LGgame::playerCount; ++i)
+                ui::notice::alert(L"EXIT", L"YOU QUIT THE GAME.");
+                for (int i = 1; i <= game::playerCount; ++i)
                     if (peers[i].sock != INVALID_SOCKET)
                         closePeer(peers, i);
                 closegraph();
@@ -538,115 +538,115 @@ int runHostGame() {
             }
         }
 
-        for (int seat = 1; seat <= LGgame::playerCount; ++seat) {
+        for (int seat = 1; seat <= game::playerCount; ++seat) {
             if (peers[seat].sock == INVALID_SOCKET) continue;
-            if (!webwire::drainSocket(peers[seat].sock, peers[seat].incoming)) {
+            if (!web::wire::drainSocket(peers[seat].sock, peers[seat].incoming)) {
                 closePeer(peers, seat);
-                LGgame::isAlive[seat] = 0;
+                game::isAlive[seat] = 0;
                 continue;
             }
             for (;;) {
                 uint8_t type;
-                webwire::Bytes payload;
-                int frameResult = webwire::takeFrame(peers[seat].incoming, type, payload);
+                web::wire::Bytes payload;
+                int frameResult = web::wire::takeFrame(peers[seat].incoming, type, payload);
                 if (frameResult == 0) break;
                 if (frameResult < 0) {
                     closePeer(peers, seat);
-                    LGgame::isAlive[seat] = 0;
+                    game::isAlive[seat] = 0;
                     break;
                 }
-                if (type == webwire::LEAVE) {
+                if (type == web::wire::LEAVE) {
                     closePeer(peers, seat);
-                    LGgame::isAlive[seat] = 0;
+                    game::isAlive[seat] = 0;
                     break;
                 }
-                if (type != webwire::MOVE) continue;
-                webwire::Reader r(payload);
+                if (type != web::wire::MOVE) continue;
+                web::wire::Reader r(payload);
                 uint8_t code;
                 uint16_t x, y;
                 if (!r.readValue(code) || !r.readValue(x) || !r.readValue(y) || !r.atEnd())
                     continue;
                 if (code == 0) {
                     if (x >= 1 && x <= mapH && y >= 1 && y <= mapW)
-                        LGgame::playerPositions[seat] = {static_cast<int>(x),
+                        game::playerPositions[seat] = {static_cast<int>(x),
                                                    static_cast<int>(y)};
                 } else {
-                    LGgame::analyzeMove(seat, code == 9 ? 0 : code,
-                                        LGgame::playerPositions[seat]);
+                    game::analyzeMove(seat, code == 9 ? 0 : code,
+                                        game::playerPositions[seat]);
                 }
             }
         }
 
-        LGgame::updateMap();
-        for (int i = 1; i <= LGgame::playerCount; ++i)
-            LGgame::playerFocus[i] = LGgame::playerPositions[i];
-        LGgame::queueBotMoves(false);
-        LGgame::resolveMoves();
-        LGgame::statistics();
-        LGgame::applyElimination();
+        game::updateMap();
+        for (int i = 1; i <= game::playerCount; ++i)
+            game::playerFocus[i] = game::playerPositions[i];
+        game::queueBotMoves(false);
+        game::resolveMoves();
+        game::statistics();
+        game::applyElimination();
 
-        for (int seat = 1; seat <= LGgame::playerCount; ++seat) {
+        for (int seat = 1; seat <= game::playerCount; ++seat) {
             if (peers[seat].sock == INVALID_SOCKET) continue;
-            if (!webwire::sendFrame(peers[seat].sock, webwire::STATE,
+            if (!web::wire::sendFrame(peers[seat].sock, web::wire::STATE,
                                     buildStateSnapshot(seat))) {
                 closePeer(peers, seat);
-                LGgame::isAlive[seat] = 0;
+                game::isAlive[seat] = 0;
             }
         }
 
         {
             std::chrono::nanoseconds timePassed =
                 std::chrono::steady_clock::now().time_since_epoch() -
-                LGgame::gameStartTime;
+                game::gameStartTime;
             int needFlushToTurn =
-                ceil(timePassed.count() / 1000000000.0L * LGgame::gameSpeed);
-            int lackTurn = LGgame::curTurn - needFlushToTurn;
+                ceil(timePassed.count() / 1000000000.0L * game::gameSpeed);
+            int lackTurn = game::curTurn - needFlushToTurn;
             if (lackTurn >= 0) {
                 while (lackTurn > 0) {
                     timePassed =
                         std::chrono::steady_clock::now().time_since_epoch() -
-                        LGgame::gameStartTime;
+                        game::gameStartTime;
                     needFlushToTurn = ceil(timePassed.count() / 1000000000.0L *
-                                           LGgame::gameSpeed);
-                    lackTurn = LGgame::curTurn - needFlushToTurn;
+                                           game::gameSpeed);
+                    lackTurn = game::curTurn - needFlushToTurn;
                 }
                 cleardevice();
-                printMap(LGgame::cheatCode, LGgame::playerPositions[1]);
-                LGgame::ranklist(true);
-                LGview::drawHudBar(
-                    {LGgame::curTurn, '.', false, true,
-                     LGgame::curTurn * 1.0L /
+                printMap(game::cheatCode, game::playerPositions[1]);
+                game::ranklist(true);
+                ui::view::drawHudBar(
+                    {game::curTurn, '.', false, true,
+                     game::curTurn * 1.0L /
                          (timePassed.count() / 1'000'000'000.0L),
-                     LGgame::curTurn * 1.0L /
+                     game::curTurn * 1.0L /
                          (timePassed.count() / 1'000'000'000.0L)});
             }
         }
-        LGnotice::paint();
+        ui::notice::paint();
     }
 
-    for (int i = 1; i <= LGgame::playerCount; ++i)
+    for (int i = 1; i <= game::playerCount; ++i)
         if (peers[i].sock != INVALID_SOCKET) closePeer(peers, i);
     return 0;
 }
 
-}  // namespace LGserver
+}  // namespace web::server
 
-namespace LGclient {
+namespace web::client {
 
 int runClientGame() {
     cleardevice();
     setrendermode(RENDER_MANUAL);
-    LGGraphics::init();
-    LGgame::inClient = true;
-    LGgame::cheatCode = 0;
+    ui::init();
+    game::inClient = true;
+    game::cheatCode = 0;
 
-    if (!webwire::ensureWinsock()) {
-        LGnotice::alert(L"WEB JOIN", L"Could not initialize Winsock.");
+    if (!web::wire::ensureWinsock()) {
+        ui::notice::alert(L"WEB JOIN", L"Could not initialize Winsock.");
         return 0;
     }
 
-    const double clientScaleX = LGGraphics::windowData.zoomX;
-    const double clientScaleY = LGGraphics::windowData.zoomY;
+    const double clientScaleX = ui::windowData.zoomX;
+    const double clientScaleY = ui::windowData.zoomY;
     const double clientScale = min(clientScaleX, clientScaleY);
 
     button::Rect quitBox, connectButton;
@@ -655,7 +655,7 @@ int runClientGame() {
         .size(int(220 * clientScaleX), int(60 * clientScaleY))
         .move(int(520 * clientScaleX), int(400 * clientScaleY))
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::app::config.mainFontName.c_str())
+        .fontname(app::config.mainFontName.c_str())
         .fontsize(int(26 * clientScaleY), 0)
         .radius(int(12 * clientScale))
         .frame(1)
@@ -667,7 +667,7 @@ int runClientGame() {
         .size(int(220 * clientScaleX), int(60 * clientScaleY))
         .move(int(760 * clientScaleX), int(400 * clientScaleY))
         .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(LGset::app::config.mainFontName.c_str())
+        .fontname(app::config.mainFontName.c_str())
         .fontsize(int(26 * clientScaleY), 0)
         .radius(int(12 * clientScale))
         .frame(1)
@@ -680,11 +680,11 @@ int runClientGame() {
     addressBox.size(int(600 * clientScaleX), int(60 * clientScaleY));
     addressBox.setbgcolor(theme::panelHi);
     addressBox.setcolor(theme::text);
-    addressBox.setfont(int(28 * clientScaleY), 0, LGset::app::config.mainFontName.c_str());
+    addressBox.setfont(int(28 * clientScaleY), 0, app::config.mainFontName.c_str());
     addressBox.visible(true);
     addressBox.useThemeBorder(int(8 * clientScale));
 
-    webwire::Bytes inbox;
+    web::wire::Bytes inbox;
     SOCKET sock = INVALID_SOCKET;
     bool gotWelcome = false;
     bool gotState = false;
@@ -697,47 +697,47 @@ int runClientGame() {
                         int(36 * clientScaleY), theme::primary);
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
-        setfont(-int(37 * clientScaleY), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(37 * clientScaleY), 0, app::config.mainFontName.c_str());
         xyprintf(int(80 * clientScaleX), int(24 * clientScaleY), "Join a game");
         setcolor(theme::textMuted);
-        setfont(-int(17 * clientScaleY), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(17 * clientScaleY), 0, app::config.mainFontName.c_str());
         xyprintf(int(81 * clientScaleX), int(68 * clientScaleY),
                  "Enter the host's address, then connect.");
         draw::strokeRoundRect(int(470 * clientScaleX), int(180 * clientScaleY),
                               int(700 * clientScaleX), int(330 * clientScaleY), int(22 * clientScale),
                               theme::border, 1);
         setcolor(theme::primary);
-        setfont(-int(18 * clientScaleY), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(18 * clientScaleY), 0, app::config.mainFontName.c_str());
         xyprintf(int(520 * clientScaleX), int(215 * clientScaleY), "HOST ADDRESS");
         setcolor(theme::textMuted);
-        setfont(-int(16 * clientScaleY), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(16 * clientScaleY), 0, app::config.mainFontName.c_str());
         xyprintf(int(520 * clientScaleX), int(333 * clientScaleY),
                  "The host must be running a game on the same network.");
         connectButton.display();
         quitBox.display();
         addressBox.drawThemeBorder();
-        LGnotice::paint();
+        ui::notice::paint();
     };
 
     auto pumpClient = [&]() -> bool {
-        if (!webwire::drainSocket(sock, inbox)) return false;
+        if (!web::wire::drainSocket(sock, inbox)) return false;
         for (;;) {
             uint8_t type;
-            webwire::Bytes payload;
-            int frameResult = webwire::takeFrame(inbox, type, payload);
+            web::wire::Bytes payload;
+            int frameResult = web::wire::takeFrame(inbox, type, payload);
             if (frameResult == 0) return true;
             if (frameResult < 0) return false;
-            if (type == webwire::WELCOME) {
-                webwire::Reader r(payload);
+            if (type == web::wire::WELCOME) {
+                web::wire::Reader r(payload);
                 uint8_t seat;
                 if (!r.readValue(seat) || !r.atEnd() || seat < 1 ||
                     seat > MAX_PLAYERS)
                     return false;
                 playerNumber = seat;
                 gotWelcome = true;
-            } else if (type == webwire::REJECT) {
+            } else if (type == web::wire::REJECT) {
                 return false;
-            } else if (type == webwire::STATE) {
+            } else if (type == web::wire::STATE) {
                 if (!applyStateSnapshot(payload)) return false;
                 gotState = true;
             }
@@ -772,7 +772,7 @@ int runClientGame() {
         hostAddress.resize(hostAddress.find('\0'));
         sock = socket(AF_INET, SOCK_STREAM, 0);
         if (sock == INVALID_SOCKET) {
-            LGnotice::toast(L"CONNECTION FAILED",
+            ui::notice::toast(L"CONNECTION FAILED",
                             L"Could not create a socket.", 3);
             continue;
         }
@@ -782,17 +782,17 @@ int runClientGame() {
         dst.sin_port = htons(SKPORT);
         if (connect(sock, reinterpret_cast<LPSOCKADDR>(&dst), sizeof(dst)) ==
             SOCKET_ERROR) {
-            webwire::closeSocket(sock);
-            LGnotice::toast(L"CONNECTION FAILED",
+            web::wire::closeSocket(sock);
+            ui::notice::toast(L"CONNECTION FAILED",
                             L"Could not connect to the host address.", 3);
             continue;
         }
-        webwire::setNonBlocking(sock);
-        webwire::Bytes handshakePayload;
-        webwire::writeValue<uint16_t>(handshakePayload, webwire::PROTOCOL_VERSION);
-        if (!webwire::sendFrame(sock, webwire::HELLO, handshakePayload)) {
-            webwire::closeSocket(sock);
-            LGnotice::toast(L"CONNECTION FAILED",
+        web::wire::setNonBlocking(sock);
+        web::wire::Bytes handshakePayload;
+        web::wire::writeValue<uint16_t>(handshakePayload, web::wire::PROTOCOL_VERSION);
+        if (!web::wire::sendFrame(sock, web::wire::HELLO, handshakePayload)) {
+            web::wire::closeSocket(sock);
+            ui::notice::toast(L"CONNECTION FAILED",
                             L"Could not send the handshake.", 3);
             continue;
         }
@@ -808,16 +808,16 @@ int runClientGame() {
             setbkmode(TRANSPARENT);
             settextjustify(CENTER_TEXT, CENTER_TEXT);
             setcolor(theme::text);
-            setfont(-int(32 * clientScaleY), 0, LGset::app::config.mainFontName.c_str());
+            setfont(-int(32 * clientScaleY), 0, app::config.mainFontName.c_str());
             xyprintf(int(800 * clientScaleX), int(400 * clientScaleY), "Connecting...");
             if (!pumpClient()) break;
             delay_fps(60);
         }
         if (!gotWelcome) {
-            webwire::closeSocket(sock);
+            web::wire::closeSocket(sock);
             inbox.clear();
             addressBox.visible(true);
-            LGnotice::toast(L"CONNECTION FAILED",
+            ui::notice::toast(L"CONNECTION FAILED",
                             L"No valid response from the host.", 3);
             continue;
         }
@@ -832,10 +832,10 @@ int runClientGame() {
                         int(36 * clientScaleY), theme::primary);
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
-        setfont(-int(37 * clientScaleY), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(37 * clientScaleY), 0, app::config.mainFontName.c_str());
         xyprintf(int(80 * clientScaleX), int(24 * clientScaleY), "Connected");
         setcolor(theme::textMuted);
-        setfont(-int(17 * clientScaleY), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(17 * clientScaleY), 0, app::config.mainFontName.c_str());
         xyprintf(int(81 * clientScaleX), int(68 * clientScaleY),
                  "Waiting for the host to start the game.");
         draw::strokeRoundRect(int(470 * clientScaleX), int(180 * clientScaleY),
@@ -843,26 +843,26 @@ int runClientGame() {
                               int(22 * clientScale), theme::border, 1);
         settextjustify(CENTER_TEXT, CENTER_TEXT);
         setcolor(theme::textMuted);
-        setfont(-int(20 * clientScaleY), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(20 * clientScaleY), 0, app::config.mainFontName.c_str());
         xyprintf(int(820 * clientScaleX), int(245 * clientScaleY),
                  "YOU HAVE JOINED THE MATCH");
         setcolor(theme::primary);
-        setfont(-int(54 * clientScaleY), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(54 * clientScaleY), 0, app::config.mainFontName.c_str());
         xyprintf(int(820 * clientScaleX), int(315 * clientScaleY), "Player %d", playerNumber);
         setcolor(theme::textMuted);
-        setfont(-int(16 * clientScaleY), 0, LGset::app::config.mainFontName.c_str());
+        setfont(-int(16 * clientScaleY), 0, app::config.mainFontName.c_str());
         xyprintf(int(820 * clientScaleX), int(370 * clientScaleY),
                  "The game starts when the host presses Start.");
         settextjustify(LEFT_TEXT, TOP_TEXT);
         quitBox.display();
-        LGnotice::paint();
+        ui::notice::paint();
 
         while (mousemsg()) {
             mouse_msg msg = getmouse();
             quitBox.detect(msg);
             if (quitBox.status == 2) {
-                webwire::sendFrame(sock, webwire::LEAVE, {});
-                webwire::closeSocket(sock);
+                web::wire::sendFrame(sock, web::wire::LEAVE, {});
+                web::wire::closeSocket(sock);
                 closegraph();
                 return 0;
             }
@@ -874,20 +874,20 @@ int runClientGame() {
     }
     if (!gotState) {
         if (is_run()) {
-            LGnotice::alert(L"CONNECTION LOST",
+            ui::notice::alert(L"CONNECTION LOST",
                             disconnected ? L"The host disconnected."
                                          : L"The host did not start the game.");
         }
         return 0;
     }
 
-    LGgame::cheatCode = 0;
-    LGGraphics::windowData.mapOffsetX =
-        -(LGgame::playerPositions[playerNumber].y) * blockWidth + 800 * clientScaleX;
-    LGGraphics::windowData.mapOffsetY =
-        -(LGgame::playerPositions[playerNumber].x) * blockHeight + 450 * clientScaleY;
+    game::cheatCode = 0;
+    ui::windowData.mapOffsetX =
+        -(game::playerPositions[playerNumber].y) * blockWidth + 800 * clientScaleX;
+    ui::windowData.mapOffsetY =
+        -(game::playerPositions[playerNumber].x) * blockHeight + 450 * clientScaleY;
     std::deque<int> movement;
-    printMap(0, LGgame::playerPositions[playerNumber]);
+    printMap(0, game::playerPositions[playerNumber]);
     bool gameEnd = 0;
     int moveRow = 0, moveColumn = 0;
     int mouseHeld = 0;
@@ -896,18 +896,18 @@ int runClientGame() {
     std::chrono::steady_clock::duration pressTime;
     flushkey();
     flushmouse();
-    LGgame::gameStartTime = std::chrono::steady_clock::now().time_since_epoch();
+    game::gameStartTime = std::chrono::steady_clock::now().time_since_epoch();
 
-    for (; is_run(); delay_fps(std::min(LGgame::gameSpeed + 0.5, 120.5))) {
-        moveRow = LGgame::playerPositions[playerNumber].x;
-        moveColumn = LGgame::playerPositions[playerNumber].y;
+    for (; is_run(); delay_fps(std::min(game::gameSpeed + 0.5, 120.5))) {
+        moveRow = game::playerPositions[playerNumber].x;
+        moveColumn = game::playerPositions[playerNumber].y;
 
         while (mousemsg()) {
             mouse_msg msg = getmouse();
-            if (msg.is_wheel()) LGGraphics::zoomBlocks(msg.wheel);
+            if (msg.is_wheel()) ui::zoomBlocks(msg.wheel);
             if (msg.is_move()) {
                 if (mouseHeld == 1)
-                    LGGraphics::dragMap(msg, lastMouseX, lastMouseY, &moved);
+                    ui::dragMap(msg, lastMouseX, lastMouseY, &moved);
             } else if (msg.is_left()) {
                 if (msg.is_down()) {
                     pressTime =
@@ -920,16 +920,16 @@ int runClientGame() {
                     std::chrono::steady_clock::duration now =
                         std::chrono::steady_clock::now().time_since_epoch();
                     if (!moved && now - pressTime < 300ms) {
-                        if (msg.x >= LGGraphics::windowData.mapOffsetX &&
-                            msg.y >= LGGraphics::windowData.mapOffsetY &&
-                            msg.x <= LGGraphics::windowData.mapOffsetX +
+                        if (msg.x >= ui::windowData.mapOffsetX &&
+                            msg.y >= ui::windowData.mapOffsetY &&
+                            msg.x <= ui::windowData.mapOffsetX +
                                          blockWidth * mapW &&
-                            msg.y <= LGGraphics::windowData.mapOffsetY +
+                            msg.y <= ui::windowData.mapOffsetY +
                                          blockHeight * mapH) {
-                            moveRow = (msg.y - LGGraphics::windowData.mapOffsetY +
+                            moveRow = (msg.y - ui::windowData.mapOffsetY +
                                       blockHeight - 1) /
                                      blockHeight;
-                            moveColumn = (msg.x - LGGraphics::windowData.mapOffsetX +
+                            moveColumn = (msg.x - ui::windowData.mapOffsetX +
                                       blockWidth - 1) /
                                      blockWidth;
                             movement.clear();
@@ -960,19 +960,19 @@ int runClientGame() {
                     break;
                 case int('q'): movement.clear(); break;
                 case 27: {
-                    LGnotice::alert(L"EXIT", L"YOU QUIT THE GAME.");
-                    webwire::sendFrame(sock, webwire::LEAVE, {});
-                    webwire::closeSocket(sock);
+                    ui::notice::alert(L"EXIT", L"YOU QUIT THE GAME.");
+                    web::wire::sendFrame(sock, web::wire::LEAVE, {});
+                    web::wire::closeSocket(sock);
                     closegraph();
                     return 0;
                 }
                 case int('\b'): {
-                    if (!LGgame::isAlive[playerNumber]) break;
-                    if (!LGnotice::confirm(L"CONFIRM SURRENDER",
+                    if (!game::isAlive[playerNumber]) break;
+                    if (!ui::notice::confirm(L"CONFIRM SURRENDER",
                                            L"ARE YOU SURE TO SURRENDER?"))
                         break;
-                    webwire::sendFrame(sock, webwire::LEAVE, {});
-                    webwire::closeSocket(sock);
+                    web::wire::sendFrame(sock, web::wire::LEAVE, {});
+                    web::wire::closeSocket(sock);
                     closegraph();
                     return 0;
                 }
@@ -982,73 +982,73 @@ int runClientGame() {
         while (!movement.empty()) {
             int code = movement.front();
             movement.pop_front();
-            webwire::Bytes payload;
-            webwire::writeValue<uint8_t>(payload, static_cast<uint8_t>(code));
-            webwire::writeValue<uint16_t>(payload, static_cast<uint16_t>(moveRow));
-            webwire::writeValue<uint16_t>(payload, static_cast<uint16_t>(moveColumn));
-            if (!webwire::sendFrame(sock, webwire::MOVE, payload)) {
-                webwire::closeSocket(sock);
-                LGnotice::alert(L"CONNECTION LOST",
+            web::wire::Bytes payload;
+            web::wire::writeValue<uint8_t>(payload, static_cast<uint8_t>(code));
+            web::wire::writeValue<uint16_t>(payload, static_cast<uint16_t>(moveRow));
+            web::wire::writeValue<uint16_t>(payload, static_cast<uint16_t>(moveColumn));
+            if (!web::wire::sendFrame(sock, web::wire::MOVE, payload)) {
+                web::wire::closeSocket(sock);
+                ui::notice::alert(L"CONNECTION LOST",
                                 L"Could not send the move.");
                 return 0;
             }
         }
 
         if (!pumpClient()) {
-            webwire::closeSocket(sock);
-            LGnotice::alert(L"CONNECTION LOST", L"The host disconnected.");
+            web::wire::closeSocket(sock);
+            ui::notice::alert(L"CONNECTION LOST", L"The host disconnected.");
             return 0;
         }
 
         if (!gameEnd) {
             int aliveMask = 0;
-            for (int i = 1; i <= LGgame::playerCount; ++i)
-                aliveMask |= (LGgame::isAlive[i] << i);
+            for (int i = 1; i <= game::playerCount; ++i)
+                aliveMask |= (game::isAlive[i] << i);
             if (__builtin_popcount(aliveMask) == 1) {
-                LGnotice::alert(
+                ui::notice::alert(
                     L"GAME END",
                     L"PLAYER " + playerInfo[std::__lg(aliveMask)].name + L" WON!\n" +
                         L"THE GAME WILL CONTINUE.\n" +
                         L"YOU CAN PRESS [ESC] TO EXIT.");
                 gameEnd = 1;
-                LGgame::cheatCode = 1048575;
+                game::cheatCode = 1048575;
             }
         }
 
         {
             std::chrono::nanoseconds timePassed =
                 std::chrono::steady_clock::now().time_since_epoch() -
-                LGgame::gameStartTime;
+                game::gameStartTime;
             int needFlushToTurn =
-                ceil(timePassed.count() / 1000000000.0L * LGgame::gameSpeed);
-            int lackTurn = LGgame::curTurn - needFlushToTurn;
+                ceil(timePassed.count() / 1000000000.0L * game::gameSpeed);
+            int lackTurn = game::curTurn - needFlushToTurn;
             if (lackTurn >= 0) {
                 while (lackTurn > 0) {
                     timePassed =
                         std::chrono::steady_clock::now().time_since_epoch() -
-                        LGgame::gameStartTime;
+                        game::gameStartTime;
                     needFlushToTurn = ceil(timePassed.count() / 1000000000.0L *
-                                           LGgame::gameSpeed);
-                    lackTurn = LGgame::curTurn - needFlushToTurn;
+                                           game::gameSpeed);
+                    lackTurn = game::curTurn - needFlushToTurn;
                 }
                 cleardevice();
-                printMap(0, LGgame::playerPositions[playerNumber]);
-                LGgame::ranklist(true);
-                LGview::drawHudBar(
-                    {LGgame::curTurn, '.', true, true,
-                     LGgame::curTurn * 1.0L /
+                printMap(0, game::playerPositions[playerNumber]);
+                game::ranklist(true);
+                ui::view::drawHudBar(
+                    {game::curTurn, '.', true, true,
+                     game::curTurn * 1.0L /
                          (timePassed.count() / 1'000'000'000.0L),
-                     LGgame::curTurn * 1.0L /
+                     game::curTurn * 1.0L /
                          (timePassed.count() / 1'000'000'000.0L)});
             }
         }
-        LGnotice::paint();
+        ui::notice::paint();
     }
 
-    webwire::closeSocket(sock);
+    web::wire::closeSocket(sock);
     return 0;
 }
 
-}  // namespace LGclient
+}  // namespace web::client
 
 #endif  // LGWEB_HPP_

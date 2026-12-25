@@ -67,7 +67,7 @@ inline void initBot(int botId) {
     // memset(passedTimes[botId], 0, sizeof(passedTimes[botId]));
     memset(isSeenBefore[botId], 0, sizeof(isSeenBefore[botId]));
     blockValueWeight[botId] = {
-        300 - LGset::game::config.plainRate[LGset::game::config.gameMode] * 10 + 10,
+        300 - game::config.plainRate[game::config.gameMode] * 10 + 10,
         -1500000000,
         -INF,
         10,
@@ -76,7 +76,7 @@ inline void initBot(int botId) {
         -INF,
         -INF,
         300};
-    for (int playerId = 1; playerId <= LGgame::playerCount; ++playerId)
+    for (int playerId = 1; playerId <= game::playerCount; ++playerId)
         seenGenerals[botId][playerId] = Coord(-1, -1);
     memset(blockTypeRem[botId], -1, sizeof(blockTypeRem[botId]));
     memset(blockArmyRem[botId], 0, sizeof(blockArmyRem[botId]));
@@ -152,11 +152,11 @@ inline void calcData(int playerId, Coord position) {
                     blockValueWeight[playerId][getType(playerId, i, j)];
                 blockValue[playerId][i][j] -= dist[playerId][i][j];
                 blockValue[playerId][i][j] -= getArmy(playerId, i, j);
-                if (LGset::game::config.gameMode == 0)
+                if (game::config.gameMode == 0)
                     blockValue[playerId][i][j] -=
                         isSeenBefore[playerId][i][j] *
-                        (LGgame::curTurn -
-                         100000.0 / LGgame::gameStatistics[playerId].back().army);
+                        (game::curTurn -
+                         100000.0 / game::gameStatistics[playerId].back().army);
                 // blockValue -= passedTimes[playerId][i][j];
                 if (isVisible(i, j, 1 << playerId) &&
                     gameMap[i][j].player != 0) {
@@ -282,7 +282,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
     if (gameMap[currentPos.x][currentPos.y].player != playerId ||
         gameMap[currentPos.x][currentPos.y].army == 0) {
         long long maxArmy = 0;
-        Coord maxCoo = LGgame::generalPositions[playerId];
+        Coord maxCoo = game::generalPositions[playerId];
         for (int row = 1; row <= mapH; ++row) {
             for (int col = 1; col <= mapW; ++col) {
                 if (gameMap[row][col].player == playerId) {
@@ -306,11 +306,11 @@ Move calcNextMove(int playerId, Coord currentPos) {
     botModes[playerId] = BOT_MODE_EXPLORE;
     int targetGeneralId = -1;
     ll targetGeneralArmy = INF;
-    for (int i = 1; i <= LGgame::playerCount; ++i) {
-        if (seenGenerals[playerId][i] != Coord(-1, -1) && LGgame::isAlive[i]) {
+    for (int i = 1; i <= game::playerCount; ++i) {
+        if (seenGenerals[playerId][i] != Coord(-1, -1) && game::isAlive[i]) {
             botModes[playerId] = BOT_MODE_ATTACK;
-            if (LGgame::gameStatistics[i].back().army < targetGeneralArmy) {
-                targetGeneralArmy = LGgame::gameStatistics[i].back().army;
+            if (game::gameStatistics[i].back().army < targetGeneralArmy) {
+                targetGeneralArmy = game::gameStatistics[i].back().army;
                 targetGeneralId = i;
             }
         }
@@ -337,7 +337,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
         stackedMoves[playerId].pop_front();
         leastUsage[playerId] = min((int)stackedMoves[playerId].size(), (0));
 #ifdef DEBUG_ZLY_V2
-        db << "Turn " << LGgame::curTurn << " from (" << ret.from.x << ","
+        db << "Turn " << game::curTurn << " from (" << ret.from.x << ","
            << ret.from.y << ") to (" << ret.to.x << "," << ret.to.y << ")"
            << std::endl;
         db.close();
@@ -378,7 +378,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
         stackedMoves[playerId].pop_front();
         leastUsage[playerId] = min((int)stackedMoves[playerId].size(), (0));
 #ifdef DEBUG_ZLY_V2
-        db << "Turn " << LGgame::curTurn << " from (" << ret.from.x << ","
+        db << "Turn " << game::curTurn << " from (" << ret.from.x << ","
            << ret.from.y << ") to (" << ret.to.x << "," << ret.to.y << ")"
            << std::endl;
         db.close();

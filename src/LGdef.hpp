@@ -37,8 +37,6 @@
 #include <random>
 /** C++ time library **/
 #include <chrono>
-#include <charconv>
-#include <cmath>
 /** C++ STL **/
 #include <algorithm>
 #include <functional>
@@ -49,7 +47,6 @@
 #include <array>
 #include <deque>
 #include <map>
-#include <optional>
 #include <queue>
 #include <unordered_map>
 #include <vector>
@@ -132,21 +129,6 @@ constexpr int MAX_MAP_SIZE = 100;
 /// Upper bound for the in-game speed control and received speed settings.
 constexpr int MAX_GAME_SPEED = 1000;
 constexpr int MAX_REPLAY_TURNS = 1000000;
-
-/// Parse an optional decimal integer, accepting surrounding ASCII whitespace.
-inline std::optional<int> parseInteger(std::string_view text) {
-    constexpr std::string_view whitespace = " \t\n\v\f\r";
-    const size_t first = text.find_first_not_of(whitespace);
-    if (first == std::string_view::npos) return std::nullopt;
-    const size_t last = text.find_last_not_of(whitespace);
-    text = text.substr(first, last - first + 1);
-    int value = 0;
-    const auto result =
-        std::from_chars(text.data(), text.data() + text.size(), value);
-    if (result.ec != std::errc{} || result.ptr != text.data() + text.size())
-        return std::nullopt;
-    return value;
-}
 
 enum block_type_e {
     BLOCK_PLAIN = 0,
@@ -379,11 +361,6 @@ bool decodeMap(std::string_view encoded);
 
 /*** configuration ***/
 
-// LocalGen configuration.
-namespace LGset {
-inline const wstring configFileExt = L".lgsts";
-inline const wstring configFile = L"_settings" + configFileExt;
-
 namespace game {
 struct Modifiers {
     bool Leapfrog = false;   // unavailable when gameMode != 0
@@ -436,13 +413,17 @@ class Config {
 inline Config config;
 }  // namespace app
 
+namespace config {
+inline const wstring configFileExt = L".lgsts";
+inline const wstring configFile = L"_settings" + configFileExt;
+
 inline vector<wchar_t> serialize(const app::Config& appConfig,
                                  const game::Config& gameConfig);
 inline bool createIfMissing();
 inline void load(app::Config& appConfig, game::Config& gameConfig);
 inline void save(const app::Config& appConfig,
                  const game::Config& gameConfig);
-}  // namespace LGset
+}  // namespace config
 
 /*** graphics ***/
 
@@ -453,7 +434,7 @@ bool FullScreen(HWND hwnd, int fullscreenWidth = GetSystemMetrics(SM_CXSCREEN),
 /**
  * @brief Namespace for EGE graphics (except image operations)
  */
-namespace LGGraphics {
+namespace ui {
 constexpr color_t bgColor = theme::bg;         // background color
 constexpr color_t mainColor = theme::primary;  // main color
 constexpr color_t errorColor = 0xfffbbbbb;    // error color
@@ -515,13 +496,13 @@ void initWindowSize();
 bool cheatCodeSelected[13];
 void init();
 void initPages();
-}  // namespace LGGraphics
+}  // namespace ui
 
 page::Page p_config;
 
 /**** others ****/
 
-namespace LGgame {
+namespace game {
 bool inReplay;
 bool inCreate;
 bool inServer;
@@ -566,10 +547,10 @@ void applyElimination();
 void queueBotMoves(bool recordReplay);
 void ranklist(bool print);
 void printAnalysis();
-}  // namespace LGgame
-using LGgame::impassable;
+}  // namespace game
+using game::impassable;
 
-namespace LGreplay {
+namespace replay {
 const string replayFileName = "replay";
 char toBase64Char(int x);
 int fromBase64Char(char x);
@@ -607,22 +588,22 @@ struct ReplayEngine {
     bool stepBackward();
     bool initReplay(string Fname = replayFileName);
 } replayEngine;
-}  // namespace LGreplay
+}  // namespace replay
 
-namespace LGlocal {
+namespace game::local {
 int runLocalGame();
 };
 
-namespace LGserver {
+namespace web::server {
 int runHostGame();
-};  // namespace LGserver
+};  // namespace web::server
 
-namespace LGclient {
+namespace web::client {
 int playerNumber;
 int runClientGame();
-};  // namespace LGclient
+};  // namespace web::client
 
-namespace LGnotice {
+namespace ui::notice {
 /// Non-blocking toast. tone: 0 info, 1 success, 2 warning, 3 danger.
 void toast(const wstring& title, const wstring& message, int tone = 0,
            int durationMs = 3600);
@@ -631,7 +612,7 @@ void alert(const wstring& title, const wstring& message);
 bool confirm(const wstring& title, const wstring& message);
 /// Draw pending toasts over the current frame.
 void paint();
-}  // namespace LGnotice
+}  // namespace ui::notice
 
 /**
  * @brief Main Page Function. This page occurs when entering the program.
@@ -639,10 +620,10 @@ void paint();
 void MainPage() {
     std::mt19937 mtrd(
         std::chrono::system_clock::now().time_since_epoch().count());
-    LGGraphics::iconImg = newimage();
-    getimage(LGGraphics::iconImg, "PNG", "IMAGE_FAVICON");
-    LGGraphics::WelcomePage();
-    //	LGGraphics::localOptions();
+    ui::iconImg = newimage();
+    getimage(ui::iconImg, "PNG", "IMAGE_FAVICON");
+    ui::WelcomePage();
+    //	ui::localOptions();
     return;
 }
 

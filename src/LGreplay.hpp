@@ -19,7 +19,7 @@
 #include <format>
 #include <optional>
 
-namespace LGreplay {
+namespace replay {
 char toBase64Char(int x) {
     switch (x) {
         case 0 ... 25:  return x + 65;
@@ -91,7 +91,7 @@ constexpr int REPLAY_VERSION = 2;
 
 /// Bit order of the modifiers stored in a replay header.
 inline int modifierBits() {
-    const auto& modifier = LGset::game::config.modifier;
+    const auto& modifier = game::config.modifier;
     return (modifier.Leapfrog << 0) | (modifier.CityState << 1) |
            (modifier.MistyVeil << 2) | (modifier.SilentWar << 3) |
            (modifier.SuburbPlain << 4) | (modifier.DeepSwamp << 5) |
@@ -99,7 +99,7 @@ inline int modifierBits() {
 }
 
 inline void setModifierBits(int bits) {
-    auto& modifier = LGset::game::config.modifier;
+    auto& modifier = game::config.modifier;
     modifier.Leapfrog = bits & 1;
     modifier.CityState = (bits >> 1) & 1;
     modifier.MistyVeil = (bits >> 2) & 1;
@@ -125,7 +125,7 @@ std::optional<string> formatReplayTimestamp(
 void ReplayRecorder::initReplay(string Fname) {
     file.close();
     file.clear();
-    recording = LGset::game::config.gameMode == 0;
+    recording = game::config.gameMode == 0;
     if (!recording) return;
     const auto timestamp =
         formatReplayTimestamp(std::chrono::system_clock::now());
@@ -141,7 +141,7 @@ void ReplayRecorder::initReplay(string Fname) {
     }
     string info = "";
     info += toBase64Char(REPLAY_VERSION);
-    info += toBase64Char(LGgame::playerCount);
+    info += toBase64Char(game::playerCount);
     info += encodeBase64Number(mapH, 2);
     info += encodeBase64Number(mapW, 2);
     info += encodeBase64Number(modifierBits(), 2);
@@ -179,30 +179,30 @@ bool replayChar(char c) {
            ('0' <= c && c <= '9') || c == '+' || c == '/';
 }
 int queueReplayMove(Movement mov) {
-    if (!LGgame::checkMove(mov.move)) LGgame::pendingMoves.push_back(mov.move);
+    if (!game::checkMove(mov.move)) game::pendingMoves.push_back(mov.move);
     return 0;
 }
 ReplayEngine::ReplayEngine(string Fname) { Filename = Fname; }
 void ReplayEngine::resetGame() {
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j) gameMap[i][j] = startMap[i][j];
-    for (auto& stats : LGgame::gameStatistics) stats.clear();
-    for (int i = 1; i <= LGgame::playerCount; ++i) {
-        LGgame::isAlive[i] = 1;
+    for (auto& stats : game::gameStatistics) stats.clear();
+    for (int i = 1; i <= game::playerCount; ++i) {
+        game::isAlive[i] = 1;
         lastTurnPositions[i] = startGenCoo[i];
-        LGgame::playerPositions[i] = startGenCoo[i];
-        LGgame::playerFocus[i] = startGenCoo[i];
-        LGgame::generalPositions[i] = startGenCoo[i];
+        game::playerPositions[i] = startGenCoo[i];
+        game::playerFocus[i] = startGenCoo[i];
+        game::generalPositions[i] = startGenCoo[i];
     }
     curTurn = 0;
-    LGgame::curTurn = 0;
-    LGgame::pendingMoves.clear();
-    LGgame::statistics();
+    game::curTurn = 0;
+    game::pendingMoves.clear();
+    game::statistics();
 }
 bool ReplayEngine::stepForward() {
     if (curTurn >= totalTurns) return false;
-    LGgame::updateMap();
-    curTurn = LGgame::curTurn;
+    game::updateMap();
+    curTurn = game::curTurn;
     if (curTurn < 1 || curTurn > totalTurns) return false;
 
     const int begin = turnOffsets[curTurn - 1] + 1;
@@ -212,9 +212,9 @@ bool ReplayEngine::stepForward() {
     for (int pos = begin; pos < end; pos += 9) {
         queueReplayMove(decodeMove(bytes.subspan(pos, 9)));
     }
-    LGgame::resolveMoves();
-    LGgame::statistics();
-    LGgame::applyElimination();
+    game::resolveMoves();
+    game::statistics();
+    game::applyElimination();
     return true;
 }
 bool ReplayEngine::seekTo(int turnid) {
@@ -232,13 +232,13 @@ bool ReplayEngine::initReplay(string Fname) {
     Filename = Fname + ".lgr";
     std::ifstream input(Filename, std::ios::binary | std::ios::ate);
     if (!input) {
-        LGnotice::alert(L"REPLAY ERROR", L"No such replay file!");
+        ui::notice::alert(L"REPLAY ERROR", L"No such replay file!");
         return false;
     }
     auto fail = [&](const wchar_t* message) {
         replayData.clear();
         replaySize = 0;
-        LGnotice::alert(L"REPLAY ERROR", message);
+        ui::notice::alert(L"REPLAY ERROR", message);
         return false;
     };
     const auto fileSize = input.tellg();
@@ -258,10 +258,10 @@ bool ReplayEngine::initReplay(string Fname) {
         if (!replayChar(c)) return fail(L"Corrupted replay file!");
     if (decodeBase64Number(readBuf.first<1>()) != REPLAY_VERSION)
         return fail(L"Unsupported replay version!");
-    LGgame::playerCount = decodeBase64Number(readBuf.subspan(1, 1));
+    game::playerCount = decodeBase64Number(readBuf.subspan(1, 1));
     mapH = decodeBase64Number(readBuf.subspan(2, 2));
     mapW = decodeBase64Number(readBuf.subspan(4, 2));
-    if (LGgame::playerCount < 1 || LGgame::playerCount > MAX_PLAYERS ||
+    if (game::playerCount < 1 || game::playerCount > MAX_PLAYERS ||
         mapH < 1 || mapH > MAX_MAP_SIZE || mapW < 1 || mapW > MAX_MAP_SIZE) {
         return fail(L"Corrupted replay file!");
     }
@@ -282,7 +282,7 @@ bool ReplayEngine::initReplay(string Fname) {
                 return fail(L"Corrupted replay file!");
             Tile B = decodeBlock(blockBuf);
             if (B.type < BLOCK_PLAIN || B.type > BLOCK_OBSERVATORY ||
-                B.player < 0 || B.player > LGgame::playerCount ||
+                B.player < 0 || B.player > game::playerCount ||
                 B.army < -(1 << 24) || B.army > (1 << 24) - 1)
                 return fail(L"Corrupted replay file!");
             startMap[i][j] = gameMap[i][j] = B;
@@ -294,7 +294,7 @@ bool ReplayEngine::initReplay(string Fname) {
             }
         }
     }
-    for (int i = 1; i <= LGgame::playerCount; ++i)
+    for (int i = 1; i <= game::playerCount; ++i)
         if (!hasGen[i]) return fail(L"Corrupted replay file!");
 
     const long long mapEnd = 8 + 6LL * mapH * mapW;
@@ -324,7 +324,7 @@ bool ReplayEngine::initReplay(string Fname) {
                     return fail(L"Corrupted replay file!");
             Movement movement = decodeMove(moveBuf);
             const Move& mv = movement.move;
-            if (mv.id < 1 || mv.id > LGgame::playerCount ||
+            if (mv.id < 1 || mv.id > game::playerCount ||
                 mv.from.x < 1 || mv.from.x > mapH ||
                 mv.from.y < 1 || mv.from.y > mapW ||
                 mv.to.x < 1 || mv.to.x > mapH ||
@@ -337,13 +337,13 @@ bool ReplayEngine::initReplay(string Fname) {
     setModifierBits(decodeBase64Number(readBuf.subspan(6, 2)));
     // Local games are only recorded in the normal mode; restore that rule
     // when the replay is opened from a different settings selection.
-    LGset::game::config.gameMode = 0;
-    LGgame::inReplay = true;
+    game::config.gameMode = 0;
+    game::inReplay = true;
     curTurn = 0;
     replayData = std::move(data);
     resetGame();
     return true;
 }
-}  // namespace LGreplay
+}  // namespace replay
 
 #endif  // LGREPLAY_HPP_

@@ -37,7 +37,7 @@ string botName[] = {
  * The ranges must stay aligned with botName[], which ranklist() indexes as
  * botName[robotId / 100 + 1].
  */
-namespace LGbot {
+namespace bot {
 
 struct Entry {
     int lo, hi;           ///< inclusive robotId range
@@ -74,6 +74,6 @@ inline void initBot(int id, int robotId) {
         if (e->init) e->init(id);
 }
 
-}  // namespace LGbot
+}  // namespace bot
 
 #endif  // LGBOT_HPP_

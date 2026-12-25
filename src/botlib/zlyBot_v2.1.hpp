@@ -72,7 +72,7 @@ inline void initBot(int botId) {
     // memset(passedTimes[botId], 0, sizeof(passedTimes[botId]));
     memset(isSeenBefore[botId], 0, sizeof(isSeenBefore[botId]));
     blockValueWeight[botId] = {
-        300 - LGset::game::config.plainRate[LGset::game::config.gameMode] * 10 + 10,
+        300 - game::config.plainRate[game::config.gameMode] * 10 + 10,
         -1500000000,
         -INF,
         10,
@@ -81,7 +81,7 @@ inline void initBot(int botId) {
         -INF,
         -INF,
         300};
-    for (int playerId = 1; playerId <= LGgame::playerCount; ++playerId)
+    for (int playerId = 1; playerId <= game::playerCount; ++playerId)
         seenGenerals[botId][playerId] = Coord(-1, -1);
     memset(blockTypeRem[botId], -1, sizeof(blockTypeRem[botId]));
     memset(blockArmyRem[botId], 0, sizeof(blockArmyRem[botId]));
@@ -101,7 +101,7 @@ inline void initBot(int botId) {
         }
     }
     botModes[botId] = BOT_MODE_EXPLORE;
-    focus[botId][0] = focus[botId][1] = LGgame::generalPositions[botId];
+    focus[botId][0] = focus[botId][1] = game::generalPositions[botId];
 #ifdef DEBUG_ZLY_V2_1
     std::wofstream db("player_"s + to_string(botId) + "_debug.txt");
     db << "This is the debug file of the bot illustrating player " << botId
@@ -181,14 +181,14 @@ inline void calcData(int playerId) {
     // dist0 to spawn
     homeZone[playerId].clear();
     memset(distToSpawn[playerId], 0x3f, sizeof(distToSpawn[playerId]));
-    distToSpawn[playerId][LGgame::generalPositions[playerId].x]
-               [LGgame::generalPositions[playerId].y] = 0;
-    queue.push({0, LGgame::generalPositions[playerId]});
+    distToSpawn[playerId][game::generalPositions[playerId].x]
+               [game::generalPositions[playerId].y] = 0;
+    queue.push({0, game::generalPositions[playerId]});
 #ifdef DEBUG_ZLY_V2_1
     db << "in calcData bfs (dist to spawn):" << std::endl;
 #endif
     auto defenseDist =
-        min(20, max(3, int(LGgame::gameStatistics[playerId].back().totalLand() / 15.0)));
+        min(20, max(3, int(game::gameStatistics[playerId].back().totalLand() / 15.0)));
     while (!queue.empty()) {
         auto [currentDist, current] = queue.top();
         queue.pop();
@@ -230,11 +230,11 @@ inline void calcData(int playerId) {
                     -blockValueWeight[playerId][getType(playerId, i, j)];
                 blockDanger[playerId][i][j] -= distToSpawn[playerId][i][j] * 2;
                 blockDanger[playerId][i][j] -= dist1[playerId][i][j];
-                if (LGset::game::config.gameMode == 0)
+                if (game::config.gameMode == 0)
                     blockValue[playerId][i][j] -=
                         isSeenBefore[playerId][i][j] *
-                        (LGgame::curTurn -
-                         100000.0 / LGgame::gameStatistics[playerId].back().army);
+                        (game::curTurn -
+                         100000.0 / game::gameStatistics[playerId].back().army);
                 // blockValue -= passedTimes[playerId][i][j];
                 if (isVisible(i, j, 1 << playerId)) {
                     if (gameMap[i][j].player != 0) {
@@ -366,7 +366,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
             playerId ||
         gameMap[focus[playerId][0].x][focus[playerId][0].y].army == 0) {
         long long maxArmy = 0;
-        Coord maxCoo = LGgame::generalPositions[playerId];
+        Coord maxCoo = game::generalPositions[playerId];
         for (int row = 1; row <= mapH; ++row) {
             for (int col = 1; col <= mapW; ++col) {
                 if (gameMap[row][col].player == playerId) {
@@ -384,7 +384,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
             playerId ||
         gameMap[focus[playerId][1].x][focus[playerId][1].y].army == 0) {
         long long maxArmy = 0;
-        Coord maxCoo = LGgame::generalPositions[playerId];
+        Coord maxCoo = game::generalPositions[playerId];
         for (auto pos : homeZone[playerId]) {
             if (isVisible(pos.x, pos.y, 1 << playerId) &&
                 mapPlayerAt(pos) == playerId) {
@@ -405,11 +405,11 @@ Move calcNextMove(int playerId, Coord currentPos) {
     }
     int targetGeneralId = -1;
     ll targetGeneralArmy = INF;
-    for (int i = 1; i <= LGgame::playerCount; ++i) {
-        if (seenGenerals[playerId][i] != Coord(-1, -1) && LGgame::isAlive[i]) {
+    for (int i = 1; i <= game::playerCount; ++i) {
+        if (seenGenerals[playerId][i] != Coord(-1, -1) && game::isAlive[i]) {
             botModes[playerId] = BOT_MODE_ATTACK;
-            if (LGgame::gameStatistics[i].back().army < targetGeneralArmy) {
-                targetGeneralArmy = LGgame::gameStatistics[i].back().army;
+            if (game::gameStatistics[i].back().army < targetGeneralArmy) {
+                targetGeneralArmy = game::gameStatistics[i].back().army;
                 targetGeneralId = i;
             }
         }
@@ -424,7 +424,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
             homeZoneDanger += blockDanger[playerId][pos.x][pos.y] + 10;
         }
         if (isVisible(pos.x, pos.y, 1 << playerId) && mapPlayerAt(pos) != 0 &&
-            mapPlayerAt(pos) != playerId && mapArmyAt(pos) > mapArmyAt(LGgame::generalPositions[playerId]))
+            mapPlayerAt(pos) != playerId && mapArmyAt(pos) > mapArmyAt(game::generalPositions[playerId]))
             homeZoneThreat = true;
     }
     ll homeZoneDangerAver = homeZoneDanger / (ll)(homeZone[playerId].size());
@@ -441,7 +441,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
         homeZoneThreat) {
         botModes[playerId] = BOT_MODE_DEFEND;
         long long maxArmy = 0;
-        Coord maxCoo = LGgame::generalPositions[playerId];
+        Coord maxCoo = game::generalPositions[playerId];
         for (auto pos : homeZone[playerId]) {
             if (isVisible(pos.x, pos.y, 1 << playerId) &&
                 mapPlayerAt(pos) == playerId) {
@@ -485,7 +485,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
         stackedMoves[playerId].pop_front();
         leastUsage[playerId] = min((int)stackedMoves[playerId].size(), (0));
 #ifdef DEBUG_ZLY_V2_1
-        db << "Turn " << LGgame::curTurn << " from (" << ret.from.x << ","
+        db << "Turn " << game::curTurn << " from (" << ret.from.x << ","
            << ret.from.y << ") to (" << ret.to.x << "," << ret.to.y << ")"
            << std::endl;
         db.close();
@@ -531,7 +531,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
         stackedMoves[playerId].pop_front();
         leastUsage[playerId] = min((int)stackedMoves[playerId].size(), (0));
 #ifdef DEBUG_ZLY_V2_1
-        db << "Turn " << LGgame::curTurn << " from (" << ret.from.x << ","
+        db << "Turn " << game::curTurn << " from (" << ret.from.x << ","
            << ret.from.y << ") to (" << ret.to.x << "," << ret.to.y << ")"
            << std::endl;
         db.close();
@@ -574,7 +574,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
         stackedMoves[playerId].pop_front();
         leastUsage[playerId] = min((int)stackedMoves[playerId].size(), (0));
 #ifdef DEBUG_ZLY_V2_1
-        db << "Turn " << LGgame::curTurn << " from (" << ret.from.x << ","
+        db << "Turn " << game::curTurn << " from (" << ret.from.x << ","
            << ret.from.y << ") to (" << ret.to.x << "," << ret.to.y << ")"
            << std::endl;
         db.close();

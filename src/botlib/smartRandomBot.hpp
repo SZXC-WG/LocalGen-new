@@ -13,7 +13,7 @@ Move calcNextMove(int id, Coord coo) {
     static deque<Coord> lastCoord[20];
     if (gameMap[coo.x][coo.y].player != id || gameMap[coo.x][coo.y].army == 0) {
         long long mxArmy = 0;
-        Coord mxCoo = LGgame::generalPositions[id];
+        Coord mxCoo = game::generalPositions[id];
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {
                 if (gameMap[i][j].player == id) {

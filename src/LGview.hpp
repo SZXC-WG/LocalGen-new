@@ -44,17 +44,18 @@ struct RankRow {
  * player, i.e. statistics() must have run for the current turn.
  */
 inline void computeRanking(RankRow* rows) {
+    const int plainRate =
+        LGset::game::config.plainRate[LGset::game::config.gameMode];
     for (int i = 1; i <= LGgame::playerCount; ++i) {
-        rows[i].id = i;
-        rows[i].army = LGgame::gameStatistics[i].back().army;
-        rows[i].armyInHand = LGgame::gameStatistics[i].back().armyInHand();
-        rows[i].plain = LGgame::gameStatistics[i].back().plain;
-        rows[i].city = LGgame::gameStatistics[i].back().city;
-        rows[i].income = LGgame::gameStatistics[i].back().plain /
-                          LGset::game::config.plainRate[LGset::game::config.gameMode] +
-                      LGgame::gameStatistics[i].back().city -
-                      LGgame::gameStatistics[i].back().swamp;
-        rows[i].landTotal = LGgame::gameStatistics[i].back().totalLand();
+        const auto& stat = LGgame::gameStatistics[i].back();
+        auto& row = rows[i];
+        row.id = i;
+        row.army = stat.army;
+        row.armyInHand = stat.armyInHand();
+        row.plain = stat.plain;
+        row.city = stat.city;
+        row.income = stat.plain / plainRate + stat.city - stat.swamp;
+        row.landTotal = stat.totalLand();
     }
 }
 
@@ -341,31 +342,32 @@ inline void printAnalysis() {
     setbkcolor_f(theme::panel, cityI);
     const int graphRDX = 600 * LGGraphics::windowData.zoomX,
               graphRDY = 200 * LGGraphics::windowData.zoomY;
-    static const auto ulLand = [&]() -> long long {
-        long long upperLimit = 0;
-        for (int i = LGgame::playerCount; i >= 1; --i)
-            for (const auto& x : LGgame::gameStatistics[i])
-                upperLimit = max(upperLimit,
-                                 static_cast<long long>(x.totalLand()));
-        return upperLimit;
-    };
-    static const auto ulArmy = [&]() -> long long {
-        long long upperLimit = 0;
-        for (int i = LGgame::playerCount; i >= 1; --i)
-            for (const auto& x : LGgame::gameStatistics[i]) upperLimit = max(upperLimit, x.army);
-        return upperLimit;
-    };
-    static const auto ulCity = [&]() -> long long {
-        long long upperLimit = 0;
-        for (int i = LGgame::playerCount; i >= 1; --i)
-            for (const auto& x : LGgame::gameStatistics[i])
-                upperLimit = max(
-                    upperLimit,
-                    static_cast<long long>(
-                        x.city + x.plain / LGset::game::config.plainRate
-                                                      [LGset::game::config.gameMode]));
-        return upperLimit;
-    };
+    static int trackedPlayers = 0;
+    static std::array<size_t, 64> processedStats{};
+    static long long maxLand = 0, maxArmy = 0, maxCity = 0;
+    bool resetTotals = trackedPlayers != LGgame::playerCount;
+    for (int i = 1; i <= LGgame::playerCount; ++i)
+        resetTotals |=
+            LGgame::gameStatistics[i].size() < processedStats[i];
+    if (resetTotals) {
+        trackedPlayers = LGgame::playerCount;
+        processedStats.fill(0);
+        maxLand = maxArmy = maxCity = 0;
+    }
+    const int plainRate =
+        LGset::game::config.plainRate[LGset::game::config.gameMode];
+    for (int i = 1; i <= LGgame::playerCount; ++i) {
+        const auto& stats = LGgame::gameStatistics[i];
+        for (size_t j = processedStats[i]; j < stats.size(); ++j) {
+            const auto& stat = stats[j];
+            maxLand = max(maxLand, static_cast<long long>(stat.totalLand()));
+            maxArmy = max(maxArmy, stat.army);
+            maxCity = max(
+                maxCity,
+                static_cast<long long>(stat.city + stat.plain / plainRate));
+        }
+        processedStats[i] = stats.size();
+    }
     static const auto redrawLand = [&]() -> void {
         cleardevice(landI);
         setlinewidth(2, landI);
@@ -446,15 +448,15 @@ inline void printAnalysis() {
         if (XTurn >= XTurnINC * 10) XTurnINC *= 10;
         flagLand = flagArmy = flagcity = true;
     }
-    while (YMaxLand < ulLand()) {
+    while (YMaxLand < maxLand) {
         YMaxLand += 50;
         flagLand = true;
     }
-    while (YMaxArmy < ulArmy()) {
+    while (YMaxArmy < maxArmy) {
         YMaxArmy *= 2;
         flagArmy = true;
     }
-    while (YMaxCity < ulCity()) {
+    while (YMaxCity < maxCity) {
         YMaxCity += 50;
         flagcity = true;
     }

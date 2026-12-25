@@ -213,71 +213,64 @@ void LGgame::initGenerals(Coord generalCoordinates[]) {
 }
 void LGgame::updateMap() {
     ++LGgame::curTurn;
+    const auto& config = LGset::game::config;
+    const int plainRate = config.plainRate[config.gameMode];
+    const bool productionTurn = LGgame::curTurn % plainRate == 0;
+    const bool neutralProductionTurn =
+        LGgame::curTurn % (2 * plainRate) == 0;
+    const bool neutralResist = config.modifier.NeutralResist;
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
-            if (gameMap[i][j].player != 0) {
-                switch (gameMap[i][j].type) {
+            Tile& tile = gameMap[i][j];
+            if (tile.player != 0) {
+                switch (tile.type) {
                     case BLOCK_PLAIN: {
                         /* plain */
-                        if (LGgame::curTurn %
-                                LGset::game::config.plainRate[LGset::game::config.gameMode] ==
-                            0)
-                            ++gameMap[i][j].army;
+                        if (productionTurn) ++tile.army;
                         break;
                     }
                     case BLOCK_SWAMP: {
                         /* swamp */
-                        if (gameMap[i][j].army > 0)
-                            if (!(--gameMap[i][j].army))
-                                gameMap[i][j].player = 0;
+                        if (tile.army > 0)
+                            if (!(--tile.army)) tile.player = 0;
                         break;
                     }
                     case BLOCK_MOUNTAIN: /* mountain */ break; /* ??? */
                     case BLOCK_GENERAL:  {
                         /* general */
-                        ++gameMap[i][j].army;
-                        if (LGgame::curTurn %
-                                LGset::game::config.plainRate[LGset::game::config.gameMode] ==
-                            0)
-                            ++gameMap[i][j].army;
+                        ++tile.army;
+                        if (productionTurn) ++tile.army;
                         break;
                     }
                     case BLOCK_CITY: {
                         /* city */
-                        ++gameMap[i][j].army;
-                        if (LGgame::curTurn %
-                                LGset::game::config.plainRate[LGset::game::config.gameMode] ==
-                            0)
-                            ++gameMap[i][j].army;
+                        ++tile.army;
+                        if (productionTurn) ++tile.army;
                         break;
                     }
                 }
-            } else if (LGset::game::config.modifier.NeutralResist) {
-                switch (gameMap[i][j].type) {
+            } else if (neutralResist) {
+                switch (tile.type) {
                     case BLOCK_PLAIN: {
                         /* plain */
-                        if (LGgame::curTurn %
-                                (2 * LGset::game::config.plainRate[LGset::game::config.gameMode]) ==
-                            0)
-                            ++gameMap[i][j].army;
+                        if (neutralProductionTurn) ++tile.army;
                         break;
                     }
                     case BLOCK_SWAMP: {
                         /* swamp */
-                        if (gameMap[i][j].army > 0)
-                            if (!(--gameMap[i][j].army))
-                                gameMap[i][j].player = 0;
+                        if (tile.army > 0)
+                            if (!(--tile.army)) tile.player = 0;
                         break;
                     }
                     case BLOCK_MOUNTAIN: /* mountain */ break; /* ??? */
                     case BLOCK_GENERAL:  {
                         /* general */
-                        ++gameMap[i][j].army;
+                        ++tile.army;
                         break;
                     }
                     case BLOCK_CITY: {
                         /* city */
-                        if (LGgame::curTurn % 3 == 0) ++gameMap[i][j].army;
+                        if (LGgame::curTurn % 3 == 0) ++tile.army;
                         break;
                     }
                     default: break;
@@ -288,30 +281,29 @@ void LGgame::updateMap() {
 }
 
 void LGgame::statistics() {
-    for (int i = 1; i <= LGgame::playerCount; ++i)
+    for (int i = 1; i <= LGgame::playerCount; ++i) {
         gameStatistics[i].push_back(turnStatS());
-    for (int i = 1; i <= LGgame::playerCount; ++i) gameStatistics[i].back().id = i;
-    for (int i = 1; i <= LGgame::playerCount; ++i)
-        gameStatistics[i].back().focus = LGgame::playerFocus[i];
-    for (int i = 1; i <= LGgame::playerCount; ++i)
-        gameStatistics[i].back().position = LGgame::playerPositions[i];
+        auto& stat = gameStatistics[i].back();
+        stat.id = i;
+        stat.focus = LGgame::playerFocus[i];
+        stat.position = LGgame::playerPositions[i];
+    }
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
-            if (mapPlayerAt(i, j) == 0) continue;
-            gameStatistics[mapPlayerAt(i, j)].back().army += mapArmyAt(i, j);
-            if (mapTypeAt(i, j) == BLOCK_PLAIN)
-                gameStatistics[mapPlayerAt(i, j)].back().plain += 1;
-            else if (mapTypeAt(i, j) == BLOCK_SWAMP)
-                gameStatistics[mapPlayerAt(i, j)].back().swamp += 1;
-            else if (mapTypeAt(i, j) == BLOCK_MOUNTAIN)
-                gameStatistics[mapPlayerAt(i, j)].back().mount += 1;
-            else if (mapTypeAt(i, j) == BLOCK_GENERAL)
-                /* a general counts as a city */
-                gameStatistics[mapPlayerAt(i, j)].back().city += 1;
-            else if (mapTypeAt(i, j) == BLOCK_CITY)
-                gameStatistics[mapPlayerAt(i, j)].back().city += 1;
-            else if (mapTypeAt(i, j) == BLOCK_DESERT)
-                gameStatistics[mapPlayerAt(i, j)].back().desert += 1;
+            const Tile& tile = gameMap[i][j];
+            if (tile.player == 0) continue;
+            auto& stat = gameStatistics[tile.player].back();
+            stat.army += tile.army;
+            switch (tile.type) {
+                case BLOCK_PLAIN: ++stat.plain; break;
+                case BLOCK_SWAMP: ++stat.swamp; break;
+                case BLOCK_MOUNTAIN: ++stat.mount; break;
+                // A general counts as a city.
+                case BLOCK_GENERAL:
+                case BLOCK_CITY: ++stat.city; break;
+                case BLOCK_DESERT: ++stat.desert; break;
+                default: break;
+            }
         }
     }
 }

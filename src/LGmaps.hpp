@@ -17,7 +17,49 @@
 #include "LGdef.hpp"
 #include "glib/GLIB_HEAD.hpp"
 
-#define ll long long
+namespace {
+
+/// Reuses scaled copies of the tile images until their target size changes.
+struct ScaledMapImages {
+    int width = -1;
+    int height = -1;
+    bool lightOverlay = false;
+    std::array<PIMAGE, 14> image{};
+
+    void update(int newWidth, int newHeight, bool useLightOverlay) {
+        if (width == newWidth && height == newHeight &&
+            lightOverlay == useLightOverlay)
+            return;
+        for (int i = 1; i <= 13; ++i) {
+            if (image[i] != nullptr) delimage(image[i]);
+            image[i] = nullptr;
+        }
+        width = newWidth;
+        height = newHeight;
+        lightOverlay = useLightOverlay;
+        for (int i = 1; i <= 13; ++i) {
+            image[i] = newimage();
+            images::copy(image[i], uiImages[i]);
+            images::zoom(image[i], width, height);
+        }
+        if (useLightOverlay) {
+            images::copy(image[7], uiImages[8]);
+            images::zoom(image[7], width / 3, height / 3);
+        }
+    }
+};
+
+ScaledMapImages& mapImages() {
+    static ScaledMapImages cache;
+    return cache;
+}
+
+ScaledMapImages& paletteImages() {
+    static ScaledMapImages cache;
+    return cache;
+}
+
+}  // namespace
 
 inline TileView view(int visibilityMask, int x, int y) {
     if (isVisible(x, y, visibilityMask)) {
@@ -111,12 +153,12 @@ bool isVisible(int x, int y, int visibilityMask) {
 }
 void printBlockNum(bool visible, long long army, int cellRow,
                    int cellColumn) {
+    if (!visible) return;
     int luX = LGGraphics::windowData.mapOffsetX +
               int(blockWidth + LGGraphics::zoomX(2)) * (cellColumn - 1);
     int luY = LGGraphics::windowData.mapOffsetY +
               int(blockHeight + LGGraphics::zoomY(2)) * (cellRow - 1);
     string out = to_string(army);
-    if (!visible) return;
     if (textwidth(out.c_str()) <= blockWidth - 2)
         outtextxy(luX + blockWidth / 2, luY + blockHeight / 2, out.c_str());
     else {
@@ -142,17 +184,14 @@ void printMap(int visibilityMask, Coord focusPosition) {
     //          "block font size: %d px\n", blockFontSize);
     setfont(-blockFontSize, 0, LGset::app::config.mainFontName.c_str());
     settextjustify(CENTER_TEXT, CENTER_TEXT);
-    std::array<PIMAGE, 14> npimg{};
-    for (int i = 1; i <= 13; ++i) {
-        npimg[i] = newimage();
-        images::copy(npimg[i], uiImages[i]);
-        images::zoom(npimg[i], blockWidth, blockHeight);
-    }
-    images::copy(npimg[7], uiImages[8]);
-    images::zoom(npimg[7], blockWidth / 3, blockHeight / 3);
+    auto& imageCache = mapImages();
+    imageCache.update(blockWidth, blockHeight, true);
+    const auto& npimg = imageCache.image;
     for (int cellRow = 1; cellRow <= mapH; cellRow++) {
         for (int cellColumn = 1; cellColumn <= mapW; cellColumn++) {
-            if (isVisible(cellRow, cellColumn, visibilityMask)) {
+            const bool visible =
+                isVisible(cellRow, cellColumn, visibilityMask);
+            if (visible) {
                 if (gameMap[cellRow][cellColumn].player == 0) {
                     if (gameMap[cellRow][cellColumn].type == 0 &&
                         gameMap[cellRow][cellColumn].army == 0)
@@ -196,7 +235,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
                 case 0: {
                     /* plain */
                     if (gameMap[cellRow][cellColumn].army != 0)
-                        printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
+                        printBlockNum(visible,
                                       gameMap[cellRow][cellColumn].army,
                                       cellRow, cellColumn);
                     break;
@@ -211,14 +250,14 @@ void printMap(int visibilityMask, Coord focusPosition) {
                             int(blockHeight + LGGraphics::zoomY(2)) *
                                 (cellRow - 1));
                     if (gameMap[cellRow][cellColumn].army != 0)
-                        printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
+                        printBlockNum(visible,
                                       gameMap[cellRow][cellColumn].army,
                                       cellRow, cellColumn);
                     break;
                 }
                 case 2: {
                     /* mountain */
-                    if (isVisible(cellRow, cellColumn, visibilityMask))
+                    if (visible)
                         putimage_withalpha(
                             nullptr, npimg[3],
                             LGGraphics::windowData.mapOffsetX +
@@ -240,7 +279,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
                 }
                 case 3: {
                     /* general */
-                    if (isVisible(cellRow, cellColumn, visibilityMask))
+                    if (visible)
                         putimage_withalpha(
                             nullptr, npimg[2],
                             LGGraphics::windowData.mapOffsetX +
@@ -249,14 +288,14 @@ void printMap(int visibilityMask, Coord focusPosition) {
                             LGGraphics::windowData.mapOffsetY +
                                 int(blockHeight + LGGraphics::zoomY(2)) *
                                     (cellRow - 1));
-                    printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
+                    printBlockNum(visible,
                                   gameMap[cellRow][cellColumn].army,
                                   cellRow, cellColumn);
                     break;
                 }
                 case 4: {
                     /* city */
-                    if (isVisible(cellRow, cellColumn, visibilityMask))
+                    if (visible)
                         putimage_withalpha(
                             nullptr, npimg[1],
                             LGGraphics::windowData.mapOffsetX +
@@ -274,7 +313,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
                             LGGraphics::windowData.mapOffsetY +
                                 int(blockHeight + LGGraphics::zoomY(2)) *
                                     (cellRow - 1));
-                    printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
+                    printBlockNum(visible,
                                   gameMap[cellRow][cellColumn].army,
                                   cellRow, cellColumn);
                     break;
@@ -289,14 +328,14 @@ void printMap(int visibilityMask, Coord focusPosition) {
                             int(blockHeight + LGGraphics::zoomY(2)) *
                                 (cellRow - 1));
                     if (gameMap[cellRow][cellColumn].army != 0)
-                        printBlockNum(isVisible(cellRow, cellColumn, visibilityMask),
+                        printBlockNum(visible,
                                       gameMap[cellRow][cellColumn].army,
                                       cellRow, cellColumn);
                     break;
                 }
                 case 6: {
                     /* lookout */
-                    if (isVisible(cellRow, cellColumn, visibilityMask))
+                    if (visible)
                         putimage_withalpha(
                             nullptr, npimg[12],
                             LGGraphics::windowData.mapOffsetX +
@@ -318,7 +357,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
                 }
                 case 7: {
                     /* observatory */
-                    if (isVisible(cellRow, cellColumn, visibilityMask))
+                    if (visible)
                         putimage_withalpha(
                             nullptr, npimg[13],
                             LGGraphics::windowData.mapOffsetX +
@@ -408,19 +447,15 @@ void printMap(int visibilityMask, Coord focusPosition) {
         //     LGGraphics::windowData.mapOffsetY +
         //         int(blockHeight + LGGraphics::zoomX(2)) * (focusPosition.x - 1));
     }
-    for (int i = 1; i <= 13; ++i) delimage(npimg[i]);
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }
 
 void drawMapTypeOptions(int selectedType, int top) {
     static const color_t col = 0xffdcdcdc, plcol = 0xff3c3c3c,
                          selcol = theme::primary;
-    std::array<PIMAGE, 15> npimg{};
-    for (int i = 1; i <= 13; ++i) {
-        npimg[i] = newimage();
-        images::copy(npimg[i], uiImages[i]);
-        images::zoom(npimg[i], LGGraphics::zoomX(40), LGGraphics::zoomY(40));
-    }
+    auto& imageCache = paletteImages();
+    imageCache.update(LGGraphics::zoomX(40), LGGraphics::zoomY(40), false);
+    const auto& npimg = imageCache.image;
     setcolor(WHITE);
     setfont(LGGraphics::zoomY(14), 0, "Segoe UI");
     settextjustify(CENTER_TEXT, CENTER_TEXT);
@@ -442,7 +477,6 @@ void drawMapTypeOptions(int selectedType, int top) {
     putimage_withalpha(nullptr, npimg[12], 0, top + LGGraphics::zoomY(320));
     putimage_withalpha(nullptr, npimg[13], 0, top + LGGraphics::zoomY(360));
     xyprintf(LGGraphics::zoomX(20), top + LGGraphics::zoomY(180), "40");
-    for (int i = 1; i <= 13; ++i) delimage(npimg[i]);
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }
 
@@ -774,7 +808,5 @@ void readMap(int mid) {
     std::string encoded;
     if (std::getline(input, encoded)) decodeMap(encoded);
 }
-
-#undef ll  // long long
 
 #endif  // LGMAPS_HPP_

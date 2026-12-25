@@ -2100,44 +2100,34 @@ void init() {
     windowData.widthPerBlock = blockWidth;
     windowData.heightPerBlock = blockHeight;
     setbkmode(TRANSPARENT);
-    uiImages[1] = newimage();
-    getimage(uiImages[1], "PNG", "IMAGE_CITY");
-    // imageOperation::zoom(uiImages[1], windowData.heightPerBlock,
-    // windowData.widthPerBlock);
-    uiImages[2] = newimage();
-    getimage(uiImages[2], "PNG", "IMAGE_CROWN");
-    // imageOperation::zoom(uiImages[2], windowData.heightPerBlock,
-    // windowData.widthPerBlock);
-    uiImages[3] = newimage();
-    getimage(uiImages[3], "PNG", "IMAGE_MOUNTAIN");
-    // imageOperation::zoom(uiImages[3], windowData.heightPerBlock,
-    // windowData.widthPerBlock);
-    uiImages[4] = newimage();
-    getimage(uiImages[4], "PNG", "IMAGE_SWAMP");
-    // imageOperation::zoom(uiImages[4], windowData.heightPerBlock,
-    // windowData.widthPerBlock);
-    uiImages[5] = newimage();
-    getimage(uiImages[5], "PNG", "IMAGE_OBSTACLE");
-    // imageOperation::zoom(uiImages[5], windowData.heightPerBlock,
-    // windowData.widthPerBlock);
-    uiImages[6] = newimage();
-    getimage(uiImages[6], "PNG", "IMAGE_CURRENTON");
-    // imageOperation::zoom(uiImages[6], windowData.heightPerBlock,
-    // windowData.widthPerBlock);
-    uiImages[7] = newimage();
-    getimage(uiImages[7], "PNG", "IMAGE_ERASE");
-    uiImages[8] = newimage();
-    getimage(uiImages[8], "PNG", "IMAGE_LIGHT");
-    uiImages[9] = newimage();
-    getimage(uiImages[9], "PNG", "IMAGE_OPTIONS");
-    uiImages[10] = newimage();
-    getimage(uiImages[10], "PNG", "IMAGE_GITHUB");
-    uiImages[11] = newimage();
-    getimage(uiImages[11], "PNG", "IMAGE_DESERT");
-    uiImages[12] = newimage();
-    getimage(uiImages[12], "PNG", "IMAGE_LOOKOUT");
-    uiImages[13] = newimage();
-    getimage(uiImages[13], "PNG", "IMAGE_OBSERVATORY");
+    if (uiImages[1] == nullptr) {
+        uiImages[1] = newimage();
+        getimage(uiImages[1], "PNG", "IMAGE_CITY");
+        uiImages[2] = newimage();
+        getimage(uiImages[2], "PNG", "IMAGE_CROWN");
+        uiImages[3] = newimage();
+        getimage(uiImages[3], "PNG", "IMAGE_MOUNTAIN");
+        uiImages[4] = newimage();
+        getimage(uiImages[4], "PNG", "IMAGE_SWAMP");
+        uiImages[5] = newimage();
+        getimage(uiImages[5], "PNG", "IMAGE_OBSTACLE");
+        uiImages[6] = newimage();
+        getimage(uiImages[6], "PNG", "IMAGE_CURRENTON");
+        uiImages[7] = newimage();
+        getimage(uiImages[7], "PNG", "IMAGE_ERASE");
+        uiImages[8] = newimage();
+        getimage(uiImages[8], "PNG", "IMAGE_LIGHT");
+        uiImages[9] = newimage();
+        getimage(uiImages[9], "PNG", "IMAGE_OPTIONS");
+        uiImages[10] = newimage();
+        getimage(uiImages[10], "PNG", "IMAGE_GITHUB");
+        uiImages[11] = newimage();
+        getimage(uiImages[11], "PNG", "IMAGE_DESERT");
+        uiImages[12] = newimage();
+        getimage(uiImages[12], "PNG", "IMAGE_LOOKOUT");
+        uiImages[13] = newimage();
+        getimage(uiImages[13], "PNG", "IMAGE_OBSERVATORY");
+    }
     for (int i = 1; i <= 10; i++) ege_enable_aa(true, uiImages[i]);
     ege_enable_aa(true);
     setbkcolor(bgColor);

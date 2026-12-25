@@ -23,13 +23,13 @@
 #include <deque>
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <random>
 #include <span>
 #include <string>
 #include <tuple>
 #include <type_traits>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -542,7 +542,7 @@ class BasicGame {
     [[nodiscard]] bool initSpawn() {
         Board& board = state.mutableBoard();
         const std::size_t playerCount = players.size();
-        std::unordered_map<unsigned, std::vector<Coord>> spawnGroups;
+        std::map<uint16_t, std::vector<Coord>> spawnGroups;
         std::vector<Coord> unlabelledSpawns, emptySpawns;
 
         board.forEachTile([&](Coord coord, const Tile& tile) {

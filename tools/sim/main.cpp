@@ -107,12 +107,6 @@ bool parseModifierList(const QString& list, Modifiers& modifiers,
     return true;
 }
 
-std::vector<std::string> sortedBotNames() {
-    std::vector<std::string> bots = BotFactory::instance().list();
-    std::ranges::sort(bots);
-    return bots;
-}
-
 // ---- Simulation Data Structures ---------------------------------------------
 
 class TimedBot : public BasicBot {
@@ -940,7 +934,7 @@ int prepareMatchOptions(MatchOptions& options) {
     for (const std::string& botName : options.bots) {
         if (!factory.contains(botName)) {
             std::cerr << "Unknown bot: " << botName << "\nAvailable bots:";
-            for (const std::string& name : sortedBotNames())
+            for (const std::string& name : factory.list())
                 std::cerr << " \"" << name << '"';
             std::cerr << '\n';
             return 3;
@@ -997,7 +991,7 @@ int runListCommand(const QStringList& args) {
     if (const int rc = p.parse(args); rc >= 0) return rc;
 
     const auto& factory = BotFactory::instance();
-    const std::vector<std::string> bots = sortedBotNames();
+    const std::vector<std::string> bots = factory.list();
     std::cout << "Registered Bots (" << bots.size() << "):\n";
     for (const std::string& name : bots) {
         std::cout << "  " << name;

@@ -12,10 +12,10 @@
  */
 
 #include <concepts>
+#include <map>
 #include <memory>
 #include <ranges>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "player.hpp"
@@ -68,7 +68,7 @@ class BotFactory {
         int maxPlayers = kDefaultMaxPlayers;
     };
 
-    std::unordered_map<std::string, Entry> entries;
+    std::map<std::string, Entry> entries;
 };
 
 template <std::derived_from<BasicBot> T>

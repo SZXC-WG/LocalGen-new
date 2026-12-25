@@ -57,7 +57,7 @@ int decodeBase64Number(std::span<const char> digits) {
     for (char digit : digits) res = res << 6 | fromBase64Char(digit);
     return res;
 }
-string encodeBlock(const Tile& B) {
+string encodeTile(const Tile& B) {
     string res = "";
     res += toBase64Char(B.lit << 3 | B.type);
     res += toBase64Char(B.player << 1 | (B.army < 0));
@@ -146,7 +146,7 @@ void ReplayRecorder::initReplay(string Fname) {
     info += encodeBase64Number(mapW, 2);
     info += encodeBase64Number(modifierBits(), 2);
     for (int i = 1; i <= mapH; ++i)
-        for (int j = 1; j <= mapW; ++j) info += encodeBlock(gameMap[i][j]);
+        for (int j = 1; j <= mapW; ++j) info += encodeTile(gameMap[i][j]);
     file.write(info.data(), static_cast<std::streamsize>(info.size()));
     file.flush();
 }
@@ -163,7 +163,7 @@ void ReplayRecorder::newMove(Movement mov) {
     }
 }
 
-Tile decodeBlock(std::span<const char> readBuf) {
+Tile decodeTile(std::span<const char> readBuf) {
     Tile B;
     B.lit = fromBase64Char(readBuf[0]) >> 3;
     B.type = fromBase64Char(readBuf[0]) & 7;
@@ -274,19 +274,19 @@ bool ReplayEngine::initReplay(string Fname) {
         for (int j = 1; j <= mapW; ++j) {
             if (cursor + 6 > data.size())
                 return fail(L"Corrupted replay file!");
-            const auto blockBuf = bytes.subspan(cursor, 6);
+            const auto tileBuf = bytes.subspan(cursor, 6);
             cursor += 6;
-            for (char c : blockBuf)
+            for (char c : tileBuf)
                 if (!replayChar(c)) return fail(L"Corrupted replay file!");
-            if (fromBase64Char(blockBuf[0]) > 15)
+            if (fromBase64Char(tileBuf[0]) > 15)
                 return fail(L"Corrupted replay file!");
-            Tile B = decodeBlock(blockBuf);
-            if (B.type < BLOCK_PLAIN || B.type > BLOCK_OBSERVATORY ||
+            Tile B = decodeTile(tileBuf);
+            if (B.type < TILE_PLAIN || B.type > TILE_OBSERVATORY ||
                 B.player < 0 || B.player > game::playerCount ||
                 B.army < -(1 << 24) || B.army > (1 << 24) - 1)
                 return fail(L"Corrupted replay file!");
             startMap[i][j] = gameMap[i][j] = B;
-            if (B.type == BLOCK_GENERAL) {
+            if (B.type == TILE_GENERAL) {
                 if (B.player < 1 || hasGen[B.player])
                     return fail(L"Corrupted replay file!");
                 hasGen[B.player] = true;

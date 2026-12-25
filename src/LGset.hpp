@@ -39,8 +39,8 @@ inline vector<wchar_t> serialize(const app::Config& appConfig,
     for (wchar_t wch : appConfig.mainFontName) buf.push_back(wch);
     buf.push_back(L'\n');
     // build 2365+ settings
-    buf.push_back(appConfig.blockMinFontSize);
-    buf.push_back(appConfig.blockMaxFontSize);
+    buf.push_back(appConfig.tileMinFontSize);
+    buf.push_back(appConfig.tileMaxFontSize);
     buf.push_back(L'\n');
     buf.push_back(appConfig.enableAnalysisInGame);
     buf.push_back(gameConfig.gameMode);
@@ -122,8 +122,8 @@ inline void load(app::Config& appConfig, game::Config& gameConfig) {
         appConfig.mainFontName.push_back(buf[i - 1]);
     appConfig.mainFontName.resize(30);
     if (storedBuild <= 2365) return;  // build 2365+ settings
-    appConfig.blockMinFontSize = buf[i++];
-    appConfig.blockMaxFontSize = buf[i++];
+    appConfig.tileMinFontSize = buf[i++];
+    appConfig.tileMaxFontSize = buf[i++];
     if (storedBuild <= 2619) return;  // build 2619+ settings
     ++i;                          // L'\n'
     appConfig.enableAnalysisInGame = buf[i++];

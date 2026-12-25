@@ -19,9 +19,9 @@
 #include "LGreplay.hpp"
 #include "LGview.hpp"
 
-inline bool game::impassable(int blockType) {
-    return blockType == BLOCK_MOUNTAIN || blockType == BLOCK_LOOKOUT ||
-           blockType == BLOCK_OBSERVATORY;
+inline bool game::impassable(int tileType) {
+    return tileType == TILE_MOUNTAIN || tileType == TILE_LOOKOUT ||
+           tileType == TILE_OBSERVATORY;
 }
 
 void game::capture(int capturer, int capturedPlayer) {
@@ -37,17 +37,17 @@ void game::capture(int capturer, int capturedPlayer) {
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
             if (gameMap[i][j].player == capturedPlayer &&
-                gameMap[i][j].type != BLOCK_GENERAL) {
+                gameMap[i][j].type != TILE_GENERAL) {
                 gameMap[i][j].player = capturer;
                 gameMap[i][j].army = (gameMap[i][j].army + 1) >> 1;
             }
         }
     }
-    mapTypeAt(generalPositions[capturedPlayer]) = BLOCK_CITY;
+    mapTypeAt(generalPositions[capturedPlayer]) = TILE_CITY;
     if (game::config.modifier.Leapfrog) {
         // modifier Leap Frog
-        mapTypeAt(generalPositions[capturer]) = BLOCK_CITY;
-        mapTypeAt(generalPositions[capturedPlayer]) = BLOCK_GENERAL;
+        mapTypeAt(generalPositions[capturer]) = TILE_CITY;
+        mapTypeAt(generalPositions[capturedPlayer]) = TILE_GENERAL;
         generalPositions[capturer] = generalPositions[capturedPlayer];
     }
     lastTurnPositions[capturedPlayer] = Coord{-1, -1};
@@ -160,7 +160,7 @@ void game::resolveMoves() {
                     -gameMap[currentMove.to.x][currentMove.to.y].army;
                 int p = gameMap[currentMove.to.x][currentMove.to.y].player;
                 gameMap[currentMove.to.x][currentMove.to.y].player = currentMove.id;
-                if (gameMap[currentMove.to.x][currentMove.to.y].type == BLOCK_GENERAL) {
+                if (gameMap[currentMove.to.x][currentMove.to.y].type == TILE_GENERAL) {
                     /* general */
                     capture(currentMove.id, p);
                 }
@@ -174,16 +174,16 @@ void game::initGenerals(Coord generalCoordinates[]) {
     std::deque<Coord> gens;
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j)
-            if (gameMap[i][j].type == BLOCK_GENERAL)
+            if (gameMap[i][j].type == TILE_GENERAL)
                 gens.push_back(Coord{i, j});
     while (gens.size() < static_cast<std::size_t>(game::playerCount)) {
         std::mt19937 p(
             std::chrono::system_clock::now().time_since_epoch().count());
         int x, y;
         do x = p() % mapH + 1, y = p() % mapW + 1;
-        while (gameMap[x][y].type != BLOCK_PLAIN || gameMap[x][y].army != 0);
+        while (gameMap[x][y].type != TILE_PLAIN || gameMap[x][y].army != 0);
         gens.push_back(Coord{x, y});
-        gameMap[x][y].type = BLOCK_GENERAL;
+        gameMap[x][y].type = TILE_GENERAL;
         gameMap[x][y].army = 0;
     }
     std::ranges::sort(gens, [](const Coord& a, const Coord& b) {
@@ -200,15 +200,15 @@ void game::initGenerals(Coord generalCoordinates[]) {
     }
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j)
-            if (gameMap[i][j].type == BLOCK_GENERAL &&
+            if (gameMap[i][j].type == TILE_GENERAL &&
                 gameMap[i][j].player == 0)
-                gameMap[i][j].type = BLOCK_PLAIN;
+                gameMap[i][j].type = TILE_PLAIN;
     if (game::config.gameMode == 1) {
         for (int i = 1; i <= game::playerCount; ++i)
-            mapTypeAt(game::generalPositions[i]) = BLOCK_CITY, mapArmyAt(game::generalPositions[i]) = 1;
+            mapTypeAt(game::generalPositions[i]) = TILE_CITY, mapArmyAt(game::generalPositions[i]) = 1;
     } else if (game::config.gameMode == 2) {
         for (int i = 1; i <= game::playerCount; ++i)
-            mapTypeAt(game::generalPositions[i]) = BLOCK_PLAIN, mapArmyAt(game::generalPositions[i]) = 1;
+            mapTypeAt(game::generalPositions[i]) = TILE_PLAIN, mapArmyAt(game::generalPositions[i]) = 1;
     }
 }
 void game::updateMap() {
@@ -224,25 +224,25 @@ void game::updateMap() {
             Tile& tile = gameMap[i][j];
             if (tile.player != 0) {
                 switch (tile.type) {
-                    case BLOCK_PLAIN: {
+                    case TILE_PLAIN: {
                         /* plain */
                         if (productionTurn) ++tile.army;
                         break;
                     }
-                    case BLOCK_SWAMP: {
+                    case TILE_SWAMP: {
                         /* swamp */
                         if (tile.army > 0)
                             if (!(--tile.army)) tile.player = 0;
                         break;
                     }
-                    case BLOCK_MOUNTAIN: /* mountain */ break; /* ??? */
-                    case BLOCK_GENERAL:  {
+                    case TILE_MOUNTAIN: /* mountain */ break; /* ??? */
+                    case TILE_GENERAL:  {
                         /* general */
                         ++tile.army;
                         if (productionTurn) ++tile.army;
                         break;
                     }
-                    case BLOCK_CITY: {
+                    case TILE_CITY: {
                         /* city */
                         ++tile.army;
                         if (productionTurn) ++tile.army;
@@ -251,24 +251,24 @@ void game::updateMap() {
                 }
             } else if (neutralResist) {
                 switch (tile.type) {
-                    case BLOCK_PLAIN: {
+                    case TILE_PLAIN: {
                         /* plain */
                         if (neutralProductionTurn) ++tile.army;
                         break;
                     }
-                    case BLOCK_SWAMP: {
+                    case TILE_SWAMP: {
                         /* swamp */
                         if (tile.army > 0)
                             if (!(--tile.army)) tile.player = 0;
                         break;
                     }
-                    case BLOCK_MOUNTAIN: /* mountain */ break; /* ??? */
-                    case BLOCK_GENERAL:  {
+                    case TILE_MOUNTAIN: /* mountain */ break; /* ??? */
+                    case TILE_GENERAL:  {
                         /* general */
                         ++tile.army;
                         break;
                     }
-                    case BLOCK_CITY: {
+                    case TILE_CITY: {
                         /* city */
                         if (game::curTurn % 3 == 0) ++tile.army;
                         break;
@@ -295,13 +295,13 @@ void game::statistics() {
             auto& stat = gameStatistics[tile.player].back();
             stat.army += tile.army;
             switch (tile.type) {
-                case BLOCK_PLAIN: ++stat.plain; break;
-                case BLOCK_SWAMP: ++stat.swamp; break;
-                case BLOCK_MOUNTAIN: ++stat.mount; break;
+                case TILE_PLAIN: ++stat.plain; break;
+                case TILE_SWAMP: ++stat.swamp; break;
+                case TILE_MOUNTAIN: ++stat.mount; break;
                 // A general counts as a city.
-                case BLOCK_GENERAL:
-                case BLOCK_CITY: ++stat.city; break;
-                case BLOCK_DESERT: ++stat.desert; break;
+                case TILE_GENERAL:
+                case TILE_CITY: ++stat.city; break;
+                case TILE_DESERT: ++stat.desert; break;
                 default: break;
             }
         }
@@ -458,9 +458,9 @@ int runLocalGame() {
     flushkey();
     flushmouse();
     int mouseHeld = 0;
-    ui::windowData.mapOffsetX = -(game::generalPositions[1].y) * blockWidth +
+    ui::windowData.mapOffsetX = -(game::generalPositions[1].y) * tileWidth +
                                      800 * ui::windowData.zoomX;
-    ui::windowData.mapOffsetY = -(game::generalPositions[1].x) * blockHeight +
+    ui::windowData.mapOffsetY = -(game::generalPositions[1].x) * tileHeight +
                                      450 * ui::windowData.zoomY;
     int lastMouseX = 0, lastMouseY = 0;
     bool moved = false;
@@ -476,14 +476,14 @@ int runLocalGame() {
             if (msg.is_wheel()) {
                 int msx = msg.x, msy = msg.y;
                 int blx =
-                    (msg.y - ui::windowData.mapOffsetY) / blockHeight;
-                int bly = (msg.x - ui::windowData.mapOffsetX) / blockWidth;
-                blockWidth += msg.wheel / 120 * 2;
-                blockHeight += msg.wheel / 120 * 2;
-                blockWidth = max(blockWidth, 10);
-                blockHeight = max(blockHeight, 10);
-                ui::windowData.mapOffsetX = msx - bly * blockWidth;
-                ui::windowData.mapOffsetY = msy - blx * blockHeight;
+                    (msg.y - ui::windowData.mapOffsetY) / tileHeight;
+                int bly = (msg.x - ui::windowData.mapOffsetX) / tileWidth;
+                tileWidth += msg.wheel / 120 * 2;
+                tileHeight += msg.wheel / 120 * 2;
+                tileWidth = max(tileWidth, 10);
+                tileHeight = max(tileHeight, 10);
+                ui::windowData.mapOffsetX = msx - bly * tileWidth;
+                ui::windowData.mapOffsetY = msy - blx * tileHeight;
             }
             if (msg.is_move()) {
                 if (mouseHeld == 1) {
@@ -511,20 +511,20 @@ int runLocalGame() {
                             msg.y >= ui::windowData.mapOffsetY &&
                             msg.x <=
                                 ui::windowData.mapOffsetX +
-                                    int(blockWidth + ui::zoomX(2)) *
+                                    int(tileWidth + ui::zoomX(2)) *
                                         mapW &&
                             msg.y <=
                                 ui::windowData.mapOffsetY +
-                                    int(blockHeight + ui::zoomY(2)) *
+                                    int(tileHeight + ui::zoomY(2)) *
                                         mapH) {
                             int lin =
-                                (msg.y + blockHeight + ui::zoomX(2) -
+                                (msg.y + tileHeight + ui::zoomX(2) -
                                  1 - ui::windowData.mapOffsetY) /
-                                int(blockHeight + ui::zoomX(2));
+                                int(tileHeight + ui::zoomX(2));
                             int col =
-                                (msg.x + blockWidth + ui::zoomY(2) - 1 -
+                                (msg.x + tileWidth + ui::zoomY(2) - 1 -
                                  ui::windowData.mapOffsetX) /
-                                int(blockWidth + ui::zoomY(2));
+                                int(tileWidth + ui::zoomY(2));
                             Move mv{1, false, game::playerFocus[1],
                                      Coord{lin, col}};
                             if (!game::checkMove(mv)) {
@@ -648,8 +648,8 @@ int runLocalGame() {
                         for (int j = 1; j <= mapW; ++j) {
                             if (gameMap[i][j].player == 1) {
                                 gameMap[i][j].player = 0;
-                                if (gameMap[i][j].type == BLOCK_GENERAL)
-                                    gameMap[i][j].type = BLOCK_CITY;
+                                if (gameMap[i][j].type == TILE_GENERAL)
+                                    gameMap[i][j].type = TILE_CITY;
                             }
                         }
                     }

@@ -27,14 +27,14 @@ class Bot {
     int id;  // Current bot's identifier
     botModeE mode;
     Coord seenGeneral[64];  // Stores last seen positions of other generals
-    std::array<ll, 6> blockValueWeight;
-    ll blockValue[256][256];
+    std::array<ll, 6> tileValueWeight;
+    ll tileValue[256][256];
     ll eval[256][256];
     Coord par[256][256];
     int dist[256][256];
     // 0->plain, 1->swamp, 2->mountain, 3->general, 4->city, 5->unknown
-    int blockType[256][256];
-    bool knownBlockType[256][256];
+    int tileType[256][256];
+    bool knownTileType[256][256];
     std::mt19937 rnd;
 
     static inline bool isValidPosition(int x, int y) {
@@ -48,7 +48,7 @@ class Bot {
 
     inline int getType(int x, int y) {
         int type = gameMap[x][y].type;
-        if (isVisible(x, y, 1 << id)) return knownBlockType[x][y] = true, type;
+        if (isVisible(x, y, 1 << id)) return knownTileType[x][y] = true, type;
         if (impassable(type) || type == 4) return 5;
         if (type == 3) return 0;
         return type;
@@ -61,7 +61,7 @@ class Bot {
             if (!isValidPosition(x, y)) return -INF;
             if (gameMap[x][y].player == id) return gameMap[x][y].army;
             if (isVisible(x, y, 1 << id)) return -gameMap[x][y].army;
-            return typeValues[blockType[x][y]];
+            return typeValues[tileType[x][y]];
         };
 
         memset(dist, 0x3f, sizeof(dist));
@@ -94,10 +94,10 @@ class Bot {
 
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {
-                blockValue[i][j] =
+                tileValue[i][j] =
                     (gameMap[i][j].player == id)
                         ? -INF
-                        : blockValueWeight[blockType[i][j]] - dist[i][j];
+                        : tileValueWeight[tileType[i][j]] - dist[i][j];
             }
         }
     }
@@ -109,7 +109,7 @@ class Bot {
 
     Move smartMove(Coord st, Coord dest, double P = 0.7) {
         Coord fastestMove = moveTowards(st, dest);
-        if (blockType[st.x][st.y] == 1) return {id, true, st, fastestMove};
+        if (tileType[st.x][st.y] == 1) return {id, true, st, fastestMove};
         Coord gatherPos = Coord(-1, -1);
         double maxWeight = -1e18;
         for (int i = 0; i < 4; ++i) {
@@ -123,11 +123,11 @@ class Bot {
                     (seenGeneral[id] == Coord(-1, -1)
                          ? 3
                          : 250. / (approxDist(nc, seenGeneral[id]) + 0.5));
-                if (blockType[nx][ny] == 1)
+                if (tileType[nx][ny] == 1)
                     weight++;
-                else if (blockType[nx][ny] == 3)
+                else if (tileType[nx][ny] == 3)
                     weight *= 0.6;
-                else if (blockType[nx][ny] == 4)
+                else if (tileType[nx][ny] == 4)
                     weight *= 0.8;
                 if (weight > maxWeight) maxWeight = weight, gatherPos = nc;
             }
@@ -145,9 +145,9 @@ class Bot {
 
     void init(int botId) {
         id = botId;
-        blockValueWeight = {
+        tileValueWeight = {
             31 - game::config.plainRate[game::config.gameMode], -1000, -INF, 6, 35, 25};
-        memset(knownBlockType, 0, sizeof(knownBlockType));
+        memset(knownTileType, 0, sizeof(knownTileType));
         for (auto& gen : seenGeneral) gen = Coord(-1, -1);
     }
 
@@ -158,10 +158,10 @@ class Bot {
                 if (isVisible(i, j, 1 << id) && gameMap[i][j].type == 3)
                     seenGeneral[gameMap[i][j].player] = Coord(i, j);
 
-        // Update block types
+        // Update tile types
         for (int i = 1; i <= mapH; ++i)
             for (int j = 1; j <= mapW; ++j)
-                if (!knownBlockType[i][j]) blockType[i][j] = getType(i, j);
+                if (!knownTileType[i][j]) tileType[i][j] = getType(i, j);
 
         // Find strongest own cell
         if (gameMap[coo.x][coo.y].player != id ||
@@ -172,9 +172,9 @@ class Bot {
                 for (int j = 1; j <= mapW; ++j) {
                     if (gameMap[i][j].player == id) {
                         ll weightedArmy = gameMap[i][j].army;
-                        if (blockType[i][j] == 0)
+                        if (tileType[i][j] == 0)
                             weightedArmy -= weightedArmy / 4;
-                        else if (blockType[i][j] == 4)
+                        else if (tileType[i][j] == 4)
                             weightedArmy -= weightedArmy / 6;
                         if (weightedArmy > maxArmy)
                             maxArmy = weightedArmy, maxCoo = {i, j};
@@ -207,11 +207,11 @@ class Bot {
         }
 
         Coord targetPos;
-        ll maxBlockValue = -INF;
+        ll maxTileValue = -INF;
         for (int i = 1; i <= mapH; ++i)
             for (int j = 1; j <= mapW; ++j)
-                if (blockValue[i][j] > maxBlockValue)
-                    maxBlockValue = blockValue[i][j], targetPos = {i, j};
+                if (tileValue[i][j] > maxTileValue)
+                    maxTileValue = tileValue[i][j], targetPos = {i, j};
 
         return smartMove(coo, targetPos, 0.85 * P_multiplier);
     }

@@ -130,17 +130,17 @@ constexpr int MAX_MAP_SIZE = 100;
 constexpr int MAX_GAME_SPEED = 1000;
 constexpr int MAX_REPLAY_TURNS = 1000000;
 
-enum block_type_e {
-    BLOCK_PLAIN = 0,
-    BLOCK_SWAMP = 1,
-    BLOCK_MOUNTAIN = 2,
-    BLOCK_GENERAL = 3,
-    BLOCK_CITY = 4,
-    BLOCK_DESERT = 5,
-    BLOCK_LOOKOUT = 6,
-    BLOCK_OBSERVATORY = 7,
+enum tile_type_e {
+    TILE_PLAIN = 0,
+    TILE_SWAMP = 1,
+    TILE_MOUNTAIN = 2,
+    TILE_GENERAL = 3,
+    TILE_CITY = 4,
+    TILE_DESERT = 5,
+    TILE_LOOKOUT = 6,
+    TILE_OBSERVATORY = 7,
 
-    BLOCK_OBSTACLE = -1,  // obstacle: unseen mountain or city
+    TILE_OBSTACLE = -1,  // obstacle: unseen mountain or city
 };
 
 enum special_map_id_e {
@@ -186,7 +186,7 @@ struct movementS {
 };
 
 /**
- * @brief Struct saving the coordinate of a player's focused block.
+ * @brief Struct saving the coordinate of a player's focused tile.
  */
 struct Coord {
     int x, y;
@@ -218,28 +218,28 @@ struct playerS {
     color_t color; /* player color */
 };
 
-/* block type: 0->plain, 1->swamp, 2->mountain, 3->general, 4->city, 5->desert,
+/* tile type: 0->plain, 1->swamp, 2->mountain, 3->general, 4->city, 5->desert,
  * 6->lookout, 7->observatory */
 /* only for v5 and before */
 
 /**
- * @brief Struct saving the basic information of a block.
+ * @brief Struct saving the basic information of a tile.
  */
 struct Tile {
-    int player;     /* the player who holds this block */
-    int type;       /* the block's type */
-    long long army; /* count of army on this block */
-    bool lit;       /* whether the block is lighted(lit) */
+    int player;     /* the player who holds this tile */
+    int type;       /* the tile's type */
+    long long army; /* count of army on this tile */
+    bool lit;       /* whether the tile is lighted(lit) */
 };
 
 /**
- * @brief Struct giving player correct view of a block.
+ * @brief Struct giving player correct view of a tile.
  */
 struct TileView {
-    bool visible;   /* whether the block is visible */
-    int player;     /* the player who holds this block; -1 for not seen */
-    int type;       /* the block's type; -1 for obstacle */
-    long long army; /* count of army on this block; if not seen, set to 0 */
+    bool visible;   /* whether the tile is visible */
+    int player;     /* the player who holds this tile; -1 for not seen */
+    int type;       /* the tile's type; -1 for obstacle */
+    long long army; /* count of army on this tile; if not seen, set to 0 */
                     // no lit field 'cause it's useless
 };
 
@@ -276,7 +276,7 @@ playerS playerInfo[64] = {
 };
 
 int mapH, mapW;               // height and width of map
-int blockWidth, blockHeight;  // block height and width when printing
+int tileWidth, tileHeight;  // tile height and width when printing
 int mapCount;                   // count of imported maps
 
 Coord lastTurnPositions[20];  // every player's last turn coordinate (in game)
@@ -320,22 +320,22 @@ inline void exitExe() {
 }
 
 /**
- * @brief Check whether the block is visible according to the visibilityMask.
+ * @brief Check whether the tile is visible according to the visibilityMask.
  *
  * @return true
  * @return false
  */
 bool isVisible(int x, int y, int visibilityMask);
 /**
- * @brief Print a block's army number.
+ * @brief Print a tile's army number.
  *
- * @param visible whether the block is visible
+ * @param visible whether the tile is visible
  * @param army army number
- * @param player player occupying the block
- * @param cellRow block coordinate on x-axis
- * @param cellColumn block coordinate on y-axis
+ * @param player player occupying the tile
+ * @param cellRow tile coordinate on x-axis
+ * @param cellColumn tile coordinate on y-axis
  */
-void printBlockNum(bool visible, long long army, int cellRow,
+void printTileNum(bool visible, long long army, int cellRow,
                    int cellColumn);
 
 void createRandomMap(int height,
@@ -405,8 +405,8 @@ class Config {
     bool enableBetaTag = true;          // currently no change allowed
     unsigned short socketPort = 14514;  // no change allowed
     wstring mainFontName{(L"Quicksand"s + wstring(30, 0)).c_str(), 30};
-    unsigned short blockMinFontSize = 8;
-    unsigned short blockMaxFontSize = 18;
+    unsigned short tileMinFontSize = 8;
+    unsigned short tileMaxFontSize = 18;
     bool enableAnalysisInGame = true;
 };
 
@@ -448,8 +448,8 @@ int cheatCode = 0;              // binary code of visibility in game
  * @brief Struct for storing printing info of map.
  */
 struct WindowData {
-    int heightPerBlock;    // block height in printing
-    int widthPerBlock;     // block width in printing
+    int heightPerTile;    // tile height in printing
+    int widthPerTile;     // tile width in printing
     int mapHeight, mapWidth;  // map dimensions
     double zoomX, zoomY;   // window size zoom (relative to 1600x900)
     int mapOffsetX, mapOffsetY;  // location of map in printing
@@ -463,11 +463,11 @@ inline __attribute__((always_inline)) double zoomY(double Y) {
 /**
  * @brief Zoom the map by one mouse-wheel notch.
  */
-inline void zoomBlocks(int wheel) {
-    blockWidth += wheel / 120;
-    blockHeight += wheel / 120;
-    blockWidth = max(blockWidth, 2);
-    blockHeight = max(blockHeight, 2);
+inline void zoomTiles(int wheel) {
+    tileWidth += wheel / 120;
+    tileHeight += wheel / 120;
+    tileWidth = max(tileWidth, 2);
+    tileHeight = max(tileHeight, 2);
 }
 /**
  * @brief Pan the map while a drag is in progress.
@@ -490,7 +490,7 @@ void replayPage();
 void doMapSelect();
 void importGameConfig(bool hasPreview = false,
                         std::function<void()> refreshPreview = nullptr);
-void setMapMetrics(int blockHeight, int blockWidth, int mapHeight, int mapWidth);
+void setMapMetrics(int tileHeight, int tileWidth, int mapHeight, int mapWidth);
 int selectedWindowSizeIndex = 0;
 void initWindowSize();
 bool cheatCodeSelected[13];
@@ -534,7 +534,7 @@ struct turnStatS {
 vector<turnStatS> gameStatistics[64];
 
 void init(int initialCheatCode, int playerCountValue, int gameSpeedValue);
-bool impassable(int blockType);
+bool impassable(int tileType);
 void capture(int capturer, int capturedPlayer);
 SZXC_DEPRECATED_S("Will be deleted in ver.5.")
 int analyzeMove(int playerId, int moveCode, Coord& focusPosition);
@@ -556,7 +556,7 @@ char toBase64Char(int x);
 int fromBase64Char(char x);
 string encodeBase64Number(int x, int len = -1);
 int decodeBase64Number(std::span<const char> digits);
-string encodeBlock(const Tile& B);
+string encodeTile(const Tile& B);
 struct Movement {
     Move move;
     Movement();

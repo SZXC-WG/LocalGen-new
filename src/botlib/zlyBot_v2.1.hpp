@@ -21,15 +21,15 @@ Coord focus[64][2];
 Coord seenGenerals[64][64];
 deque<Coord> stackedMoves[64];
 int leastUsage[64];
-vector<ll> blockValueWeight[64];  // p s m g c (o)
-ll blockValue[64][505][505];
-ll blockDanger[64][505][505];
+vector<ll> tileValueWeight[64];  // p s m g c (o)
+ll tileValue[64][505][505];
+ll tileDanger[64][505][505];
 ll dist0[64][505][505];
 ll dist1[64][505][505];
 ll distToSpawn[64][505][505];
 vector<Coord> homeZone[64];
-int blockTypeRem[64][505][505];
-ll blockArmyRem[64][505][505];
+int tileTypeRem[64][505][505];
+ll tileArmyRem[64][505][505];
 deque<Coord> previousMoves[64];
 bool inPreviousMoves[64][505][505];
 bool isSeenBefore[64][505][505];
@@ -48,12 +48,12 @@ inline void recordNewMove(int playerId, Coord position) {
     }
 }
 
-// tool to make block access legal
+// tool to make tile access legal
 inline int getType(int id, int x, int y) {
-    if (blockTypeRem[id][x][y] != -1)
-        return blockTypeRem[id][x][y];
+    if (tileTypeRem[id][x][y] != -1)
+        return tileTypeRem[id][x][y];
     else if (isVisible(x, y, 1 << id))
-        return blockTypeRem[id][x][y] = gameMap[x][y].type;
+        return tileTypeRem[id][x][y] = gameMap[x][y].type;
     else if (gameMap[x][y].type == 2 || gameMap[x][y].type == 4)
         return 5;
     else if (gameMap[x][y].type == 3)
@@ -63,15 +63,15 @@ inline int getType(int id, int x, int y) {
 }
 inline ll getArmy(int id, int x, int y) {
     if (isVisible(x, y, 1 << id))
-        return blockArmyRem[id][x][y] = gameMap[x][y].army;
+        return tileArmyRem[id][x][y] = gameMap[x][y].army;
     else
-        return blockArmyRem[id][x][y];
+        return tileArmyRem[id][x][y];
 }
 
 inline void initBot(int botId) {
     // memset(passedTimes[botId], 0, sizeof(passedTimes[botId]));
     memset(isSeenBefore[botId], 0, sizeof(isSeenBefore[botId]));
-    blockValueWeight[botId] = {
+    tileValueWeight[botId] = {
         300 - game::config.plainRate[game::config.gameMode] * 10 + 10,
         -1500000000,
         -INF,
@@ -83,20 +83,20 @@ inline void initBot(int botId) {
         300};
     for (int playerId = 1; playerId <= game::playerCount; ++playerId)
         seenGenerals[botId][playerId] = Coord(-1, -1);
-    memset(blockTypeRem[botId], -1, sizeof(blockTypeRem[botId]));
-    memset(blockArmyRem[botId], 0, sizeof(blockArmyRem[botId]));
+    memset(tileTypeRem[botId], -1, sizeof(tileTypeRem[botId]));
+    memset(tileArmyRem[botId], 0, sizeof(tileArmyRem[botId]));
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
             switch (getType(botId, i, j)) {
-                case 0: blockArmyRem[botId][i][j] = 0; break;
-                case 1: blockArmyRem[botId][i][j] = 0; break;
-                case 2: blockArmyRem[botId][i][j] = INF; break;
-                case 3: blockArmyRem[botId][i][j] = -INF; break;
-                case 4: blockArmyRem[botId][i][j] = 40; break;
-                case 5: blockArmyRem[botId][i][j] = 0; break;
-                case 6: blockArmyRem[botId][i][j] = INF; break;
-                case 7: blockArmyRem[botId][i][j] = INF; break;
-                case 8: blockArmyRem[botId][i][j] = 40; break;
+                case 0: tileArmyRem[botId][i][j] = 0; break;
+                case 1: tileArmyRem[botId][i][j] = 0; break;
+                case 2: tileArmyRem[botId][i][j] = INF; break;
+                case 3: tileArmyRem[botId][i][j] = -INF; break;
+                case 4: tileArmyRem[botId][i][j] = 40; break;
+                case 5: tileArmyRem[botId][i][j] = 0; break;
+                case 6: tileArmyRem[botId][i][j] = INF; break;
+                case 7: tileArmyRem[botId][i][j] = INF; break;
+                case 8: tileArmyRem[botId][i][j] = 40; break;
             }
         }
     }
@@ -137,7 +137,7 @@ inline void calcData(int playerId) {
                 if (mapPlayerAt(next) != playerId) newDist += max(mapArmyAt(next), 0ll);
             } else
                 newDist += max(getArmy(playerId, next.x, next.y), 0ll);
-            if (getType(playerId, next.x, next.y) == BLOCK_SWAMP)
+            if (getType(playerId, next.x, next.y) == TILE_SWAMP)
                 newDist += 100;
             if (newDist < dist0[playerId][next.x][next.y]) {
                 dist0[playerId][next.x][next.y] = newDist;
@@ -167,7 +167,7 @@ inline void calcData(int playerId) {
                 if (mapPlayerAt(next) != playerId) newDist += max(mapArmyAt(next), 0ll);
             } else
                 newDist += max(getArmy(playerId, next.x, next.y), 0ll);
-            if (getType(playerId, next.x, next.y) == BLOCK_SWAMP)
+            if (getType(playerId, next.x, next.y) == TILE_SWAMP)
                 newDist += 100;
             if (newDist < dist1[playerId][next.x][next.y]) {
                 dist1[playerId][next.x][next.y] = newDist;
@@ -194,7 +194,7 @@ inline void calcData(int playerId) {
         queue.pop();
         if (currentDist > distToSpawn[playerId][current.x][current.y]) continue;
         if (currentDist <= defenseDist &&
-            !(getType(playerId, current.x, current.y) == BLOCK_SWAMP &&
+            !(getType(playerId, current.x, current.y) == TILE_SWAMP &&
               (!isVisible(current.x, current.y, 1 << playerId) ||
                mapPlayerAt(current) == 0)))
             homeZone[playerId].emplace_back(current);
@@ -216,26 +216,26 @@ inline void calcData(int playerId) {
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
             if (isVisible(i, j, 1 << playerId) ||
-                getType(playerId, i, j) == BLOCK_SWAMP)
+                getType(playerId, i, j) == TILE_SWAMP)
                 isSeenBefore[playerId][i][j] = true;
             if (gameMap[i][j].player == playerId) {
-                blockValue[playerId][i][j] = -INF;
-                blockDanger[playerId][i][j] = -INF;
+                tileValue[playerId][i][j] = -INF;
+                tileDanger[playerId][i][j] = -INF;
             } else {
-                blockValue[playerId][i][j] =
-                    blockValueWeight[playerId][getType(playerId, i, j)];
-                blockValue[playerId][i][j] -= dist0[playerId][i][j];
-                blockValue[playerId][i][j] -= getArmy(playerId, i, j);
-                blockDanger[playerId][i][j] =
-                    -blockValueWeight[playerId][getType(playerId, i, j)];
-                blockDanger[playerId][i][j] -= distToSpawn[playerId][i][j] * 2;
-                blockDanger[playerId][i][j] -= dist1[playerId][i][j];
+                tileValue[playerId][i][j] =
+                    tileValueWeight[playerId][getType(playerId, i, j)];
+                tileValue[playerId][i][j] -= dist0[playerId][i][j];
+                tileValue[playerId][i][j] -= getArmy(playerId, i, j);
+                tileDanger[playerId][i][j] =
+                    -tileValueWeight[playerId][getType(playerId, i, j)];
+                tileDanger[playerId][i][j] -= distToSpawn[playerId][i][j] * 2;
+                tileDanger[playerId][i][j] -= dist1[playerId][i][j];
                 if (game::config.gameMode == 0)
-                    blockValue[playerId][i][j] -=
+                    tileValue[playerId][i][j] -=
                         isSeenBefore[playerId][i][j] *
                         (game::curTurn -
                          100000.0 / game::gameStatistics[playerId].back().army);
-                // blockValue -= passedTimes[playerId][i][j];
+                // tileValue -= passedTimes[playerId][i][j];
                 if (isVisible(i, j, 1 << playerId)) {
                     if (gameMap[i][j].player != 0) {
                         ll adjacent_minimum_same_player = INF;
@@ -252,13 +252,13 @@ inline void calcData(int playerId) {
                         }
                         if (adjacent_minimum_same_player == INF)
                             adjacent_minimum_same_player = mapArmyAt(i, j);
-                        blockValue[playerId][i][j] +=
+                        tileValue[playerId][i][j] +=
                             2 * (mapArmyAt(i, j) - adjacent_minimum_same_player);
                     }
                     if (gameMap[i][j].player != 0)
-                        blockDanger[playerId][i][j] += 2 * mapArmyAt(i, j);
+                        tileDanger[playerId][i][j] += 2 * mapArmyAt(i, j);
                     else
-                        blockDanger[playerId][i][j] -= mapArmyAt(i, j) / 2;
+                        tileDanger[playerId][i][j] -= mapArmyAt(i, j) / 2;
                 }
             }
         }
@@ -347,8 +347,8 @@ Move calcNextMove(int playerId, Coord currentPos) {
     // currentPos.y);
     for (int row = 1; row <= mapH; ++row) {
         for (int col = 1; col <= mapW; ++col) {
-            if (blockArmyRem[playerId][row][col] > 0)
-                --blockArmyRem[playerId][row][col];
+            if (tileArmyRem[playerId][row][col] > 0)
+                --tileArmyRem[playerId][row][col];
         }
     }
     for (int row = 1; row <= mapH; ++row)
@@ -421,7 +421,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
     ll homeZoneDanger = 0;
     for (auto pos : homeZone[playerId]) {
         if (!isVisible(pos.x, pos.y, 1 << playerId) || (mapPlayerAt(pos) != playerId)) {
-            homeZoneDanger += blockDanger[playerId][pos.x][pos.y] + 10;
+            homeZoneDanger += tileDanger[playerId][pos.x][pos.y] + 10;
         }
         if (isVisible(pos.x, pos.y, 1 << playerId) && mapPlayerAt(pos) != 0 &&
             mapPlayerAt(pos) != playerId && mapArmyAt(pos) > mapArmyAt(game::generalPositions[playerId]))
@@ -504,7 +504,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
             for (int col = 1; col <= mapW; ++col)
                 if (!impassable(getType(playerId, row, col)))
                     nodes.push_back(
-                        node{Coord(row, col), blockValue[playerId][row][col]});
+                        node{Coord(row, col), tileValue[playerId][row][col]});
         sort(nodes.begin(), nodes.end(),
              [](const node& a, const node& b) { return a.value > b.value; });
 #ifdef DEBUG_ZLY_V2_1
@@ -547,7 +547,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
         };
         vector<node> nodes;
         for (auto pos : homeZone[playerId])
-            nodes.push_back(node{pos, blockDanger[playerId][pos.x][pos.y]});
+            nodes.push_back(node{pos, tileDanger[playerId][pos.x][pos.y]});
         sort(nodes.begin(), nodes.end(),
              [](const node& a, const node& b) { return a.value > b.value; });
 #ifdef DEBUG_ZLY_V2_1

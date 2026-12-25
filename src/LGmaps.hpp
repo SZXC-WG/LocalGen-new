@@ -70,10 +70,10 @@ inline TileView view(int visibilityMask, int x, int y) {
         ret.visible = false;
         ret.player = -1;
         if (impassable(gameMap[x][y].type) ||
-            gameMap[x][y].type == BLOCK_CITY) {
-            ret.type = BLOCK_OBSTACLE;
-        } else if (gameMap[x][y].type == BLOCK_DESERT) {
-            ret.type = BLOCK_PLAIN;
+            gameMap[x][y].type == TILE_CITY) {
+            ret.type = TILE_OBSTACLE;
+        } else if (gameMap[x][y].type == TILE_DESERT) {
+            ret.type = TILE_PLAIN;
         } else {
             ret.type = gameMap[x][y].type;
         }
@@ -90,7 +90,7 @@ inline bool inMap(int x, int y) { return x >= 1 && x <= mapH && y >= 1 && y <= m
 
 /// Player controlling the lookout at (x, y): the strongest 4-adjacent owner.
 int lookoutController(int x, int y) {
-    if (gameMap[x][y].type != BLOCK_LOOKOUT) return -1;
+    if (gameMap[x][y].type != TILE_LOOKOUT) return -1;
     int ret = 0, troop = 0;
     for (int i = -1; i <= 1; ++i) {
         for (int j = -1; j <= 1; ++j) {
@@ -111,29 +111,29 @@ bool isVisible(int x, int y, int visibilityMask) {
     if (gameMap[x][y].lit) return true;
     if (visibilityMask & (1 << gameMap[x][y].player)) return true;
     if (!game::config.modifier.MistyVeil ||
-        (game::config.modifier.Watchtower && gameMap[x][y].type == BLOCK_CITY)) {
+        (game::config.modifier.Watchtower && gameMap[x][y].type == TILE_CITY)) {
         for (int i = -1; i <= 1; ++i)
             for (int j = -1; j <= 1; ++j)
                 if (inMap(x + i, y + j) && visibilityMask & (1 << gameMap[x + i][y + j].player))
                     return true;
     }
     for (int i = 0; i < 8; ++i) {
-        if (inMap(x - i - 1, y) && gameMap[x - i][y].type == BLOCK_OBSERVATORY) {
+        if (inMap(x - i - 1, y) && gameMap[x - i][y].type == TILE_OBSERVATORY) {
             if (visibilityMask & (1 << gameMap[x - i - 1][y].player)) return true;
         }
-        if (inMap(x + i + 1, y) && gameMap[x + i][y].type == BLOCK_OBSERVATORY) {
+        if (inMap(x + i + 1, y) && gameMap[x + i][y].type == TILE_OBSERVATORY) {
             if (visibilityMask & (1 << gameMap[x + i + 1][y].player)) return true;
         }
-        if (inMap(x, y - i - 1) && gameMap[x][y - i].type == BLOCK_OBSERVATORY) {
+        if (inMap(x, y - i - 1) && gameMap[x][y - i].type == TILE_OBSERVATORY) {
             if (visibilityMask & (1 << gameMap[x][y - i - 1].player)) return true;
         }
-        if (inMap(x, y + i + 1) && gameMap[x][y + i].type == BLOCK_OBSERVATORY) {
+        if (inMap(x, y + i + 1) && gameMap[x][y + i].type == TILE_OBSERVATORY) {
             if (visibilityMask & (1 << gameMap[x][y + i + 1].player)) return true;
         }
     }
     for (int i = -2; i <= 2; ++i) {
         for (int j = -2; j <= 2; ++j) {
-            if (inMap(x + i, y + j) && gameMap[x + i][y + j].type == BLOCK_LOOKOUT) {
+            if (inMap(x + i, y + j) && gameMap[x + i][y + j].type == TILE_LOOKOUT) {
                 if (visibilityMask & (1 << lookoutController(x + i, y + j))) return true;
             }
         }
@@ -151,21 +151,21 @@ bool isVisible(int x, int y, int visibilityMask) {
     }
     return false;
 }
-void printBlockNum(bool visible, long long army, int cellRow,
+void printTileNum(bool visible, long long army, int cellRow,
                    int cellColumn) {
     if (!visible) return;
     int luX = ui::windowData.mapOffsetX +
-              int(blockWidth + ui::zoomX(2)) * (cellColumn - 1);
+              int(tileWidth + ui::zoomX(2)) * (cellColumn - 1);
     int luY = ui::windowData.mapOffsetY +
-              int(blockHeight + ui::zoomY(2)) * (cellRow - 1);
+              int(tileHeight + ui::zoomY(2)) * (cellRow - 1);
     string out = to_string(army);
-    if (textwidth(out.c_str()) <= blockWidth - 2)
-        outtextxy(luX + blockWidth / 2, luY + blockHeight / 2, out.c_str());
+    if (textwidth(out.c_str()) <= tileWidth - 2)
+        outtextxy(luX + tileWidth / 2, luY + tileHeight / 2, out.c_str());
     else {
         while (out.size() > 1ull &&
-               textwidth((out + ".."s).c_str()) > blockWidth - 2)
+               textwidth((out + ".."s).c_str()) > tileWidth - 2)
             out.pop_back();
-        outtextxy(luX + blockWidth / 2, luY + blockHeight / 2,
+        outtextxy(luX + tileWidth / 2, luY + tileHeight / 2,
                   (out + ".."s).c_str());
     }
 }
@@ -174,18 +174,18 @@ void printMap(int visibilityMask, Coord focusPosition) {
     static const color_t cscol = 0xff808080, plcol = 0xffdcdcdc,
                          mtcol = 0xffbbbbbb, unseen = 0xff3c3c3c;
     setcolor(WHITE);
-    int blockFontSize =
-        std::min(std::max(int(0.375 * blockHeight /* from the site */),
-                          static_cast<int>(app::config.blockMinFontSize)),
-                 static_cast<int>(app::config.blockMaxFontSize));
+    int tileFontSize =
+        std::min(std::max(int(0.375 * tileHeight /* from the site */),
+                          static_cast<int>(app::config.tileMinFontSize)),
+                 static_cast<int>(app::config.tileMaxFontSize));
     // setfont(20, 0, app::config.mainFontName.c_str());
     // xyprintf(5 * ui::windowData.zoomX, 800 *
     // ui::windowData.zoomY,
-    //          "block font size: %d px\n", blockFontSize);
-    setfont(-blockFontSize, 0, app::config.mainFontName.c_str());
+    //          "tile font size: %d px\n", tileFontSize);
+    setfont(-tileFontSize, 0, app::config.mainFontName.c_str());
     settextjustify(CENTER_TEXT, CENTER_TEXT);
     auto& imageCache = mapImages();
-    imageCache.update(blockWidth, blockHeight, true);
+    imageCache.update(tileWidth, tileHeight, true);
     const auto& npimg = imageCache.image;
     for (int cellRow = 1; cellRow <= mapH; cellRow++) {
         for (int cellColumn = 1; cellColumn <= mapW; cellColumn++) {
@@ -220,22 +220,22 @@ void printMap(int visibilityMask, Coord focusPosition) {
             } else
                 setfillcolor(unseen);
             bar(ui::windowData.mapOffsetX +
-                    int(blockWidth + ui::zoomX(2)) * (cellColumn - 1),
+                    int(tileWidth + ui::zoomX(2)) * (cellColumn - 1),
                 ui::windowData.mapOffsetY +
-                    int(blockHeight + ui::zoomY(2)) * (cellRow - 1),
+                    int(tileHeight + ui::zoomY(2)) * (cellRow - 1),
                 ui::windowData.mapOffsetX +
-                    int(blockWidth + ui::zoomX(2)) * cellColumn -
+                    int(tileWidth + ui::zoomX(2)) * cellColumn -
                     ui::zoomX(2),
                 ui::windowData.mapOffsetY +
-                    int(blockHeight + ui::zoomY(2)) * cellRow -
+                    int(tileHeight + ui::zoomY(2)) * cellRow -
                     ui::zoomX(2));
-            // ege_fillrect(widthPerBlock * (cellColumn - 1), heightPerBlock * (cellRow -
-            // 1), widthPerBlock, heightPerBlock);
+            // ege_fillrect(widthPerTile * (cellColumn - 1), heightPerTile * (cellRow -
+            // 1), widthPerTile, heightPerTile);
             switch (gameMap[cellRow][cellColumn].type) {
                 case 0: {
                     /* plain */
                     if (gameMap[cellRow][cellColumn].army != 0)
-                        printBlockNum(visible,
+                        printTileNum(visible,
                                       gameMap[cellRow][cellColumn].army,
                                       cellRow, cellColumn);
                     break;
@@ -245,12 +245,12 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     putimage_withalpha(
                         nullptr, npimg[4],
                         ui::windowData.mapOffsetX +
-                            int(blockWidth + ui::zoomX(2)) * (cellColumn - 1),
+                            int(tileWidth + ui::zoomX(2)) * (cellColumn - 1),
                         ui::windowData.mapOffsetY +
-                            int(blockHeight + ui::zoomY(2)) *
+                            int(tileHeight + ui::zoomY(2)) *
                                 (cellRow - 1));
                     if (gameMap[cellRow][cellColumn].army != 0)
-                        printBlockNum(visible,
+                        printTileNum(visible,
                                       gameMap[cellRow][cellColumn].army,
                                       cellRow, cellColumn);
                     break;
@@ -261,19 +261,19 @@ void printMap(int visibilityMask, Coord focusPosition) {
                         putimage_withalpha(
                             nullptr, npimg[3],
                             ui::windowData.mapOffsetX +
-                                int(blockWidth + ui::zoomX(2)) *
+                                int(tileWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
                             ui::windowData.mapOffsetY +
-                                int(blockHeight + ui::zoomY(2)) *
+                                int(tileHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     else
                         putimage_withalpha(
                             nullptr, npimg[5],
                             ui::windowData.mapOffsetX +
-                                int(blockWidth + ui::zoomX(2)) *
+                                int(tileWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
                             ui::windowData.mapOffsetY +
-                                int(blockHeight + ui::zoomY(2)) *
+                                int(tileHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     break;
                 }
@@ -283,12 +283,12 @@ void printMap(int visibilityMask, Coord focusPosition) {
                         putimage_withalpha(
                             nullptr, npimg[2],
                             ui::windowData.mapOffsetX +
-                                int(blockWidth + ui::zoomX(2)) *
+                                int(tileWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
                             ui::windowData.mapOffsetY +
-                                int(blockHeight + ui::zoomY(2)) *
+                                int(tileHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
-                    printBlockNum(visible,
+                    printTileNum(visible,
                                   gameMap[cellRow][cellColumn].army,
                                   cellRow, cellColumn);
                     break;
@@ -299,21 +299,21 @@ void printMap(int visibilityMask, Coord focusPosition) {
                         putimage_withalpha(
                             nullptr, npimg[1],
                             ui::windowData.mapOffsetX +
-                                int(blockWidth + ui::zoomX(2)) *
+                                int(tileWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
                             ui::windowData.mapOffsetY +
-                                int(blockHeight + ui::zoomY(2)) *
+                                int(tileHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     else
                         putimage_withalpha(
                             nullptr, npimg[5],
                             ui::windowData.mapOffsetX +
-                                int(blockWidth + ui::zoomX(2)) *
+                                int(tileWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
                             ui::windowData.mapOffsetY +
-                                int(blockHeight + ui::zoomY(2)) *
+                                int(tileHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
-                    printBlockNum(visible,
+                    printTileNum(visible,
                                   gameMap[cellRow][cellColumn].army,
                                   cellRow, cellColumn);
                     break;
@@ -323,12 +323,12 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     putimage_withalpha(
                         nullptr, npimg[11],
                         ui::windowData.mapOffsetX +
-                            int(blockWidth + ui::zoomX(2)) * (cellColumn - 1),
+                            int(tileWidth + ui::zoomX(2)) * (cellColumn - 1),
                         ui::windowData.mapOffsetY +
-                            int(blockHeight + ui::zoomY(2)) *
+                            int(tileHeight + ui::zoomY(2)) *
                                 (cellRow - 1));
                     if (gameMap[cellRow][cellColumn].army != 0)
-                        printBlockNum(visible,
+                        printTileNum(visible,
                                       gameMap[cellRow][cellColumn].army,
                                       cellRow, cellColumn);
                     break;
@@ -339,19 +339,19 @@ void printMap(int visibilityMask, Coord focusPosition) {
                         putimage_withalpha(
                             nullptr, npimg[12],
                             ui::windowData.mapOffsetX +
-                                int(blockWidth + ui::zoomX(2)) *
+                                int(tileWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
                             ui::windowData.mapOffsetY +
-                                int(blockHeight + ui::zoomY(2)) *
+                                int(tileHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     else
                         putimage_withalpha(
                             nullptr, npimg[5],
                             ui::windowData.mapOffsetX +
-                                int(blockWidth + ui::zoomX(2)) *
+                                int(tileWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
                             ui::windowData.mapOffsetY +
-                                int(blockHeight + ui::zoomY(2)) *
+                                int(tileHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     break;
                 }
@@ -361,19 +361,19 @@ void printMap(int visibilityMask, Coord focusPosition) {
                         putimage_withalpha(
                             nullptr, npimg[13],
                             ui::windowData.mapOffsetX +
-                                int(blockWidth + ui::zoomX(2)) *
+                                int(tileWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
                             ui::windowData.mapOffsetY +
-                                int(blockHeight + ui::zoomY(2)) *
+                                int(tileHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     else
                         putimage_withalpha(
                             nullptr, npimg[5],
                             ui::windowData.mapOffsetX +
-                                int(blockWidth + ui::zoomX(2)) *
+                                int(tileWidth + ui::zoomX(2)) *
                                     (cellColumn - 1),
                             ui::windowData.mapOffsetY +
-                                int(blockHeight + ui::zoomY(2)) *
+                                int(tileHeight + ui::zoomY(2)) *
                                     (cellRow - 1));
                     break;
                 }
@@ -384,17 +384,17 @@ void printMap(int visibilityMask, Coord focusPosition) {
                     putimage_withalpha(
                         nullptr, npimg[8],
                         ui::windowData.mapOffsetX +
-                            int(blockWidth + ui::zoomX(2)) * (cellColumn - 1),
+                            int(tileWidth + ui::zoomX(2)) * (cellColumn - 1),
                         ui::windowData.mapOffsetY +
-                            int(blockHeight + ui::zoomY(2)) *
+                            int(tileHeight + ui::zoomY(2)) *
                                 (cellRow - 1));
                 } else {
                     putimage_withalpha(
                         nullptr, npimg[7],
                         ui::windowData.mapOffsetX +
-                            int(blockWidth + ui::zoomX(2)) * (cellColumn - 1),
+                            int(tileWidth + ui::zoomX(2)) * (cellColumn - 1),
                         ui::windowData.mapOffsetY +
-                            int(blockHeight + ui::zoomY(2)) *
+                            int(tileHeight + ui::zoomY(2)) *
                                 (cellRow - 1));
                 }
             }
@@ -404,48 +404,48 @@ void printMap(int visibilityMask, Coord focusPosition) {
         setcolor(WHITE);
         setlinewidth(2);
         rectangle(ui::windowData.mapOffsetX +
-                      int(blockWidth + ui::zoomX(2)) * (focusPosition.y - 1) - 1,
+                      int(tileWidth + ui::zoomX(2)) * (focusPosition.y - 1) - 1,
                   ui::windowData.mapOffsetY +
-                      int(blockHeight + ui::zoomY(2)) * (focusPosition.x - 1) - 1,
+                      int(tileHeight + ui::zoomY(2)) * (focusPosition.x - 1) - 1,
                   ui::windowData.mapOffsetX +
-                      int(blockWidth + ui::zoomX(2)) * focusPosition.y - 1,
+                      int(tileWidth + ui::zoomX(2)) * focusPosition.y - 1,
                   ui::windowData.mapOffsetY +
-                      int(blockHeight + ui::zoomY(2)) * focusPosition.x - 1);
+                      int(tileHeight + ui::zoomY(2)) * focusPosition.x - 1);
         setfillcolor(0x80000000);
         if (focusPosition.x > 1)
             ege_fillrect(
                 ui::windowData.mapOffsetX +
-                    int(blockWidth + ui::zoomX(2)) * (focusPosition.y - 1),
+                    int(tileWidth + ui::zoomX(2)) * (focusPosition.y - 1),
                 ui::windowData.mapOffsetY +
-                    int(blockHeight + ui::zoomY(2)) * (focusPosition.x - 2),
-                int(blockWidth), int(blockHeight));
+                    int(tileHeight + ui::zoomY(2)) * (focusPosition.x - 2),
+                int(tileWidth), int(tileHeight));
         if (focusPosition.y > 1)
             ege_fillrect(
                 ui::windowData.mapOffsetX +
-                    int(blockWidth + ui::zoomX(2)) * (focusPosition.y - 2),
+                    int(tileWidth + ui::zoomX(2)) * (focusPosition.y - 2),
                 ui::windowData.mapOffsetY +
-                    int(blockHeight + ui::zoomY(2)) * (focusPosition.x - 1),
-                int(blockWidth), int(blockHeight));
+                    int(tileHeight + ui::zoomY(2)) * (focusPosition.x - 1),
+                int(tileWidth), int(tileHeight));
         if (focusPosition.x < mapH)
             ege_fillrect(
                 ui::windowData.mapOffsetX +
-                    int(blockWidth + ui::zoomX(2)) * (focusPosition.y - 1),
+                    int(tileWidth + ui::zoomX(2)) * (focusPosition.y - 1),
                 ui::windowData.mapOffsetY +
-                    int(blockHeight + ui::zoomY(2)) * focusPosition.x,
-                int(blockWidth), int(blockHeight));
+                    int(tileHeight + ui::zoomY(2)) * focusPosition.x,
+                int(tileWidth), int(tileHeight));
         if (focusPosition.y < mapW)
             ege_fillrect(
                 ui::windowData.mapOffsetX +
-                    int(blockWidth + ui::zoomX(2)) * focusPosition.y,
+                    int(tileWidth + ui::zoomX(2)) * focusPosition.y,
                 ui::windowData.mapOffsetY +
-                    int(blockHeight + ui::zoomY(2)) * (focusPosition.x - 1),
-                int(blockWidth), int(blockHeight));
+                    int(tileHeight + ui::zoomY(2)) * (focusPosition.x - 1),
+                int(tileWidth), int(tileHeight));
         // putimage_withalpha(
         //     nullptr, npimg[6],
         //     ui::windowData.mapOffsetX +
-        //         int(blockWidth + ui::zoomX(2)) * (focusPosition.y - 1),
+        //         int(tileWidth + ui::zoomX(2)) * (focusPosition.y - 1),
         //     ui::windowData.mapOffsetY +
-        //         int(blockHeight + ui::zoomX(2)) * (focusPosition.x - 1));
+        //         int(tileHeight + ui::zoomX(2)) * (focusPosition.x - 1));
     }
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }

@@ -500,9 +500,9 @@ int runHostGame() {
         game::playerFocus[i] = game::playerPositions[i];
     game::statistics();
     ui::windowData.mapOffsetX =
-        -(game::playerPositions[1].y) * blockWidth + 800 * szx;
+        -(game::playerPositions[1].y) * tileWidth + 800 * szx;
     ui::windowData.mapOffsetY =
-        -(game::playerPositions[1].x) * blockHeight + 450 * szy;
+        -(game::playerPositions[1].x) * tileHeight + 450 * szy;
     flushkey();
     flushmouse();
     game::gameStartTime = std::chrono::steady_clock::now().time_since_epoch();
@@ -522,7 +522,7 @@ int runHostGame() {
     for (; is_run(); delay_fps(game::gameSpeed)) {
         while (mousemsg()) {
             mouse_msg msg = getmouse();
-            if (msg.is_wheel()) ui::zoomBlocks(msg.wheel);
+            if (msg.is_wheel()) ui::zoomTiles(msg.wheel);
         }
 
         while (kbmsg()) {
@@ -883,9 +883,9 @@ int runClientGame() {
 
     game::cheatCode = 0;
     ui::windowData.mapOffsetX =
-        -(game::playerPositions[playerNumber].y) * blockWidth + 800 * clientScaleX;
+        -(game::playerPositions[playerNumber].y) * tileWidth + 800 * clientScaleX;
     ui::windowData.mapOffsetY =
-        -(game::playerPositions[playerNumber].x) * blockHeight + 450 * clientScaleY;
+        -(game::playerPositions[playerNumber].x) * tileHeight + 450 * clientScaleY;
     std::deque<int> movement;
     printMap(0, game::playerPositions[playerNumber]);
     bool gameEnd = 0;
@@ -904,7 +904,7 @@ int runClientGame() {
 
         while (mousemsg()) {
             mouse_msg msg = getmouse();
-            if (msg.is_wheel()) ui::zoomBlocks(msg.wheel);
+            if (msg.is_wheel()) ui::zoomTiles(msg.wheel);
             if (msg.is_move()) {
                 if (mouseHeld == 1)
                     ui::dragMap(msg, lastMouseX, lastMouseY, &moved);
@@ -923,15 +923,15 @@ int runClientGame() {
                         if (msg.x >= ui::windowData.mapOffsetX &&
                             msg.y >= ui::windowData.mapOffsetY &&
                             msg.x <= ui::windowData.mapOffsetX +
-                                         blockWidth * mapW &&
+                                         tileWidth * mapW &&
                             msg.y <= ui::windowData.mapOffsetY +
-                                         blockHeight * mapH) {
+                                         tileHeight * mapH) {
                             moveRow = (msg.y - ui::windowData.mapOffsetY +
-                                      blockHeight - 1) /
-                                     blockHeight;
+                                      tileHeight - 1) /
+                                     tileHeight;
                             moveColumn = (msg.x - ui::windowData.mapOffsetX +
-                                      blockWidth - 1) /
-                                     blockWidth;
+                                      tileWidth - 1) /
+                                     tileWidth;
                             movement.clear();
                             movement.emplace_back(0);
                         }

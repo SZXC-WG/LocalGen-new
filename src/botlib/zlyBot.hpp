@@ -15,17 +15,17 @@ enum botModeE {
 botModeE botMode[64];
 Coord seenGeneral[64][64];
 deque<Coord> stackedMove[64];
-vector<ll> blockValueWeight[64];  // p s m g c (o)
-ll blockValue[64][505][505];
+vector<ll> tileValueWeight[64];  // p s m g c (o)
+ll tileValue[64][505][505];
 ll dist[64][505][505];
-int blockTypeRem[64][505][505];
+int tileTypeRem[64][505][505];
 
-// tool to make block access legal
+// tool to make tile access legal
 inline int getType(int id, int x, int y) {
-    if (blockTypeRem[id][x][y] != -1)
-        return blockTypeRem[id][x][y];
+    if (tileTypeRem[id][x][y] != -1)
+        return tileTypeRem[id][x][y];
     else if (isVisible(x, y, 1 << id))
-        return blockTypeRem[id][x][y] = gameMap[x][y].type;
+        return tileTypeRem[id][x][y] = gameMap[x][y].type;
     else if (impassable(gameMap[x][y].type) || gameMap[x][y].type == 4)
         return 8;
     else if (gameMap[x][y].type == 3)
@@ -35,7 +35,7 @@ inline int getType(int id, int x, int y) {
 }
 
 inline void initBot(int id) {
-    blockValueWeight[id] = {30 - game::config.plainRate[game::config.gameMode] + 1,
+    tileValueWeight[id] = {30 - game::config.plainRate[game::config.gameMode] + 1,
                             -1500,
                             -INF,
                             5,
@@ -46,7 +46,7 @@ inline void initBot(int id) {
                             30};
     for (int i = 1; i <= game::playerCount; ++i)
         seenGeneral[id][i] = Coord(-1, -1);
-    memset(blockTypeRem[id], -1, sizeof(blockTypeRem[id]));
+    memset(tileTypeRem[id], -1, sizeof(tileTypeRem[id]));
     // std::ofstream db("player_"s+to_string(id)+"_debug.txt");
 }
 
@@ -74,10 +74,10 @@ inline void calcData(int id, Coord coo) {
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
             if (gameMap[i][j].player == id)
-                blockValue[id][i][j] = -INF;
+                tileValue[id][i][j] = -INF;
             else
-                blockValue[id][i][j] =
-                    blockValueWeight[id][getType(id, i, j)] - dist[id][i][j];
+                tileValue[id][i][j] =
+                    tileValueWeight[id][getType(id, i, j)] - dist[id][i][j];
         }
     }
 }
@@ -213,7 +213,7 @@ Move calcNextMove(int id, Coord coo) {
         vector<node> v;
         for (int i = 1; i <= mapH; ++i)
             for (int j = 1; j <= mapW; ++j)
-                v.push_back(node{Coord(i, j), blockValue[id][i][j]});
+                v.push_back(node{Coord(i, j), tileValue[id][i][j]});
         sort(v.begin(), v.end(),
              [](const node& a, const node& b) { return a.value > b.value; });
         // db << "Desti: " << v[0].coo.x << "," << v[0].coo.y << std::endl;

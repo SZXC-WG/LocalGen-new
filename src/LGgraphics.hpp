@@ -80,10 +80,10 @@ namespace ui {
 constexpr int logoIconSize = 256;
 constexpr double logoWelcomeScale = 1.8;
 
-void setMapMetrics(int blockHeight, int blockWidth, int mapHeightValue,
+void setMapMetrics(int tileHeight, int tileWidth, int mapHeightValue,
                     int mapWidthValue) {
-    windowData.heightPerBlock = blockHeight;
-    windowData.widthPerBlock = blockWidth;
+    windowData.heightPerTile = tileHeight;
+    windowData.widthPerTile = tileWidth;
     windowData.mapHeight = mapHeightValue;
     windowData.mapWidth = mapWidthValue;
     return;
@@ -1097,7 +1097,7 @@ void replayPage() {
                 replay::replayEngine.stepForward();
                 nextBut.status = 1;
             }
-            if (msg.is_wheel()) ui::zoomBlocks(msg.wheel);
+            if (msg.is_wheel()) ui::zoomTiles(msg.wheel);
             if (msg.is_move()) {
                 if (mouseHeld == 1) ui::dragMap(msg, lastMouseX, lastMouseY, nullptr);
             } else if (msg.is_left()) {
@@ -1201,8 +1201,8 @@ void createMapPage() {
     for (int i = 1; i <= mapH; ++i)
         for (int j = 1; j <= mapW; ++j) gameMap[i][j] = {0, 0, 0, 0};
     {
-        const int stepX = int(blockWidth + zoomX(2));
-        const int stepY = int(blockHeight + zoomY(2));
+        const int stepX = int(tileWidth + zoomX(2));
+        const int stepY = int(tileHeight + zoomY(2));
         windowData.mapOffsetX = (screenWidth - (mapW * stepX - int(zoomX(2)))) / 2;
         windowData.mapOffsetY = (screenHeight - (mapH * stepY - int(zoomY(2)))) / 2;
     }
@@ -1215,7 +1215,7 @@ void createMapPage() {
     for (; is_run(); delay_fps(120)) {
         while (mousemsg()) {
             mouse_msg msg = getmouse();
-            if (msg.is_wheel()) ui::zoomBlocks(msg.wheel);
+            if (msg.is_wheel()) ui::zoomTiles(msg.wheel);
             if (msg.is_move()) {
                 if (mouseHeld == 1) ui::dragMap(msg, lastMouseX, lastMouseY, &moved);
             } else if (msg.is_left()) {
@@ -1340,21 +1340,21 @@ void createMapPage() {
                         } else if (msg.x >= ui::windowData.mapOffsetX &&
                                    msg.y >= ui::windowData.mapOffsetY &&
                                    msg.x <= ui::windowData.mapOffsetX +
-                                                int(blockWidth +
+                                                int(tileWidth +
                                                     ui::zoomX(2)) *
                                                     mapW &&
                                    msg.y <= ui::windowData.mapOffsetY +
-                                                int(blockHeight +
+                                                int(tileHeight +
                                                     ui::zoomY(2)) *
                                                     mapH) {
                             int lin =
-                                (msg.y + blockHeight + ui::zoomX(2) -
+                                (msg.y + tileHeight + ui::zoomX(2) -
                                  1 - ui::windowData.mapOffsetY) /
-                                int(blockHeight + ui::zoomX(2));
+                                int(tileHeight + ui::zoomX(2));
                             int col =
-                                (msg.x + blockWidth + ui::zoomY(2) - 1 -
+                                (msg.x + tileWidth + ui::zoomY(2) - 1 -
                                  ui::windowData.mapOffsetX) /
-                                int(blockWidth + ui::zoomY(2));
+                                int(tileWidth + ui::zoomY(2));
                             switch (type) {
                                 case 0:
                                     gameMap[lin][col].player = 0;
@@ -2112,11 +2112,11 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
 }
 
 void init() {
-    blockHeight = 22 * windowData.zoomY;
-    blockWidth = 22 * windowData.zoomX;
-    blockHeight = blockWidth = min(blockHeight, blockWidth);
-    windowData.widthPerBlock = blockWidth;
-    windowData.heightPerBlock = blockHeight;
+    tileHeight = 22 * windowData.zoomY;
+    tileWidth = 22 * windowData.zoomX;
+    tileHeight = tileWidth = min(tileHeight, tileWidth);
+    windowData.widthPerTile = tileWidth;
+    windowData.heightPerTile = tileHeight;
     setbkmode(TRANSPARENT);
     if (uiImages[1] == nullptr) {
         uiImages[1] = newimage();

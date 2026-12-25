@@ -21,13 +21,13 @@ class Bot {
    private:
     int id;                  // Current bot's identifier
     Coord seenGeneral[64];  // Stores last seen positions of other generals
-    std::array<ll, 6> blockTypeValue;
+    std::array<ll, 6> tileTypeValue;
     ll eval[256][256];
     Coord par[256][256];
     int dist[256][256];
     // 0->plain, 1->swamp, 2->mountain, 3->general, 4->city, 5->unknown
-    int blockType[256][256];
-    bool knownBlockType[256][256];
+    int tileType[256][256];
+    bool knownTileType[256][256];
     ll army[256][256];
     Coord prevTarget;
     std::mt19937 rnd;
@@ -45,8 +45,8 @@ class Bot {
         static const ll typeValues[] = {-5, -10,  -INF, -5,  -40,
                                         0,  -INF, -INF, -200};
         auto gv = [&](int x, int y) -> ll {
-            if (blockType[x][y] == 1) return -1;
-            if (blockType[x][y] == 5) return 0;
+            if (tileType[x][y] == 1) return -1;
+            if (tileType[x][y] == 5) return 0;
             if (gameMap[x][y].player == id) return army[x][y] - 1;
             return -army[x][y];
         };
@@ -92,9 +92,9 @@ class Bot {
             for (int j = 1; j <= mapW; ++j) {
                 if (gameMap[i][j].player == id) {
                     ll weightedArmy = army[i][j];
-                    if (blockType[i][j] == 0)
+                    if (tileType[i][j] == 0)
                         weightedArmy -= weightedArmy / 4;
-                    else if (blockType[i][j] == 4)
+                    else if (tileType[i][j] == 4)
                         weightedArmy -= weightedArmy / 6;
                     if (weightedArmy > maxArmy)
                         maxArmy = weightedArmy, maxCoo = {i, j};
@@ -108,21 +108,21 @@ class Bot {
 
     void init(int botId) {
         id = botId;
-        blockTypeValue = {60, -500, -INF, 0, 50, 25};
+        tileTypeValue = {60, -500, -INF, 0, 50, 25};
         prevTarget = Coord(-1, -1);
-        memset(knownBlockType, 0, sizeof(knownBlockType));
+        memset(knownTileType, 0, sizeof(knownTileType));
         memset(army, -1, sizeof(army));
         for (auto& gen : seenGeneral) gen = Coord(-1, -1);
     }
 
     Move calcNextMove(Coord coo) {
-        // Update block types, seen generals & army
+        // Update tile types, seen generals & army
         for (int i = 1; i <= mapH; ++i)
             for (int j = 1; j <= mapW; ++j) {
                 if (isVisible(i, j, 1 << id)) {
-                    knownBlockType[i][j] = true,
-                    blockType[i][j] = gameMap[i][j].type;
-                    if (blockType[i][j] == 3)
+                    knownTileType[i][j] = true,
+                    tileType[i][j] = gameMap[i][j].type;
+                    if (tileType[i][j] == 3)
                         seenGeneral[gameMap[i][j].player] = Coord(i, j);
                     ll seenArmy = gameMap[i][j].army;
                     // Apply exponential smoothing after first seen
@@ -131,23 +131,23 @@ class Bot {
                          gameMap[i][j].player == 0)
                             ? seenArmy
                             : (seenArmy + army[i][j]) / 2;
-                } else if (!knownBlockType[i][j]) {
+                } else if (!knownTileType[i][j]) {
                     int type = gameMap[i][j].type;
                     if (impassable(type) || type == 4)
-                        blockType[i][j] = 5;
+                        tileType[i][j] = 5;
                     else if (type == 3)
-                        blockType[i][j] = 0;
+                        tileType[i][j] = 0;
                     else
-                        blockType[i][j] = type;
+                        tileType[i][j] = type;
                 }
             }
 
-        // Dynamic block values
+        // Dynamic tile values
         if (game::curTurn < 13) return {id, false, coo, coo};
-        blockTypeValue[0] = 55 + pow(game::curTurn, 0.2);        // plain
-        blockTypeValue[1] = -500 * pow(game::curTurn, -0.1);     // swamp
-        blockTypeValue[4] = 28 * pow(game::curTurn - 12, 0.15);  // city
-        blockTypeValue[5] = 35 + 15 * pow(game::curTurn, 0.15);  // unknown
+        tileTypeValue[0] = 55 + pow(game::curTurn, 0.2);        // plain
+        tileTypeValue[1] = -500 * pow(game::curTurn, -0.1);     // swamp
+        tileTypeValue[4] = 28 * pow(game::curTurn - 12, 0.15);  // city
+        tileTypeValue[5] = 35 + 15 * pow(game::curTurn, 0.15);  // unknown
 
         // Focus disabled?
         if (!isValidPosition(coo.x, coo.y) ||
@@ -177,47 +177,47 @@ class Bot {
         if (targetId != -1)
             targetPos = seenGeneral[targetId];
         else if (prevTarget.x == -1 ||
-                 blockType[prevTarget.x][prevTarget.y] != 0 ||
-                 knownBlockType[prevTarget.x][prevTarget.y]) {
-            ll maxBlockValue = -INF;
+                 tileType[prevTarget.x][prevTarget.y] != 0 ||
+                 knownTileType[prevTarget.x][prevTarget.y]) {
+            ll maxTileValue = -INF;
             if (dis(rnd) < 0.02) {
                 // Exploration: find random plain with unknown type (might
                 // be a general)
                 std::vector<Coord> unknownPlains;
                 for (int i = 1; i <= mapH; ++i)
                     for (int j = 1; j <= mapW; ++j)
-                        if (blockType[i][j] == 0 && !knownBlockType[i][j] &&
+                        if (tileType[i][j] == 0 && !knownTileType[i][j] &&
                             dist[i][j] < 500)
                             unknownPlains.emplace_back(i, j);
                 if (!unknownPlains.empty()) {
                     std::uniform_int_distribution<int> randIndex(
                         0, unknownPlains.size() - 1);
                     targetPos = unknownPlains[randIndex(rnd)];
-                    maxBlockValue = 1e9;
+                    maxTileValue = 1e9;
                 }
             }
             for (int i = 1; i <= mapH; ++i)
                 for (int j = 1; j <= mapW; ++j)
                     if (gameMap[i][j].player != id && dist[i][j] < 500 &&
-                        !impassable(blockType[i][j])) {
-                        ll blockValue = blockTypeValue[blockType[i][j]] +
+                        !impassable(tileType[i][j])) {
+                        ll tileValue = tileTypeValue[tileType[i][j]] +
                                         eval[i][j] / 5 -
                                         (dist[i][j] + army[i][j] / 2);
                         if (game::config.gameMode == 0)
-                            blockValue -=
+                            tileValue -=
                                 approxDist({i, j}, seenGeneral[id]) * 5ll;
-                        if (blockValue > maxBlockValue)
-                            maxBlockValue = blockValue, targetPos = {i, j};
+                        if (tileValue > maxTileValue)
+                            maxTileValue = tileValue, targetPos = {i, j};
                     }
             int x = prevTarget.x, y = prevTarget.y;
             if (x != -1 && gameMap[x][y].player != id &&
-                !impassable(blockType[x][y])) {
-                ll prevBlockValue = blockTypeValue[blockType[x][y]] +
+                !impassable(tileType[x][y])) {
+                ll prevTileValue = tileTypeValue[tileType[x][y]] +
                                     eval[x][y] / 5 -
                                     (dist[x][y] + army[x][y] / 2);
                 if (game::config.gameMode == 0)
-                    prevBlockValue -= approxDist({x, y}, seenGeneral[id]) * 5ll;
-                if (std::abs(prevBlockValue - maxBlockValue) < 25)
+                    prevTileValue -= approxDist({x, y}, seenGeneral[id]) * 5ll;
+                if (std::abs(prevTileValue - maxTileValue) < 25)
                     targetPos = prevTarget;
             }
         } else {
@@ -225,7 +225,7 @@ class Bot {
         }
         prevTarget = targetPos;
 
-        if (blockType[coo.x][coo.y] == 1 || dis(rnd) > 0.07 ||
+        if (tileType[coo.x][coo.y] == 1 || dis(rnd) > 0.07 ||
             eval[targetPos.x][targetPos.y] > 150) {
             return {id, true, coo, moveTowards(coo, targetPos)};
         }
@@ -239,7 +239,7 @@ class Bot {
             for (int j = 1; j <= mapW; ++j)
                 if (gameMap[i][j].player == id && army[i][j] > 1) {
                     ll weight = eval[i][j] - 30 * dist[i][j];
-                    if (blockType[i][j] == 3) weight -= weight / 4;
+                    if (tileType[i][j] == 3) weight -= weight / 4;
                     if (weight > maxWeight)
                         maxWeight = weight, newFocus = {i, j};
                 }

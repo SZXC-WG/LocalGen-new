@@ -133,7 +133,7 @@ void ReplayRecorder::initReplay(string Fname) {
         recording = false;
         return;
     }
-    Filename = Fname + "_" + *timestamp + ".lgr";
+    Filename = Fname + "_" + *timestamp + config::replayFileExt;
     file.open(Filename, std::ios::binary | std::ios::trunc);
     if (!file.is_open()) {
         recording = false;
@@ -229,7 +229,7 @@ bool ReplayEngine::stepBackward() {
     return seekTo(curTurn - 1);
 }
 bool ReplayEngine::initReplay(string Fname) {
-    Filename = Fname + ".lgr";
+    Filename = Fname + config::replayFileExt;
     std::ifstream input(Filename, std::ios::binary | std::ios::ate);
     if (!input) {
         ui::notice::alert(L"REPLAY ERROR", L"No such replay file!");

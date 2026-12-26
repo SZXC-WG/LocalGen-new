@@ -416,6 +416,7 @@ inline Config config;
 namespace config {
 inline const wstring configFileExt = L".lgsts";
 inline const wstring configFile = L"_settings" + configFileExt;
+inline const string replayFileExt = ".lgr4";
 
 inline vector<wchar_t> serialize(const app::Config& appConfig,
                                  const game::Config& gameConfig);

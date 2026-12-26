@@ -4,6 +4,7 @@
 *.o
 *.res
 *.lgr
+*.lgr4
 *.lgsts
 _players.ini
 build

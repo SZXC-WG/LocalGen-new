@@ -24,7 +24,7 @@ Move calcNextMove(int id, Coord coo) {
                 }
             }
         }
-        // return Move{ id, false, coo, mxCoo };
+        // return Move{id, coo, mxCoo };
         coo = mxCoo;
     }
     struct node {
@@ -61,7 +61,7 @@ Move calcNextMove(int id, Coord coo) {
     std::sort(p + 1, p + pl + 1, cmp);
     lastCoord[id].push_back(coo);
     if (lastCoord[id].size() > 100) lastCoord[id].pop_front();
-    return Move{id, true, coo,
+    return Move{id, coo,
                  Coord{coo.x + dx[p[1].dir], coo.y + dy[p[1].dir]}};
 }
 }  // namespace smartRandomBot

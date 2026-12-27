@@ -75,12 +75,7 @@ int game::analyzeMove(int playerId, int moveCode, Coord& focusPosition) {
             if (targetPosition.x < 1 || targetPosition.x > mapH || targetPosition.y < 1 ||
                 targetPosition.y > mapW || impassable(gameMap[targetPosition.x][targetPosition.y].type))
                 return 1;
-            Move queuedMove{
-                playerId,
-                true,
-                focusPosition,
-                targetPosition,
-            };
+            Move queuedMove{playerId, focusPosition, targetPosition};
             game::pendingMoves.push_back(queuedMove);
             focusPosition = targetPosition;
             lastTurnPositions[playerId] = focusPosition;
@@ -102,8 +97,8 @@ int game::analyzeMove(int playerId, int moveCode, Coord& focusPosition) {
 /**
  * @brief Check whether a move may be queued.
  *
- * @return 0 valid; 2 out of bounds or (when takeArmy) impassable; 3 takeArmy
- *         but not 4-adjacent; 4 from == to; 5 invalid player. 1 is unused.
+ * @return 0 valid; 2 out of bounds or impassable; 3 not 4-adjacent;
+ *         4 from == to; 5 invalid player. 1 is unused.
  */
 int game::checkMove(Move mv) {
     if (mv.id < 1 || mv.id > game::playerCount) return 5;
@@ -112,10 +107,9 @@ int game::checkMove(Move mv) {
         return 2;
     if (mv.to.x < 1 || mv.to.x > mapH || mv.to.y < 1 || mv.to.y > mapW)
         return 2;
-    if (impassable(gameMap[mv.from.x][mv.from.y].type) && mv.takeArmy) return 2;
-    if (impassable(gameMap[mv.to.x][mv.to.y].type) && mv.takeArmy) return 2;
-    if (abs(mv.to.x - mv.from.x) + abs(mv.to.y - mv.from.y) > 1 && mv.takeArmy)
-        return 3;  // focus change
+    if (impassable(gameMap[mv.from.x][mv.from.y].type)) return 2;
+    if (impassable(gameMap[mv.to.x][mv.to.y].type)) return 2;
+    if (abs(mv.to.x - mv.from.x) + abs(mv.to.y - mv.from.y) > 1) return 3;
     return 0;
 }
 /**
@@ -124,10 +118,10 @@ int game::checkMove(Move mv) {
  * The queue is drained from the front on odd turns and from the back on even
  * turns. Moves are not validated here; callers must run checkMove() first.
  *
- * A focus change only updates playerPositions. Otherwise 1 army stays behind on
- * `from` and the rest is added to `to` if the player owns it, or subtracted
- * from it otherwise; the tile changes hands only when the defender's army
- * goes strictly below zero. Capturing a general calls capture().
+ * One army stays behind on `from` and the rest is added to `to` if the player
+ * owns it, or subtracted from it otherwise; the tile changes hands only when
+ * the defender's army goes strictly below zero. Capturing a general calls
+ * capture().
  */
 void game::resolveMoves() {
     while (!game::pendingMoves.empty()) {
@@ -138,10 +132,6 @@ void game::resolveMoves() {
         } else {
             currentMove = game::pendingMoves.back();
             game::pendingMoves.pop_back();
-        }
-        if (!currentMove.takeArmy) {
-            game::playerPositions[currentMove.id] = currentMove.to;
-            continue;
         }
         if (!game::isAlive[currentMove.id]) continue;
         if (gameMap[currentMove.from.x][currentMove.from.y].player != currentMove.id &&
@@ -468,6 +458,11 @@ int runLocalGame() {
     bool toNextTurn = true, gamePaused = false;
     std::chrono::nanoseconds pauseBeginTime, pauseEndTime;
     bool shiftPressed = false;
+    auto landFocus = [](Coord to) {
+        if (to.x < 1 || to.x > mapH || to.y < 1 || to.y > mapW) return;
+        game::playerFocus[1] = to;
+        game::playerPositions[1] = to;
+    };
     game::statistics();
     delay_ms(0);
     for (; is_run();) {
@@ -525,13 +520,12 @@ int runLocalGame() {
                                 (msg.x + tileWidth + ui::zoomY(2) - 1 -
                                  ui::windowData.mapOffsetX) /
                                 int(tileWidth + ui::zoomY(2));
-                            Move mv{1, false, game::playerFocus[1],
-                                     Coord{lin, col}};
-                            if (!game::checkMove(mv)) {
-                                replay::Movement mov(mv);
-                                replay::replayRecorder.newMove(mov);
-                                game::pendingMoves.push_back(mv);
-                                game::playerFocus[1] = mv.to;
+                            const Coord target{lin, col};
+                            if (target != game::playerFocus[1] &&
+                                target.x >= 1 && target.x <= mapH &&
+                                target.y >= 1 && target.y <= mapW) {
+                                game::playerFocus[1] = target;
+                                game::playerPositions[1] = target;
                             }
                         }
                     }
@@ -568,8 +562,11 @@ int runLocalGame() {
                 case key_up:   { /*[UP]*/
                     Coord to = Coord{game::playerFocus[1].x + dx[1],
                                        game::playerFocus[1].y + dy[1]};
-                    Move mv =
-                        Move{1, !shiftPressed, game::playerFocus[1], to};
+                    if (shiftPressed) {
+                        landFocus(to);
+                        break;
+                    }
+                    Move mv = Move{1, game::playerFocus[1], to};
                     if (!game::checkMove(mv)) {
                         movement.push_back(mv);
                         game::playerFocus[1] = to;
@@ -579,8 +576,11 @@ int runLocalGame() {
                 case key_left: { /*[LEFT]*/
                     Coord to = Coord{game::playerFocus[1].x + dx[2],
                                        game::playerFocus[1].y + dy[2]};
-                    Move mv =
-                        Move{1, !shiftPressed, game::playerFocus[1], to};
+                    if (shiftPressed) {
+                        landFocus(to);
+                        break;
+                    }
+                    Move mv = Move{1, game::playerFocus[1], to};
                     if (!game::checkMove(mv)) {
                         movement.push_back(mv);
                         game::playerFocus[1] = to;
@@ -590,8 +590,11 @@ int runLocalGame() {
                 case key_down: { /*[DOWN]*/
                     Coord to = Coord{game::playerFocus[1].x + dx[3],
                                        game::playerFocus[1].y + dy[3]};
-                    Move mv =
-                        Move{1, !shiftPressed, game::playerFocus[1], to};
+                    if (shiftPressed) {
+                        landFocus(to);
+                        break;
+                    }
+                    Move mv = Move{1, game::playerFocus[1], to};
                     if (!game::checkMove(mv)) {
                         movement.push_back(mv);
                         game::playerFocus[1] = to;
@@ -601,8 +604,11 @@ int runLocalGame() {
                 case key_right: { /*[RIGHT]*/
                     Coord to = Coord{game::playerFocus[1].x + dx[4],
                                        game::playerFocus[1].y + dy[4]};
-                    Move mv =
-                        Move{1, !shiftPressed, game::playerFocus[1], to};
+                    if (shiftPressed) {
+                        landFocus(to);
+                        break;
+                    }
+                    Move mv = Move{1, game::playerFocus[1], to};
                     if (!game::checkMove(mv)) {
                         movement.push_back(mv);
                         game::playerFocus[1] = to;
@@ -610,10 +616,7 @@ int runLocalGame() {
                 } break;
 
                 case int('g'): {
-                    movement.push_back(
-                        {1, false, game::playerFocus[1], game::generalPositions[1]});
-                    game::playerFocus[1] = game::playerPositions[1] =
-                        game::generalPositions[1];
+                    landFocus(game::generalPositions[1]);
                     movement.clear();
                 } break;
                 case int('e'): {

@@ -401,7 +401,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
         --leastUsage[playerId];
         auto next = stackedMoves[playerId].front();
         stackedMoves[playerId].pop_front();
-        return Move{playerId, true, focus[playerId][0], next};
+        return Move{playerId, focus[playerId][0], next};
     }
     int targetGeneralId = -1;
     ll targetGeneralArmy = INF;
@@ -471,7 +471,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
         findRoute(playerId, focus[playerId][0],
                   seenGenerals[playerId][targetGeneralId]);
         // recordNewMove(playerId, stackedMoves[playerId].front());
-        Move ret = Move{playerId, true, focus[playerId][0],
+        Move ret = Move{playerId, focus[playerId][0],
                           stackedMoves[playerId].front()};
 #ifdef DEBUG_ZLY_V2_1
         db << "stackedMoves size: " << stackedMoves[playerId].size()
@@ -525,7 +525,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
             db << " (" << i.x << "," << i.y << ")";
         db << std::endl;
 #endif
-        Move ret = Move{playerId, true, focus[playerId][0],
+        Move ret = Move{playerId, focus[playerId][0],
                           stackedMoves[playerId].front()};
         focus[playerId][0] = stackedMoves[playerId].front();
         stackedMoves[playerId].pop_front();
@@ -568,7 +568,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
             db << " (" << i.x << "," << i.y << ")";
         db << std::endl;
 #endif
-        Move ret = Move{playerId, true, focus[playerId][1],
+        Move ret = Move{playerId, focus[playerId][1],
                           stackedMoves[playerId].front()};
         focus[playerId][1] = stackedMoves[playerId].front();
         stackedMoves[playerId].pop_front();
@@ -581,7 +581,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
 #endif
         return ret;
     }
-    return Move{playerId, false, focus[playerId][0], focus[playerId][0]};
+    return Move{playerId, focus[playerId][0], focus[playerId][0]};
 }
 }  // namespace zlyBot_v2_1
 

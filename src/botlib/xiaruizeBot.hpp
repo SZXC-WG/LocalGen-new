@@ -97,24 +97,21 @@ Move calcNextMove(int id, Coord coord) {
         otherRobotProtection[id] = std::max(
             0, std::min((int)operation[id].size() - 10, (int)mtrd() % 10));
         sendArmyProcess[id] = 1;
-        // return Move{ id, false, coord, game::generalPositions[id] };
+        // return Move{ id, coord, game::generalPositions[id] };
         coord = game::generalPositions[id];
     }
     if (sendArmyProcess[id]) {
         if (sendArmyProcess[id] > operation[id].size()) {
             sendArmyProcess[id] = 0;
-            return Move{id, false, Coord{-1, -1}, Coord{-1, -1}};
+            return Move{id, Coord{-1, -1}, Coord{-1, -1}};
         }
         sendArmyProcess[id]++;
         if (otherRobotProtection[id]) {
             otherRobotProtection[id]--;
-            return Move{
-                id, false, coord,
-                Coord{coord.x + dx[operation[id][sendArmyProcess[id] - 2]],
-                       coord.y + dy[operation[id][sendArmyProcess[id] - 2]]}};
+            return Move{id, coord, coord};
         } else
             return Move{
-                id, true, coord,
+                id, coord,
                 Coord{coord.x + dx[operation[id][sendArmyProcess[id] - 2]],
                        coord.y + dy[operation[id][sendArmyProcess[id] - 2]]}};
     }
@@ -123,14 +120,13 @@ Move calcNextMove(int id, Coord coord) {
     if (returnValue != -1) {
         backCountCnt[id] = 1;
         sendArmyProcess[id] = 0;
-        return Move{
-            id, true, coord,
+        return Move{id, coord,
             Coord{coord.x + dx[returnValue], coord.y + dy[returnValue]}};
     } else {
         int res;
         changeDirection(operation[id][operation[id].size() - 1], res);
         operation[id].pop_back();
-        return Move{id, true, coord,
+        return Move{id, coord,
                      Coord{coord.x + dx[res], coord.y + dy[res]}};
     }
 }

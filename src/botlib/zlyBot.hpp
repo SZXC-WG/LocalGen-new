@@ -177,7 +177,7 @@ Move calcNextMove(int id, Coord coo) {
         }
         // db << "Turn " << game::curTurn << " from (" << coo.x << "," <<
         // coo.y << ") to (" << mxCoo.x << "," << mxCoo.y << ")" <<
-        // std::endl; db.close(); return Move{ id, false, coo, mxCoo };
+        // std::endl; db.close(); return Move{id, coo, mxCoo };
         coo = mxCoo;
     }
     botMode[id] = BOT_MODE_EXPLORE;
@@ -197,7 +197,7 @@ Move calcNextMove(int id, Coord coo) {
         // db << "Desti: " << seenGeneral[id][goalGeneralId].x << "," <<
         // seenGeneral[id][goalGeneralId].y << std::endl;
         findRoute(id, coo, seenGeneral[id][goalGeneralId]);
-        Move ret = Move{id, true, coo, stackedMove[id].front()};
+        Move ret = Move{id, coo, stackedMove[id].front()};
         // db << "stackedMove size: " << stackedMove[id].size() <<
         // std::endl;
         stackedMove[id].pop_front();
@@ -220,14 +220,14 @@ Move calcNextMove(int id, Coord coo) {
         findRoute(id, coo, v[0].coo);
         // db << "stackedMove size: " << stackedMove[id].size() <<
         // std::endl;
-        Move ret = Move{id, true, coo, stackedMove[id].front()};
+        Move ret = Move{id, coo, stackedMove[id].front()};
         stackedMove[id].pop_front();
         // db << "Turn " << game::curTurn << " from (" << ret.from.x <<
         // "," << ret.from.y << ") to (" << ret.to.x << "," << ret.to.y <<
         // ")" << std::endl; db.close();
         return ret;
     }
-    return Move{id, false, coo, coo};
+    return Move{id, coo, coo};
 }
 }  // namespace zlyBot
 

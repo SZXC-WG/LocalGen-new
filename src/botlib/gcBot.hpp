@@ -143,7 +143,7 @@ class Bot {
             }
 
         // Dynamic tile values
-        if (game::curTurn < 13) return {id, false, coo, coo};
+        if (game::curTurn < 13) return {id, coo, coo};
         tileTypeValue[0] = 55 + pow(game::curTurn, 0.2);        // plain
         tileTypeValue[1] = -500 * pow(game::curTurn, -0.1);     // swamp
         tileTypeValue[4] = 28 * pow(game::curTurn - 12, 0.15);  // city
@@ -227,7 +227,7 @@ class Bot {
 
         if (tileType[coo.x][coo.y] == 1 || dis(rnd) > 0.07 ||
             eval[targetPos.x][targetPos.y] > 150) {
-            return {id, true, coo, moveTowards(coo, targetPos)};
+            return {id, coo, moveTowards(coo, targetPos)};
         }
 
         evaluateRouteCosts(targetPos);
@@ -245,11 +245,11 @@ class Bot {
                 }
 
         if (newFocus == Coord(-1, -1)) {
-            return {id, true, coo, coo};
+            return {id, coo, coo};
         }
 
         evaluateRouteCosts(newFocus);
-        return {id, true, newFocus, moveTowards(newFocus, targetPos)};
+        return {id, newFocus, moveTowards(newFocus, targetPos)};
     }
 };
 

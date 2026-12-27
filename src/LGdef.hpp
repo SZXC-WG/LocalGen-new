@@ -251,7 +251,6 @@ inline TileView view(int visibilityMask, Coord position);
  */
 struct Move {
     int id;         // player id of move
-    bool takeArmy;  // whether the move takes army
     Coord from;    // coordinate from
     Coord to;      // coordinate to
 };

@@ -109,7 +109,7 @@ class Bot {
 
     Move smartMove(Coord st, Coord dest, double P = 0.7) {
         Coord fastestMove = moveTowards(st, dest);
-        if (tileType[st.x][st.y] == 1) return {id, true, st, fastestMove};
+        if (tileType[st.x][st.y] == 1) return {id, st, fastestMove};
         Coord gatherPos = Coord(-1, -1);
         double maxWeight = -1e18;
         for (int i = 0; i < 4; ++i) {
@@ -135,9 +135,9 @@ class Bot {
         static std::uniform_real_distribution<double> dis(-1, 1);
         if (gatherPos == Coord(-1, -1) ||
             dis(rnd) > P * std::tanh(maxWeight * 0.015)) {
-            return {id, true, st, fastestMove};
+            return {id, st, fastestMove};
         }
-        return {id, true, gatherPos, st};
+        return {id, gatherPos, st};
     }
 
    public:

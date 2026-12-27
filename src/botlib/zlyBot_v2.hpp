@@ -301,7 +301,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
         --leastUsage[playerId];
         auto next = stackedMoves[playerId].front();
         stackedMoves[playerId].pop_front();
-        return Move{playerId, true, currentPos, next};
+        return Move{playerId, currentPos, next};
     }
     botModes[playerId] = BOT_MODE_EXPLORE;
     int targetGeneralId = -1;
@@ -325,7 +325,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
                   seenGenerals[playerId][targetGeneralId]);
         // recordNewMove(playerId, stackedMoves[playerId].front());
         Move ret =
-            Move{playerId, true, currentPos, stackedMoves[playerId].front()};
+            Move{playerId, currentPos, stackedMoves[playerId].front()};
 #ifdef DEBUG_ZLY_V2
         db << "stackedMoves size: " << stackedMoves[playerId].size()
            << std::endl;
@@ -374,7 +374,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
         db << std::endl;
 #endif
         Move ret =
-            Move{playerId, true, currentPos, stackedMoves[playerId].front()};
+            Move{playerId, currentPos, stackedMoves[playerId].front()};
         stackedMoves[playerId].pop_front();
         leastUsage[playerId] = min((int)stackedMoves[playerId].size(), (0));
 #ifdef DEBUG_ZLY_V2
@@ -385,7 +385,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
 #endif
         return ret;
     }
-    return Move{playerId, false, currentPos, currentPos};
+    return Move{playerId, currentPos, currentPos};
 }
 }  // namespace zlyBot_v2
 

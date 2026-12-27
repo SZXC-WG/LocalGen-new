@@ -36,7 +36,7 @@ Move calcNextMove(int ind, Coord player) {
                 }
             }
         }
-        // return Move{ id, false, player, mxCoo };
+        // return Move{id, player, mxCoo };
         player = mxCoo;
     }
     struct node {
@@ -64,13 +64,13 @@ Move calcNextMove(int ind, Coord player) {
         if (gameMap[des.x][des.y].player != id &&
             gameMap[des.x][des.y].type == 3) {
             previousPos[id] = player;
-            return Move{id, true, player,
+            return Move{id, player,
                          Coord{player.x + dx[i], player.y + dy[i]}};
         }
         if (des.type == 4 && des.Army <= gameMap[player.x][player.y].army &&
             des.teamOnIt != id) {
             previousPos[id] = player;
-            return Move{id, true, player,
+            return Move{id, player,
                          Coord{player.x + dx[i], player.y + dy[i]}};
         }
     }
@@ -89,11 +89,11 @@ Move calcNextMove(int ind, Coord player) {
         des.teamOnIt = gameMap[des.x][des.y].player;
         if (gameMap[des.x][des.y].player != id &&
             gameMap[des.x][des.y].type == 3)
-            return Move{id, true, player,
+            return Move{id, player,
                          Coord{player.x + dx[i], player.y + dy[i]}};
         if (des.type == 4 && des.Army <= gameMap[player.x][player.y].army &&
             des.teamOnIt == 0)
-            return Move{id, true, player,
+            return Move{id, player,
                          Coord{player.x + dx[i], player.y + dy[i]}};
         int cnt = 4;
         if (des.x == previousPos[id].x && des.y == previousPos[id].y)
@@ -106,11 +106,11 @@ Move calcNextMove(int ind, Coord player) {
         cnt += std::max(0, visitTime[id][des.x][des.y] * 10);
         if (mtrd() % cnt == 0) {
             previousPos[id] = player;
-            return Move{id, true, player,
+            return Move{id, player,
                          Coord{player.x + dx[i], player.y + dy[i]}};
         }
     }
-    return Move{id, true, player,
+    return Move{id, player,
                  Coord{player.x + dx[okDir], player.y + dy[okDir]}};
 }
 }  // namespace xrzBot

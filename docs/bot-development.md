@@ -146,7 +146,6 @@ struct Coord {
     auto operator<=>(const Coord&) const = default;
     constexpr Coord operator+(Coord r) const noexcept;
 };
-// std::hash<Coord> is specialized for use in std::unordered_map / std::unordered_set.
 ```
 
 > [!WARNING]

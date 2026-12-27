@@ -11,10 +11,8 @@
  * Utility functions and definitions
  */
 
-#include <bit>
 #include <compare>
 #include <cstdint>
-#include <functional>
 
 // Common type aliases
 
@@ -31,13 +29,6 @@ struct Coord {
     auto operator<=>(const Coord&) const = default;
     constexpr Coord operator+(Coord r) const noexcept {
         return {x + r.x, y + r.y};
-    }
-};
-
-template <>
-struct std::hash<Coord> {
-    constexpr size_t operator()(Coord c) const noexcept {
-        return std::bit_cast<size_t>(c);
     }
 };
 

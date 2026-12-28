@@ -50,14 +50,14 @@
 /// Lightweight metadata extracted from a `.lgr` header without decompressing
 /// the replay payload.
 struct ReplayHeaderInfo {
-    uint16_t formatVersion = 0;
-    uint16_t rulesVersion = 0;
     ReplayMetadata metadata;
-    Modifiers modifiers{};
     std::vector<ReplayPlayerInfo> players;
     int width = 0;
     int height = 0;
     turn_t totalHalfTurns = 0;
+    uint16_t formatVersion = 0;
+    uint16_t rulesVersion = 0;
+    Modifiers modifiers{};
     bool hasChat = false;
     bool hasMoveQueues = false;
 };
@@ -227,13 +227,13 @@ inline void writeCoord(QDataStream& ds, Coord c, bool compact) {
 
 inline bool readCoord(QDataStream& ds, Coord& c, bool compact) {
     if (compact) {
-        quint8 x = 0, y = 0;
-        ds >> x >> y;
-        c = {static_cast<pos_t>(x), static_cast<pos_t>(y)};
+        quint16 xy = 0;
+        ds >> xy;
+        c = {xy >> 8, xy & 0xFF};
     } else {
-        quint16 x = 0, y = 0;
-        ds >> x >> y;
-        c = {static_cast<pos_t>(x), static_cast<pos_t>(y)};
+        quint32 xy = 0;
+        ds >> xy;
+        c = {static_cast<pos_t>(xy >> 16), static_cast<pos_t>(xy & 0xFFFFu)};
     }
     return ds.status() == QDataStream::Ok;
 }
@@ -1058,24 +1058,10 @@ inline ReplayData loadReplay(const QString& filename, QString& errMsg) {
             return fail("Truncated chunk body in replay payload.");
         }
 
-        if (tag != detail::CHUNK_INIT && tag != detail::CHUNK_MOVE &&
-            tag != detail::CHUNK_CHAT && tag != detail::CHUNK_QUEU) {
-            if (detail::isCriticalChunkTag(tag)) {
-                return fail("Replay contains an unsupported required section.");
-            }
-            if (bodyLen > 0 && ps.skipRawData(static_cast<int>(bodyLen)) !=
-                                   static_cast<int>(bodyLen)) {
-                return fail("Failed to skip optional replay section.");
-            }
-            continue;
-        }
-
-        QByteArray body(static_cast<qsizetype>(bodyLen), Qt::Uninitialized);
-        if (bodyLen > 0 &&
-            ps.readRawData(body.data(), static_cast<int>(bodyLen)) !=
-                static_cast<int>(bodyLen)) {
-            return fail("Failed to read replay section data.");
-        }
+        const QByteArray body =
+            QByteArray::fromRawData(rawPayload.constData() + ps.device()->pos(),
+                                    static_cast<qsizetype>(bodyLen));
+        if (bodyLen > 0) ps.skipRawData(static_cast<int>(bodyLen));
 
         if (tag == detail::CHUNK_INIT) {
             if (!decodeSection(
@@ -1109,8 +1095,10 @@ inline ReplayData loadReplay(const QString& filename, QString& errMsg) {
             replay.includesChat = true;
         } else if (tag == detail::CHUNK_QUEU) {
             if (hasQueue) return fail("Duplicate move queue section.");
-            deferredQueueChunk = std::move(body);
+            deferredQueueChunk = body;
             hasQueue = true;
+        } else if (detail::isCriticalChunkTag(tag)) {
+            return fail("Replay contains an unsupported required section.");
         }
     }
 

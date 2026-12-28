@@ -317,7 +317,9 @@ class AnalysisChartCanvas : public QWidget {
         const int physW = static_cast<int>(std::ceil(w * dpr));
         const int physH = static_cast<int>(std::ceil(h * dpr));
 
-        staticCache_ = QPixmap(physW, physH);
+        if (staticCache_.size() != QSize(physW, physH)) {
+            staticCache_ = QPixmap(physW, physH);
+        }
         staticCache_.setDevicePixelRatio(dpr);
         staticCache_.fill(Qt::transparent);
 

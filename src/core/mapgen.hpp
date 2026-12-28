@@ -31,56 +31,12 @@
 
 #include "board.hpp"
 #include "tile.hpp"
+#include "utils.hpp"
 
 /// Maximum supported mountain density for random map generation.
 inline constexpr double MAX_MAPGEN_MOUNTAIN_DENSITY = 0.5;
 
 namespace detail::mapgen {
-
-/// Deterministic 256-bit SFC64 PRNG with stream IDs.
-class Rng {
-    std::uint64_t a_, b_, c_, counter_ = 1;
-
-   public:
-    constexpr Rng(std::uint64_t seed, std::uint64_t stream) noexcept
-        : a_(seed), b_(stream), c_(~seed) {
-        for (int i = 0; i < 12; ++i) nextU32();
-    }
-
-    constexpr std::uint32_t nextU32() noexcept {
-        const std::uint64_t tmp = a_ + b_ + counter_++;
-        a_ = b_ ^ (b_ >> 11);
-        b_ = c_ + (c_ << 3);
-        c_ = std::rotl(c_, 24) + tmp;
-        return static_cast<std::uint32_t>(tmp >> 32);
-    }
-
-    /// Uniform integer in `[0, bound)`.
-    constexpr int nextInt(int bound) noexcept {
-        assert(bound > 0);
-        return static_cast<int>(
-            (std::uint64_t{nextU32()} * static_cast<std::uint32_t>(bound)) >>
-            32);
-    }
-
-    /// Uniform integer in `[low, high]`.
-    constexpr int nextInt(int low, int high) noexcept {
-        assert(low <= high);
-        return low + nextInt(high - low + 1);
-    }
-
-    /// Uniform count in `[minPct%, maxPct%]` of `total`.
-    constexpr int percentOf(int total, int minPct, int maxPct) noexcept {
-        assert(total >= 0 && 0 <= minPct && minPct <= maxPct);
-        return nextInt(static_cast<int>(1LL * total * minPct / 100),
-                       static_cast<int>(1LL * total * maxPct / 100));
-    }
-
-    constexpr void shuffle(auto&& items) noexcept {
-        for (int i = static_cast<int>(items.size()) - 1; i > 0; --i)
-            std::swap(items[i], items[nextInt(i + 1)]);
-    }
-};
 
 inline long long mountainCountFor(int width, int height, double density) {
     assert(width >= 2 && height >= 2);
@@ -111,7 +67,7 @@ class MapGenerator {
     std::array<int, 8> ring8_{};
 
     // Separate RNG streams so optional flags do not shift base terrain/spawns.
-    Rng terrainRng_, decorRng_, armyRng_;
+    Sfc64 terrainRng_, decorRng_, armyRng_;
 
     std::vector<std::uint8_t> grid_;
     std::vector<int> blanks_, spawns_, queue_, owner_, dist_;
@@ -426,6 +382,13 @@ class MapGenerator {
 
     // ---- 3. Decoration (Border POIs & Swamps) -------------------------------
 
+    /// Uniform count in `[minPct%, maxPct%]` of `total` using `decorRng_`.
+    int percentOf(int total, int minPct, int maxPct) noexcept {
+        assert(total >= 0 && 0 <= minPct && minPct <= maxPct);
+        return decorRng_.nextInt(static_cast<int>(1LL * total * minPct / 100),
+                                 static_cast<int>(1LL * total * maxPct / 100));
+    }
+
     void decorate(bool placeSwamp, bool placeLookout, bool placeObservatory) {
         if (mountainCount_ > 0) {
             std::vector<BorderTile> border = collectBorderMountains();
@@ -433,23 +396,23 @@ class MapGenerator {
             const int n = static_cast<int>(border.size());
 
             placeBorderTiles(
-                border, decorRng_.percentOf(n, 8, 16), TILE_CITY, false, true,
-                6, [](const BorderTile& t) noexcept {
+                border, percentOf(n, 8, 16), TILE_CITY, false, true, 6,
+                [](const BorderTile& t) noexcept {
                     return (t.openDeg >= 2 ? 4 : 0) + (t.openDeg >= 3 ? 2 : 0) +
                            (t.spawnDist == 0 ? -6 : (t.spawnDist <= 6 ? 3 : 0));
                 });
             if (placeLookout) {
                 placeBorderTiles(
-                    border, decorRng_.percentOf(n, 5, 10), TILE_LOOKOUT, true,
-                    false, 6, [this](const BorderTile& t) noexcept {
+                    border, percentOf(n, 5, 10), TILE_LOOKOUT, true, false, 6,
+                    [this](const BorderTile& t) noexcept {
                         return std::min(t.openDeg, 3) * 3 +
                                (hasNeighbor(t.cell, TILE_OBSTACLE) ? 0 : 6) +
                                (t.owner == kFrontierOwner ? 4 : 0);
                     });
             }
             if (placeObservatory) {
-                placeBorderTiles(border, decorRng_.percentOf(n, 5, 10),
-                                 TILE_OBSERVATORY, true, false, 5,
+                placeBorderTiles(border, percentOf(n, 5, 10), TILE_OBSERVATORY,
+                                 true, false, 5,
                                  [this](const BorderTile& t) noexcept {
                                      return longestSightRay(t.cell) * 2 +
                                             (t.owner == kFrontierOwner ? 3 : 0);
@@ -558,7 +521,7 @@ class MapGenerator {
         std::erase_if(
             blanks_, [this](int c) noexcept { return grid_[c] != TILE_BLANK; });
         const int swampCount =
-            decorRng_.percentOf(static_cast<int>(blanks_.size()), 8, 15);
+            percentOf(static_cast<int>(blanks_.size()), 8, 15);
         if (swampCount == 0) return;
 
         // Prefer tiles not immediately adjacent to spawns (dist >= 2).

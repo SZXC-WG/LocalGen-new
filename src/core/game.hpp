@@ -26,8 +26,6 @@
 #include <limits>
 #include <map>
 #include <memory>
-#include <optional>
-#include <random>
 #include <span>
 #include <string>
 #include <tuple>
@@ -521,16 +519,8 @@ class BasicGame {
     /// 2. Unlabeled spawn tiles
     /// 3. Remaining tiles from labeled team groups
     /// 4. Empty plain tiles
-    [[nodiscard]] bool initSpawn(Board& board,
-                                 std::optional<std::uint64_t> spawnSeed) {
-        std::mt19937 rng;
-        if (spawnSeed) {
-            std::seed_seq seq{static_cast<std::uint32_t>(*spawnSeed),
-                              static_cast<std::uint32_t>(*spawnSeed >> 32)};
-            rng.seed(seq);
-        } else {
-            rng.seed(std::random_device{}());
-        }
+    [[nodiscard]] bool initSpawn(Board& board, std::uint64_t spawnSeed) {
+        Sfc64 rng(spawnSeed);
         const std::size_t playerCount = players.size();
         std::map<uint16_t, std::vector<Coord>> spawnGroups;
         std::vector<Coord> unlabelledSpawns, emptySpawns;
@@ -547,7 +537,7 @@ class BasicGame {
 
         std::vector<Coord> primarySpawns, extraSpawns;
         for (auto& [_, group] : spawnGroups) {
-            std::ranges::shuffle(group, rng);
+            rng.shuffle(group);
             primarySpawns.push_back(group.front());
             extraSpawns.insert(extraSpawns.end(), group.begin() + 1,
                                group.end());
@@ -558,14 +548,14 @@ class BasicGame {
         for (auto* pool :
              {&primarySpawns, &unlabelledSpawns, &extraSpawns, &emptySpawns}) {
             if (spawns.size() == playerCount) break;
-            std::ranges::shuffle(*pool, rng);
+            rng.shuffle(*pool);
             const std::size_t needed =
                 std::min(playerCount - spawns.size(), pool->size());
             spawns.insert(spawns.end(), pool->begin(), pool->begin() + needed);
         }
         if (spawns.size() < playerCount) return false;
 
-        std::ranges::shuffle(spawns, rng);
+        rng.shuffle(spawns);
         for (Tile& tile : board.tiles()) {
             if (tile.type == TILE_SPAWN) {
                 tile.type = TILE_BLANK;
@@ -623,12 +613,9 @@ class BasicGame {
     }
 
     /// Initialize spawns, board tiles, players, and initial vision.
-    /// Pass `spawnSeed` for deterministic spawn assignment, or `std::nullopt`
-    /// to seed from `std::random_device`.
     /// Returns `false` if spawns are insufficient.
-    [[nodiscard]] bool init(
-        Board board, Modifiers modifiers = {},
-        std::optional<std::uint64_t> spawnSeed = std::nullopt) {
+    [[nodiscard]] bool init(Board board, std::uint64_t spawnSeed,
+                            Modifiers modifiers = {}) {
         if (!initSpawn(board, spawnSeed)) return false;
         playerViews.assign(players.size(),
                            BoardView(board.getHeight(), board.getWidth()));

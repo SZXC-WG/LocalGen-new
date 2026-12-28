@@ -95,7 +95,9 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
     }
 
     game = std::make_unique<BasicGame>(std::move(players), std::move(names));
-    if (!game->init(std::move(initialBoard), config.modifiers)) {
+    if (!game->init(std::move(initialBoard),
+                    QRandomGenerator64::global()->generate(),
+                    config.modifiers)) {
         QMessageBox::critical(
             this, "Local Game",
             QString("The selected map does not have enough spawn points "

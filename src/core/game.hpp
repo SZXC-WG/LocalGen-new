@@ -334,33 +334,23 @@ class GameState {
    public:
     GameState() = default;
 
-    GameState(Board _board, index_t _playerCount, Modifiers _mod = {})
+    /// Construct and initialize a match state (including turn-0 visibility) for
+    /// an already-spawned board with 1 to 16 players and valid modifiers.
+    GameState(Board _board, index_t _playerCount, Modifiers _mod,
+              Vision::Scratch& scratch)
         : board(std::move(_board)),
           playerCount(static_cast<uint8_t>(_playerCount)),
           mod(_mod) {
-        assert(_playerCount >= 0 && _playerCount <= 16);
-    }
-
-    /// Initialize player state and turn-0 visibility for an already-spawned
-    /// board with 1 to 16 players and a valid set of modifiers.
-    void init(Vision::Scratch& scratch) {
-        assert(playerCount > 0 && playerCount <= 16);
+        assert(_playerCount > 0 && _playerCount <= 16);
         assert(board.getWidth() > 0 && board.getHeight() > 0);
-
-        curHalfTurn = 0;
         aliveMask = static_cast<uint16_t>((uint32_t{1} << playerCount) - 1u);
-        surrenderingMask = 0;
-        killCount.fill(0);
-        surrLeft.fill(0);
         eliminatedTurn.fill(std::numeric_limits<turn_t>::max());
-
         vision.update(board, mod, playerCount, 0, scratch);
     }
 
-    /// Convenience overload allocating a temporary vision scratch buffer.
-    void init() {
+    GameState(Board _board, index_t _playerCount, Modifiers _mod = {}) {
         Vision::Scratch scratch;
-        init(scratch);
+        *this = GameState(std::move(_board), _playerCount, _mod, scratch);
     }
 
     /// Check whether `move` is currently legal for `player`.
@@ -470,7 +460,6 @@ class GameState {
     constexpr turn_t getCurHalfTurn() const noexcept { return curHalfTurn; }
 
     const Board& getBoard() const noexcept { return board; }
-    Board& mutableBoard() noexcept { return board; }
     const Modifiers& getModifiers() const noexcept { return mod; }
 
     constexpr index_t getPlayerCount() const noexcept {
@@ -488,13 +477,12 @@ class GameState {
     }
     constexpr uint16_t getAliveMask() const noexcept { return aliveMask; }
 
-    void view(index_t player, BoardView& out) const {
-        assert(isValidPlayer(player));
-        vision.view(board, player, out);
+    void viewForMask(uint16_t povMask, BoardView& out) const {
+        vision.viewForMask(board, povMask, out);
     }
-    BoardView view(index_t player) const {
-        assert(isValidPlayer(player));
-        return vision.view(board, player);
+    void view(index_t player, BoardView& out) const {
+        assert(player == -1 || isValidPlayer(player));
+        vision.view(board, player, out);
     }
 
     /// Return the tile at `pos` as seen by `player` (`-1` for the full view).
@@ -505,14 +493,11 @@ class GameState {
                 player == -1 || vision.visible(board, pos, player)};
     }
 
-    void unionView(uint16_t playerMask, BoardView& out) const {
-        vision.unionView(board, playerMask, out);
+    BoardView fullView() const {
+        BoardView out(board.getHeight(), board.getWidth());
+        viewForMask(0, out);
+        return out;
     }
-    BoardView unionView(uint16_t playerMask) const {
-        return vision.unionView(board, playerMask);
-    }
-
-    BoardView fullView() const { return Vision::fullView(board); }
 };
 
 /// Live match coordinator binding `Player` instances, RNG spawning, and event
@@ -524,7 +509,7 @@ class BasicGame {
 
     std::vector<std::unique_ptr<Player>> players;
     std::vector<std::string> names;
-    mutable std::vector<BoardView> playerViews;
+    std::vector<BoardView> playerViews;
     std::vector<Move> lastMoves;
     std::vector<RankItem> rankBuffer;
     std::vector<GameEvent> eventQueue;
@@ -536,7 +521,8 @@ class BasicGame {
     /// 2. Unlabeled spawn tiles
     /// 3. Remaining tiles from labeled team groups
     /// 4. Empty plain tiles
-    [[nodiscard]] bool initSpawn(std::optional<std::uint64_t> spawnSeed) {
+    [[nodiscard]] bool initSpawn(Board& board,
+                                 std::optional<std::uint64_t> spawnSeed) {
         std::mt19937 rng;
         if (spawnSeed) {
             std::seed_seq seq{static_cast<std::uint32_t>(*spawnSeed),
@@ -545,7 +531,6 @@ class BasicGame {
         } else {
             rng.seed(std::random_device{}());
         }
-        Board& board = state.mutableBoard();
         const std::size_t playerCount = players.size();
         std::map<uint16_t, std::vector<Coord>> spawnGroups;
         std::vector<Coord> unlabelledSpawns, emptySpawns;
@@ -587,7 +572,7 @@ class BasicGame {
                 tile.spawnTeam = 0;
             }
         }
-        for (index_t i = 0; i < getPlayerCount(); ++i) {
+        for (index_t i = 0; i < static_cast<index_t>(playerCount); ++i) {
             Tile& spawnTile = board.tileAt(spawns[i]);
             spawnTile.occupier = i;
             spawnTile.type = TILE_GENERAL;
@@ -629,13 +614,9 @@ class BasicGame {
     BasicGame(BasicGame&&) = delete;
 
     BasicGame(std::vector<std::unique_ptr<Player>> _players,
-              std::vector<std::string> name, Board _board, Modifiers modifiers)
-        : state(std::move(_board), static_cast<index_t>(_players.size()),
-                modifiers),
-          players(std::move(_players)),
+              std::vector<std::string> name)
+        : players(std::move(_players)),
           names(std::move(name)),
-          playerViews(players.size(), BoardView(state.getBoard().getHeight(),
-                                                state.getBoard().getWidth())),
           lastMoves(players.size()) {
         assert(!players.empty() && players.size() == names.size());
         assert(std::ranges::none_of(players, std::logical_not{}));
@@ -644,11 +625,16 @@ class BasicGame {
     /// Initialize spawns, board tiles, players, and initial vision.
     /// Pass `spawnSeed` for deterministic spawn assignment, or `std::nullopt`
     /// to seed from `std::random_device`.
-    /// Returns 0 on success, 1 if spawns are insufficient.
-    [[nodiscard]] int init(
+    /// Returns `false` if spawns are insufficient.
+    [[nodiscard]] bool init(
+        Board board, Modifiers modifiers = {},
         std::optional<std::uint64_t> spawnSeed = std::nullopt) {
-        if (!initSpawn(spawnSeed)) return 1;
-        state.init(visionScratch);
+        if (!initSpawn(board, spawnSeed)) return false;
+        playerViews.assign(players.size(),
+                           BoardView(board.getHeight(), board.getWidth()));
+        state =
+            GameState(std::move(board), static_cast<index_t>(players.size()),
+                      modifiers, visionScratch);
         state.ranklist(rankBuffer);
 
         const GameConstantsPack constants{
@@ -664,7 +650,7 @@ class BasicGame {
         for (index_t i = 0; i < getPlayerCount(); ++i) {
             players[i]->init(i, constants);
         }
-        return 0;
+        return true;
     }
 
     // ---- Simulation & Ranking -----------------------------------------------
@@ -678,7 +664,10 @@ class BasicGame {
         state.ranklist(rankBuffer);
         emitMessages(halfTurn, messages);
         for (index_t i = 0; i < getPlayerCount(); ++i) {
-            if (state.isAlive(i)) players[i]->requestMove(view(i), rankBuffer);
+            if (state.isAlive(i)) {
+                state.view(i, playerViews[i]);
+                players[i]->requestMove(playerViews[i], rankBuffer);
+            }
         }
     }
 
@@ -716,16 +705,6 @@ class BasicGame {
     std::span<const Move> getLastMoves() const noexcept { return lastMoves; }
     const std::deque<Move>& getPlayerMoveQueue(index_t player) const {
         return players.at(player)->getMoveQueue();
-    }
-
-    const BoardView& view(index_t player) const {
-        BoardView& playerView = playerViews.at(player);
-        state.view(player, playerView);
-        return playerView;
-    }
-
-    BoardView unionView(uint16_t playerMask) const {
-        return state.unionView(playerMask);
     }
 
     BoardView fullView() const { return state.fullView(); }

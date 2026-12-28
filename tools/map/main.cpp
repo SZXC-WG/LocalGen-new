@@ -495,11 +495,8 @@ int runConvertCommand(const QStringList& args) {
     }
 
     QString saveErr;
-    if (toLgmp)
-        saveMap_v6(outFile, doc, saveErr);
-    else
-        saveMap_v5(outFile, doc.board, saveErr);
-    if (!saveErr.isEmpty()) {
+    if (!(toLgmp ? saveMap_v6(outFile, doc, saveErr)
+                 : saveMap_v5(outFile, doc.board, saveErr))) {
         std::cerr << "Error saving '" << opts.outputPath.toStdString()
                   << "': " << saveErr.toStdString() << '\n';
         return 2;
@@ -552,9 +549,7 @@ int runGenCommand(const QStringList& args) {
                         opts.placeObservatory, opts.mountainDensity),
         };
 
-        QString saveErr;
-        saveMap_v6(filePath, doc, saveErr);
-        if (!saveErr.isEmpty()) {
+        if (QString saveErr; !saveMap_v6(filePath, doc, saveErr)) {
             std::cerr << "Error saving '" << filePath.toStdString()
                       << "': " << saveErr.toStdString() << '\n';
             return 2;

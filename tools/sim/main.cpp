@@ -680,9 +680,8 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
         names.push_back(botName);
     }
 
-    BasicGame game(std::move(players), std::move(names), std::move(board),
-                   options.modifiers);
-    if (game.init(job.spawnSeed) != 0) {
+    BasicGame game(std::move(players), std::move(names));
+    if (!game.init(std::move(board), options.modifiers, job.spawnSeed)) {
         throw std::runtime_error("Insufficient spawn locations for game " +
                                  std::to_string(gameNumber) + ".");
     }

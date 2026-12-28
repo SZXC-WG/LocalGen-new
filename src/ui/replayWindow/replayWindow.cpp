@@ -303,11 +303,14 @@ void ReplayWindow::setupUi() {
 
 void ReplayWindow::rebuildDynamicWidgets() {
     const ReplayData& data = engine.data();
+    const pos_t h = data.initialBoard.getHeight();
+    const pos_t w = data.initialBoard.getWidth();
+    if (viewBuffer.getHeight() != h || viewBuffer.getWidth() != w) {
+        viewBuffer = BoardView(h, w);
+    }
 
-    if (gameMap->mapWidth() != data.initialBoard.getWidth() ||
-        gameMap->mapHeight() != data.initialBoard.getHeight()) {
-        gameMap->realloc(data.initialBoard.getWidth(),
-                         data.initialBoard.getHeight());
+    if (gameMap->mapWidth() != w || gameMap->mapHeight() != h) {
+        gameMap->realloc(w, h);
         gameMap->fitCenter();
     }
 
@@ -470,7 +473,8 @@ void ReplayWindow::refreshDisplay() {
 }
 
 void ReplayWindow::refreshMapView() {
-    game_display::applyBoardView(*gameMap, engine.viewForMask(povMask));
+    engine.viewForMask(povMask, viewBuffer);
+    game_display::applyBoardView(*gameMap, viewBuffer);
 }
 
 void ReplayWindow::refreshMoveOverlays() {

@@ -367,11 +367,10 @@ class Vision {
         return visible(board, pos.x, pos.y, player);
     }
 
-    /// Populate the union view of all players selected in `playerMask` into
-    /// `boardView` (bit `i` corresponds to player `i`).
-    /// `boardView` must have the same dimensions as `board`.
-    constexpr void unionView(const Board& board, uint16_t playerMask,
-                             BoardView& boardView) const {
+    /// Populate `boardView` with the union view of `povMask`, or the full
+    /// unobstructed board when `povMask == 0`.
+    constexpr void viewForMask(const Board& board, uint16_t povMask,
+                               BoardView& boardView) const {
         const pos_t height = board.getHeight(), width = board.getWidth();
         assert(boardView.getHeight() == height &&
                boardView.getWidth() == width);
@@ -380,55 +379,17 @@ class Vision {
         TileView* __restrict dst = boardView.tiles().data();
         const mask_t* __restrict vis = vision.data();
         for (pos_t x = 1; x <= height; ++x) {
-            for (pos_t y = 1, t = x * stride + 1; y <= width; ++y, ++t)
-                dst[t].updateFrom(src[t], (vis[t] & playerMask) != 0);
+            for (pos_t y = 1, t = x * stride + 1; y <= width; ++y, ++t) {
+                dst[t].updateFrom(src[t],
+                                  povMask == 0 || (vis[t] & povMask) != 0);
+            }
         }
     }
 
-    /// Return the union view of all players selected in `playerMask`.
-    constexpr BoardView unionView(const Board& board,
-                                  uint16_t playerMask) const {
-        BoardView boardView(board.getHeight(), board.getWidth());
-        unionView(board, playerMask, boardView);
-        return boardView;
-    }
-
-    /// Populate a player's view of `board` into `boardView`.
+    /// Populate `player`'s view (`-1` for full view) of `board` into
+    /// `boardView`.
     constexpr void view(const Board& board, index_t player,
                         BoardView& boardView) const {
-        unionView(board, playerBit(player), boardView);
-    }
-
-    /// Return a player's view of `board`.
-    constexpr BoardView view(const Board& board, index_t player) const {
-        BoardView boardView(board.getHeight(), board.getWidth());
-        view(board, player, boardView);
-        return boardView;
-    }
-
-    /// Return a single tile's view for `player`.
-    constexpr TileView view(const Board& board, index_t player, pos_t x,
-                            pos_t y) const noexcept {
-        return {board.tileAt(x, y), visible(board, x, y, player)};
-    }
-
-    /// Same as above, but using %Coord.
-    constexpr TileView view(const Board& board, index_t player,
-                            Coord pos) const noexcept {
-        return {board.tileAt(pos), visible(board, pos, player)};
-    }
-
-    /// Return a full (unobstructed) view of `board`.
-    static constexpr BoardView fullView(const Board& board) {
-        const pos_t height = board.getHeight(), width = board.getWidth();
-        BoardView boardView(height, width);
-        const pos_t stride = board.stride();
-        const auto srcTiles = board.tiles();
-        const auto dstTiles = boardView.tiles();
-        for (pos_t x = 1; x <= height; ++x) {
-            for (pos_t y = 1, t = x * stride + 1; y <= width; ++y, ++t)
-                dstTiles[t].updateFrom(srcTiles[t], true);
-        }
-        return boardView;
+        viewForMask(board, playerBit(player), boardView);
     }
 };

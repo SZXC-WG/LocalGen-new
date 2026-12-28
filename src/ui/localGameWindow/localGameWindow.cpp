@@ -94,10 +94,8 @@ LocalGameWindow::LocalGameWindow(QWidget* parent, const LocalGameConfig& config)
         }
     }
 
-    game =
-        std::make_unique<BasicGame>(std::move(players), std::move(names),
-                                    std::move(initialBoard), config.modifiers);
-    if (game->init() != 0) {
+    game = std::make_unique<BasicGame>(std::move(players), std::move(names));
+    if (!game->init(std::move(initialBoard), config.modifiers)) {
         QMessageBox::critical(
             this, "Local Game",
             QString("The selected map does not have enough spawn points "
@@ -272,7 +270,7 @@ void LocalGameWindow::onSaveReplayRequested() {
 void LocalGameWindow::onWatchReplayRequested() {
     replayRecorder.updateFinalStateHash(*game);
 
-    ReplayWindow replayWindow(this, replayRecorder.buildReplay({true, true}));
+    ReplayWindow replayWindow(this, replayRecorder.data());
     if (replayWindow.layout() == nullptr) return;
     replayWindow.setWindowIcon(this->windowIcon());
     replayWindow.exec();

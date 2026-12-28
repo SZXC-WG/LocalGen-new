@@ -51,7 +51,7 @@ inline constexpr int MAP_V6_MAX_VALUE = 32767 - MAP_V6_VALUE_BIAS;
 namespace detail {
 
 template <typename WriteFn>
-inline void saveMapFileAtomically(const QString& filename,
+inline bool saveMapFileAtomically(const QString& filename,
                                   QIODevice::OpenMode mode, QString& errMsg,
                                   WriteFn&& writeFn) {
     auto fmtErr = [](const QString& prefix, const QString& detail) {
@@ -63,14 +63,16 @@ inline void saveMapFileAtomically(const QString& filename,
     if (!mapFile.open(mode)) {
         errMsg = fmtErr(QStringLiteral("Failed to open map file"),
                         mapFile.errorString());
-        return;
+        return false;
     }
     if (!writeFn(mapFile) || !mapFile.flush() ||
         mapFile.error() != QFileDevice::NoError || !mapFile.commit()) {
         const QString detailErr = mapFile.errorString();
         mapFile.cancelWriting();
         errMsg = fmtErr(QStringLiteral("Failed to write map file"), detailErr);
+        return false;
     }
+    return true;
 }
 
 inline constexpr quint32 MAGIC_6 = 0x4C47364D;
@@ -396,10 +398,10 @@ inline MapDocument openMap(const QString& filename, QString& errMsg,
     return {};
 }
 
-inline void saveMap_v5(const QString& filename, const Board& board,
+inline bool saveMap_v5(const QString& filename, const Board& board,
                        QString& errMsg) {
     const std::string encoded = detail::v5Zip(board);
-    detail::saveMapFileAtomically(
+    return detail::saveMapFileAtomically(
         filename, QIODevice::WriteOnly | QIODevice::Text, errMsg,
         [&](QSaveFile& f) {
             const auto size = static_cast<qint64>(encoded.size());
@@ -407,7 +409,7 @@ inline void saveMap_v5(const QString& filename, const Board& board,
         });
 }
 
-inline void saveMap_v6(const QString& filename, const MapDocument& doc,
+inline bool saveMap_v6(const QString& filename, const MapDocument& doc,
                        QString& errMsg) {
     const Board& board = doc.board;
     const MapMetadata& metadata = doc.metadata;
@@ -436,10 +438,10 @@ inline void saveMap_v6(const QString& filename, const MapDocument& doc,
     QByteArray compressed = qCompress(raw, 9);
     if (compressed.isEmpty()) {
         errMsg = QStringLiteral("Failed to compress map data.");
-        return;
+        return false;
     }
 
-    detail::saveMapFileAtomically(
+    return detail::saveMapFileAtomically(
         filename, QIODevice::WriteOnly, errMsg, [&](QSaveFile& f) {
             QDataStream ds(&f);
             ds.setVersion(QDataStream::Qt_6_7);

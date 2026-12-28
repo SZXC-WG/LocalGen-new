@@ -75,6 +75,7 @@ class ReplayWindow : public QDialog {
     double currentHalfTurnDurationMs() const noexcept;
 
     ReplayEngine engine;
+    BoardView viewBuffer;
     QString currentFilePath;
 
     // Main viewport + floating HUD

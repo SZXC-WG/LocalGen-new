@@ -129,20 +129,6 @@ struct ReplayData {
         const std::size_t end = halfTurnMoveEnds[halfTurn];
         return {moves.data() + begin, end - begin};
     }
-
-    /// Return a copy containing only the requested optional sections.
-    ReplayData filtered(ReplaySaveOptions options) const {
-        ReplayData copy = *this;
-        if (!options.includeChat) {
-            copy.includesChat = false;
-            copy.chatMessages.clear();
-        }
-        if (!options.includeMoveQueues) {
-            copy.includesMoveQueues = false;
-            copy.halfTurnQueues.clear();
-        }
-        return copy;
-    }
 };
 
 namespace detail {
@@ -329,11 +315,6 @@ class ReplayRecorder {
     bool isActive() const noexcept { return !data_.players.empty(); }
     const ReplayData& data() const noexcept { return data_; }
 
-    /// Build a replay snapshot containing the selected optional sections.
-    ReplayData buildReplay(ReplaySaveOptions options = {true, true}) const {
-        return data_.filtered(options);
-    }
-
    private:
     ReplayData data_;
     std::vector<ReplayPlayerQueueEntry> pendingQueues_;
@@ -367,8 +348,8 @@ class ReplayEngine {
 
         const index_t count = replay.playerCount();
         const std::size_t stride = static_cast<std::size_t>(count);
-        GameState sim(replay.initialBoard, count, replay.modifiers);
-        sim.init(visionScratch_);
+        GameState sim(replay.initialBoard, count, replay.modifiers,
+                      visionScratch_);
 
         const turn_t total = replay.totalHalfTurns();
         const std::size_t snapshotBytes = std::max<std::size_t>(
@@ -497,20 +478,14 @@ class ReplayEngine {
         }
     }
 
-    BoardView fullView() const { return state_.fullView(); }
-
-    BoardView playerView(index_t player) const {
-        return player == -1 ? fullView() : state_.view(player);
-    }
-
-    /// Return the union of perspectives for all players whose bit is set in
-    /// `playerMask`, or the unobstructed full map when `playerMask == 0`.
-    BoardView viewForMask(uint16_t playerMask) const {
-        return playerMask == 0 ? fullView() : state_.unionView(playerMask);
+    /// Populate `out` with the union of perspectives for all players whose bit
+    /// is set in `playerMask`, or the unobstructed full map when `0`.
+    void viewForMask(uint16_t playerMask, BoardView& out) const {
+        state_.viewForMask(playerMask, out);
     }
 
     const Board& currentBoard() const { return state_.getBoard(); }
-    /// Same projection as playerView(), restricted to one board position.
+    /// Return the tile at `pos` as seen by `player` (`-1` for full view).
     TileView tileView(index_t player, Coord pos) const noexcept {
         return state_.tileView(player, pos);
     }

@@ -757,6 +757,7 @@ void MapCreatorWindow::onSaveMap() {
     MapDocument doc{currentMetadata(), toBoard()};
 
     QString errMsg;
+    bool ok = false;
     if (filename.endsWith(".lg")) {
         if (QMessageBox::warning(
                 this, "Legacy Format Warning",
@@ -766,14 +767,14 @@ void MapCreatorWindow::onSaveMap() {
                 QMessageBox::Cancel) == QMessageBox::Cancel) {
             return;
         }
-        saveMap_v5(filename, doc.board, errMsg);
+        ok = saveMap_v5(filename, doc.board, errMsg);
     } else if (filename.endsWith(".lgmp")) {
-        saveMap_v6(filename, doc, errMsg);
+        ok = saveMap_v6(filename, doc, errMsg);
     } else {
         errMsg = "Unsupported file format. Please select a .lg or .lgmp file.";
     }
 
-    if (!errMsg.isEmpty()) {
+    if (!ok) {
         QMessageBox::critical(this, "Error", errMsg);
     }
 }

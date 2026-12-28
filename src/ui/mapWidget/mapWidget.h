@@ -14,6 +14,7 @@
 #include <QVector>
 #include <QWidget>
 #include <deque>
+#include <span>
 #include <vector>
 
 #include "core/move.hpp"
@@ -29,7 +30,7 @@ struct DisplayTile {
 
 struct MoveOverlay {
     QColor color = Qt::white;
-    std::vector<Move> moves;
+    std::span<const Move> moves;
 };
 
 class MapWidget : public QWidget {

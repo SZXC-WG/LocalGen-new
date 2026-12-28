@@ -152,13 +152,13 @@ bool isVisible(int x, int y, int visibilityMask) {
     return false;
 }
 void printTileNum(bool visible, long long army, int cellRow,
-                   int cellColumn) {
+                   int cellColumn, bool halfArmy) {
     if (!visible) return;
     int luX = ui::windowData.mapOffsetX +
               int(tileWidth + ui::zoomX(2)) * (cellColumn - 1);
     int luY = ui::windowData.mapOffsetY +
               int(tileHeight + ui::zoomY(2)) * (cellRow - 1);
-    string out = to_string(army);
+    string out = halfArmy ? "50%" : to_string(army);
     if (textwidth(out.c_str()) <= tileWidth - 2)
         outtextxy(luX + tileWidth / 2, luY + tileHeight / 2, out.c_str());
     else {
@@ -170,7 +170,7 @@ void printTileNum(bool visible, long long army, int cellRow,
     }
 }
 
-void printMap(int visibilityMask, Coord focusPosition) {
+void printMap(int visibilityMask, Coord focusPosition, bool halfArmy) {
     static const color_t cscol = 0xff808080, plcol = 0xffdcdcdc,
                          mtcol = 0xffbbbbbb, unseen = 0xff3c3c3c;
     setcolor(WHITE);
@@ -191,6 +191,9 @@ void printMap(int visibilityMask, Coord focusPosition) {
         for (int cellColumn = 1; cellColumn <= mapW; cellColumn++) {
             const bool visible =
                 isVisible(cellRow, cellColumn, visibilityMask);
+            const bool showHalf =
+                halfArmy && focusPosition.x == cellRow &&
+                focusPosition.y == cellColumn;
             if (visible) {
                 if (gameMap[cellRow][cellColumn].player == 0) {
                     if (gameMap[cellRow][cellColumn].type == 0 &&
@@ -234,10 +237,10 @@ void printMap(int visibilityMask, Coord focusPosition) {
             switch (gameMap[cellRow][cellColumn].type) {
                 case 0: {
                     /* plain */
-                    if (gameMap[cellRow][cellColumn].army != 0)
+                    if (gameMap[cellRow][cellColumn].army != 0 || showHalf)
                         printTileNum(visible,
                                       gameMap[cellRow][cellColumn].army,
-                                      cellRow, cellColumn);
+                                      cellRow, cellColumn, showHalf);
                     break;
                 }
                 case 1: {
@@ -249,10 +252,10 @@ void printMap(int visibilityMask, Coord focusPosition) {
                         ui::windowData.mapOffsetY +
                             int(tileHeight + ui::zoomY(2)) *
                                 (cellRow - 1));
-                    if (gameMap[cellRow][cellColumn].army != 0)
+                    if (gameMap[cellRow][cellColumn].army != 0 || showHalf)
                         printTileNum(visible,
                                       gameMap[cellRow][cellColumn].army,
-                                      cellRow, cellColumn);
+                                      cellRow, cellColumn, showHalf);
                     break;
                 }
                 case 2: {
@@ -290,7 +293,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
                                     (cellRow - 1));
                     printTileNum(visible,
                                   gameMap[cellRow][cellColumn].army,
-                                  cellRow, cellColumn);
+                                  cellRow, cellColumn, showHalf);
                     break;
                 }
                 case 4: {
@@ -315,7 +318,7 @@ void printMap(int visibilityMask, Coord focusPosition) {
                                     (cellRow - 1));
                     printTileNum(visible,
                                   gameMap[cellRow][cellColumn].army,
-                                  cellRow, cellColumn);
+                                  cellRow, cellColumn, showHalf);
                     break;
                 }
                 case 5: {
@@ -327,10 +330,10 @@ void printMap(int visibilityMask, Coord focusPosition) {
                         ui::windowData.mapOffsetY +
                             int(tileHeight + ui::zoomY(2)) *
                                 (cellRow - 1));
-                    if (gameMap[cellRow][cellColumn].army != 0)
+                    if (gameMap[cellRow][cellColumn].army != 0 || showHalf)
                         printTileNum(visible,
                                       gameMap[cellRow][cellColumn].army,
-                                      cellRow, cellColumn);
+                                      cellRow, cellColumn, showHalf);
                     break;
                 }
                 case 6: {

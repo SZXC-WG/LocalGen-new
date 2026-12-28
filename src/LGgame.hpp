@@ -118,10 +118,11 @@ int game::checkMove(Move mv) {
  * The queue is drained from the front on odd turns and from the back on even
  * turns. Moves are not validated here; callers must run checkMove() first.
  *
- * One army stays behind on `from` and the rest is added to `to` if the player
- * owns it, or subtracted from it otherwise; the tile changes hands only when
- * the defender's army goes strictly below zero. Capturing a general calls
- * capture().
+ * A normal move sends `army - 1` and leaves one behind. A half move sends
+ * `army >> 1` and leaves the rest behind. The sent army is added to `to` if
+ * the player owns it, or subtracted from it otherwise; the tile changes hands
+ * only when the defender's army goes strictly below zero. Capturing a general
+ * calls capture().
  */
 void game::resolveMoves() {
     while (!game::pendingMoves.empty()) {
@@ -137,20 +138,20 @@ void game::resolveMoves() {
         if (gameMap[currentMove.from.x][currentMove.from.y].player != currentMove.id &&
             !game::config.enableGodPower)
             continue;
-        if (gameMap[currentMove.to.x][currentMove.to.y].player == currentMove.id) {
-            gameMap[currentMove.to.x][currentMove.to.y].army +=
-                gameMap[currentMove.from.x][currentMove.from.y].army - 1;
-            gameMap[currentMove.from.x][currentMove.from.y].army = 1;
+        Tile& from = gameMap[currentMove.from.x][currentMove.from.y];
+        Tile& to = gameMap[currentMove.to.x][currentMove.to.y];
+        const long long armyToMove =
+            currentMove.takeHalf ? (from.army >> 1) : (from.army - 1);
+        from.army -= armyToMove;
+        if (to.player == currentMove.id) {
+            to.army += armyToMove;
         } else {
-            gameMap[currentMove.to.x][currentMove.to.y].army -=
-                gameMap[currentMove.from.x][currentMove.from.y].army - 1;
-            gameMap[currentMove.from.x][currentMove.from.y].army = 1;
-            if (gameMap[currentMove.to.x][currentMove.to.y].army < 0) {
-                gameMap[currentMove.to.x][currentMove.to.y].army =
-                    -gameMap[currentMove.to.x][currentMove.to.y].army;
-                int p = gameMap[currentMove.to.x][currentMove.to.y].player;
-                gameMap[currentMove.to.x][currentMove.to.y].player = currentMove.id;
-                if (gameMap[currentMove.to.x][currentMove.to.y].type == TILE_GENERAL) {
+            to.army -= armyToMove;
+            if (to.army < 0) {
+                to.army = -to.army;
+                int p = to.player;
+                to.player = currentMove.id;
+                if (to.type == TILE_GENERAL) {
                     /* general */
                     capture(currentMove.id, p);
                 }
@@ -458,8 +459,10 @@ int runLocalGame() {
     bool toNextTurn = true, gamePaused = false;
     std::chrono::nanoseconds pauseBeginTime, pauseEndTime;
     bool shiftPressed = false;
-    auto landFocus = [](Coord to) {
+    bool takingHalfArmy = false;
+    auto landFocus = [&takingHalfArmy](Coord to) {
         if (to.x < 1 || to.x > mapH || to.y < 1 || to.y > mapW) return;
+        if (game::playerFocus[1] != to) takingHalfArmy = false;
         game::playerFocus[1] = to;
         game::playerPositions[1] = to;
     };
@@ -521,6 +524,7 @@ int runLocalGame() {
                                  ui::windowData.mapOffsetX) /
                                 int(tileWidth + ui::zoomY(2));
                             const Coord target{lin, col};
+                            takingHalfArmy = false;
                             if (target != game::playerFocus[1] &&
                                 target.x >= 1 && target.x <= mapH &&
                                 target.y >= 1 && target.y <= mapW) {
@@ -566,10 +570,11 @@ int runLocalGame() {
                         landFocus(to);
                         break;
                     }
-                    Move mv = Move{1, game::playerFocus[1], to};
+                    Move mv = Move{1, game::playerFocus[1], to, takingHalfArmy};
                     if (!game::checkMove(mv)) {
                         movement.push_back(mv);
                         game::playerFocus[1] = to;
+                        takingHalfArmy = false;
                     }
                 } break;
                 case int('a'):
@@ -580,10 +585,11 @@ int runLocalGame() {
                         landFocus(to);
                         break;
                     }
-                    Move mv = Move{1, game::playerFocus[1], to};
+                    Move mv = Move{1, game::playerFocus[1], to, takingHalfArmy};
                     if (!game::checkMove(mv)) {
                         movement.push_back(mv);
                         game::playerFocus[1] = to;
+                        takingHalfArmy = false;
                     }
                 } break;
                 case int('s'):
@@ -594,10 +600,11 @@ int runLocalGame() {
                         landFocus(to);
                         break;
                     }
-                    Move mv = Move{1, game::playerFocus[1], to};
+                    Move mv = Move{1, game::playerFocus[1], to, takingHalfArmy};
                     if (!game::checkMove(mv)) {
                         movement.push_back(mv);
                         game::playerFocus[1] = to;
+                        takingHalfArmy = false;
                     }
                 } break;
                 case int('d'):
@@ -608,13 +615,25 @@ int runLocalGame() {
                         landFocus(to);
                         break;
                     }
-                    Move mv = Move{1, game::playerFocus[1], to};
+                    Move mv = Move{1, game::playerFocus[1], to, takingHalfArmy};
                     if (!game::checkMove(mv)) {
                         movement.push_back(mv);
                         game::playerFocus[1] = to;
+                        takingHalfArmy = false;
                     }
                 } break;
 
+                case int('z'):
+                case int('Z'): {
+                    if (!game::isAlive[1]) break;
+                    const Coord focus = game::playerFocus[1];
+                    if (focus.x < 1 || focus.x > mapH || focus.y < 1 ||
+                        focus.y > mapW)
+                        break;
+                    if (takingHalfArmy ||
+                        !game::impassable(gameMap[focus.x][focus.y].type))
+                        takingHalfArmy = !takingHalfArmy;
+                } break;
                 case int('g'): {
                     landFocus(game::generalPositions[1]);
                     movement.clear();
@@ -624,11 +643,13 @@ int runLocalGame() {
                         Move mv = movement.back();
                         movement.pop_back();
                         game::playerFocus[1] = mv.from;
+                        takingHalfArmy = false;
                     }
                 } break;
                 case int('q'): {
                     movement.clear();
                     game::playerFocus[1] = game::playerPositions[1];
+                    takingHalfArmy = false;
                 } break;
                 case 27: { /*[ESC]*/
                     ui::notice::alert(L"EXIT",
@@ -646,6 +667,7 @@ int runLocalGame() {
                         std::chrono::steady_clock::now().time_since_epoch();
                     game::gameStartTime += aliveMask - bg;
                     if (!confirmSur) break;
+                    takingHalfArmy = false;
                     game::isAlive[1] = 0;
                     for (int i = 1; i <= mapH; ++i) {
                         for (int j = 1; j <= mapW; ++j) {
@@ -724,7 +746,8 @@ int runLocalGame() {
             int lackTurn = needFlushToTurn - game::curTurn;
             if (lackTurn <= 0 || gamePaused) {
                 cleardevice();
-                printMap(game::cheatCode, game::playerFocus[1]);
+                printMap(game::cheatCode, game::playerFocus[1],
+                         takingHalfArmy);
             }
             game::ranklist(lackTurn <= 0 || gamePaused);
             if (lackTurn <= 0 || gamePaused) {

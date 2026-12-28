@@ -253,6 +253,7 @@ struct Move {
     int id;         // player id of move
     Coord from;    // coordinate from
     Coord to;      // coordinate to
+    bool takeHalf = false;  // send floor(army / 2) instead of army - 1
 };
 
 //====value====//
@@ -335,7 +336,7 @@ bool isVisible(int x, int y, int visibilityMask);
  * @param cellColumn tile coordinate on y-axis
  */
 void printTileNum(bool visible, long long army, int cellRow,
-                   int cellColumn);
+                   int cellColumn, bool halfArmy = false);
 
 void createRandomMap(int height,
                      int width);  // generate random map (special) with H and W
@@ -351,7 +352,8 @@ void createFullPlainMap(int height, int width);
 void getAllFiles(string path, std::vector<string>& files, string fileExt);
 void initMaps();
 void readMap(int mid);                // read map and copy to gameMap
-void printMap(int visibilityMask, Coord focusPosition);  // print the current gameMap
+void printMap(int visibilityMask, Coord focusPosition,
+              bool halfArmy = false);  // print the current gameMap
 void drawMapTypeOptions(int selectedType, int top);
 
 std::pair<long long, long long> binarySearch(long long curTurn);

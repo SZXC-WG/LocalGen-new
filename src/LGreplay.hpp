@@ -69,7 +69,8 @@ Movement::Movement() {}
 Movement::Movement(Move m) { move = m; }
 string Movement::zip() {
     string res = "";
-    res += toBase64Char(move.id << 1 | 1);
+    // The historical low bit distinguishes full moves (set) from half moves.
+    res += toBase64Char(move.id << 1 | (move.takeHalf ? 0 : 1));
     res += encodeBase64Number(move.from.x, 2);
     res += encodeBase64Number(move.from.y, 2);
     res += encodeBase64Number(move.to.x, 2);
@@ -78,11 +79,13 @@ string Movement::zip() {
 }
 Movement decodeMove(std::span<const char> buf) {
     Movement mov;
-    mov.move = Move{(fromBase64Char(buf[0]) >> 1),
+    const int header = fromBase64Char(buf[0]);
+    mov.move = Move{header >> 1,
                      Coord{decodeBase64Number(buf.subspan(1, 2)),
                            decodeBase64Number(buf.subspan(3, 2))},
                      Coord{decodeBase64Number(buf.subspan(5, 2)),
-                           decodeBase64Number(buf.subspan(7, 2))}};
+                           decodeBase64Number(buf.subspan(7, 2))},
+                     !(header & 1)};
     return mov;
 }
 

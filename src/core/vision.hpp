@@ -49,15 +49,12 @@ class Vision {
    protected:
     // Visibility is stored as a 16-bit player bitmask (`mask_t`) per tile
     // across the padded `(height + 2) x (width + 2)` grid (border padding is
-    // 0):
-    //   - `vision`:     Hard vision during an update, merged with `softVision`
-    //                   and lit tiles at the end.
-    //   - `softVision`: Persistent soft-vision memory under Fading Smog.
+    // 0); under Fading Smog a second plane `[totalSize, 2 * totalSize)` holds
+    // persistent soft-vision memory.
     static constexpr std::pair<int, int> kDirs[4] = {
         {-1, 0}, {1, 0}, {0, -1}, {0, 1}};
 
     std::vector<mask_t> vision;
-    std::vector<mask_t> softVision;
 
     /// Bitmask for `player`, or `0` if neutral (`-1`).
     static constexpr mask_t playerBit(index_t player) noexcept {
@@ -108,31 +105,29 @@ class Vision {
     /// Extend it to 5x5 for the uncontested leader in adjacent army totals.
     void addLookoutVision(const Board& board, pos_t x, pos_t y) noexcept {
         army_t adjacentArmies[16] = {};
-        mask_t adjacentMask = 0;
+        uint32_t adjacentMask = 0;
         for (auto [dx, dy] : kDirs) {
             const Tile& nb = board.tileAt(x + dx, y + dy);
             if (nb.occupier < 0) continue;
             adjacentArmies[nb.occupier] += nb.army;
-            adjacentMask |= 1 << nb.occupier;
+            adjacentMask |= uint32_t{1} << nb.occupier;
         }
         if (!adjacentMask) return;
-        addRadiusVision<1, true>(board, adjacentMask, x, y);
+        addRadiusVision<1, true>(board, static_cast<mask_t>(adjacentMask), x,
+                                 y);
 
         mask_t leaderMask = 0;
         army_t largest = -2;
         army_t runnerUp = -2;  // -2 < (any positive integer) * 66 / 100 - 1
-        while (adjacentMask) {
-            const index_t player = std::countr_zero(adjacentMask);
-            const mask_t bit = adjacentMask & (~adjacentMask + 1);
-            const army_t army = adjacentArmies[player];
+        for (uint32_t m = adjacentMask; m; m &= m - 1) {
+            const army_t army = adjacentArmies[std::countr_zero(m)];
             if (army > largest) {
-                leaderMask = bit;
+                leaderMask = static_cast<mask_t>(m & -m);
                 runnerUp = largest;
                 largest = army;
             } else if (army > runnerUp) {
                 runnerUp = army;
             }
-            adjacentMask ^= bit;
         }
 
         if (runnerUp < largest * 66 / 100 - 1) {
@@ -162,13 +157,14 @@ class Vision {
 
     /// Recompute hard vision specialized for the active vision modifiers.
     template <bool watchtower, bool mistyVeil>
-    void updateHardVision(const Board& board, Scratch& scratch) {
+    void updateHardVision(const Board& board, std::size_t totalSize,
+                          Scratch& scratch) {
         const pos_t height = board.getHeight(), width = board.getWidth();
         const pos_t stride = board.stride();
         const Tile* map = board.tiles().data();
         mask_t* __restrict plane = scratch.plane.data();
         scratch.litTiles.clear();
-        std::fill(vision.begin(), vision.end(), 0);
+        std::fill_n(vision.data(), totalSize, mask_t{0});
 
         for (pos_t x = 1; x <= height; ++x) {
             for (pos_t y = 1, t = x * stride + 1; y <= width; ++y, ++t) {
@@ -206,15 +202,10 @@ class Vision {
     // ---- Soft Vision (Fading Smog) Helpers ----------------------------------
 
     /// Bitwise OR of the 4 orthogonal neighbors of `t` in `plane`.
-    static constexpr mask_t orthoMask(const std::vector<mask_t>& plane, pos_t t,
+    static constexpr mask_t orthoMask(const mask_t* plane, pos_t t,
                                       pos_t stride) noexcept {
         return plane[t - stride] | plane[t + stride] | plane[t - 1] |
                plane[t + 1];
-    }
-
-    /// Hard vision on `t` suppresses any other player's soft vision on `t`.
-    mask_t knownVision(pos_t t) const noexcept {
-        return vision[t] ? vision[t] : softVision[t];
     }
 
     /// Prune soft vision to 4-connected components rooted at owned territory
@@ -222,9 +213,15 @@ class Vision {
     void updateSoftVision(const Board& board, bool expand, Scratch& scratch) {
         const pos_t height = board.getHeight(), width = board.getWidth();
         const pos_t stride = board.stride();
-        const pos_t end = static_cast<pos_t>(board.tiles().size()) - stride;
-        mask_t* pass = scratch.plane.data();
-        mask_t* reach = scratch.softReach.data();
+        const std::size_t totalSize = board.tiles().size();
+        const pos_t end = static_cast<pos_t>(totalSize) - stride;
+        mask_t* __restrict vis = vision.data();
+        mask_t* __restrict soft = vis + totalSize;
+        mask_t* __restrict pass = scratch.plane.data();
+        mask_t* __restrict reach = scratch.softReach.data();
+        auto knownVision = [vis, soft](pos_t t) noexcept {
+            return vis[t] ? vis[t] : soft[t];
+        };
         scratch.softFrontier.clear();
 
         // 1. Seed owned tiles (`pass[t]` holds `owner` from updateHardVision)
@@ -274,22 +271,21 @@ class Vision {
         if (expand) {
             const Tile* map = board.tiles().data();
             for (pos_t t = stride; t < end; ++t) {
-                pass[t] = reach[t] & softVision[t] &
-                          maskIf(!isImpassableTile(map[t].type));
+                pass[t] =
+                    reach[t] & soft[t] & maskIf(!isImpassableTile(map[t].type));
             }
             for (pos_t x = 1; x <= height; ++x) {
                 for (pos_t y = 1, t = x * stride + 1; y <= width; ++y, ++t) {
-                    softVision[t] |= orthoMask(scratch.plane, t, stride);
+                    soft[t] |= orthoMask(pass, t, stride);
                 }
             }
         }
 
         // 5. Commit pruned soft vision and merge into final vision.
         for (pos_t t = stride; t < end; ++t) {
-            const mask_t next =
-                knownVision(t) & orthoMask(scratch.softReach, t, stride);
-            softVision[t] = next;
-            vision[t] |= next;
+            const mask_t next = knownVision(t) & orthoMask(reach, t, stride);
+            soft[t] = next;
+            vis[t] |= next;
         }
     }
 
@@ -302,18 +298,22 @@ class Vision {
         assert(0 < playerCount && playerCount <= 16);
         const mask_t allPlayers = (uint32_t(1) << playerCount) - 1;
         const pos_t height = board.getHeight(), width = board.getWidth();
-        const pos_t stride = board.stride();
         const std::size_t totalSize = board.tiles().size();
-
-        if (vision.size() != totalSize) {
-            vision.assign(totalSize, 0);
-            softVision.clear();
+        const std::size_t wantedSize =
+            modifiers.fadingSmog ? totalSize * 2 : totalSize;
+        if (vision.size() != wantedSize) {
+            vision.assign(wantedSize, 0);
+            halfTurn = 0;
         }
 
         if (modifiers.crystalClear) {
-            for (pos_t x = 1; x <= height; ++x)
-                std::fill_n(vision.begin() + x * stride + 1, width, allPlayers);
-            softVision.clear();
+            const pos_t stride = board.stride();
+            if (halfTurn == 0 || vision[stride + 1] != allPlayers) {
+                std::fill_n(vision.data(), totalSize, mask_t{0});
+                for (pos_t x = 1; x <= height; ++x)
+                    std::fill_n(vision.data() + x * stride + 1, width,
+                                allPlayers);
+            }
             return;
         }
 
@@ -325,20 +325,22 @@ class Vision {
         }
 
         if (modifiers.watchtower)
-            modifiers.mistyVeil ? updateHardVision<true, true>(board, scratch)
-                                : updateHardVision<true, false>(board, scratch);
+            modifiers.mistyVeil
+                ? updateHardVision<true, true>(board, totalSize, scratch)
+                : updateHardVision<true, false>(board, totalSize, scratch);
         else
             modifiers.mistyVeil
-                ? updateHardVision<false, true>(board, scratch)
-                : updateHardVision<false, false>(board, scratch);
+                ? updateHardVision<false, true>(board, totalSize, scratch)
+                : updateHardVision<false, false>(board, totalSize, scratch);
 
-        if (!modifiers.fadingSmog) {
-            softVision.clear();
-        } else if (softVision.empty() || halfTurn == 0) {
-            softVision = vision;
-        } else {
-            scratch.softReach.resize(totalSize);
-            updateSoftVision(board, halfTurn % 25 == 0, scratch);
+        if (modifiers.fadingSmog) {
+            if (halfTurn == 0)
+                std::copy_n(vision.data(), totalSize,
+                            vision.data() + totalSize);
+            else {
+                scratch.softReach.resize(totalSize);
+                updateSoftVision(board, halfTurn % 25 == 0, scratch);
+            }
         }
 
         for (pos_t t : scratch.litTiles) vision[t] = allPlayers;

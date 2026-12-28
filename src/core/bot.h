@@ -16,7 +16,6 @@
 #include <memory>
 #include <ranges>
 #include <string>
-#include <vector>
 
 #include "player.hpp"
 
@@ -48,10 +47,7 @@ class BotFactory {
         return entries.at(name).maxPlayers;
     }
 
-    std::vector<std::string> list() const {
-        auto keys = std::views::keys(entries);
-        return {keys.begin(), keys.end()};
-    }
+    auto list() const noexcept { return std::views::keys(entries); }
 
     std::unique_ptr<BasicBot> create(const std::string& name) const {
         return entries.at(name).create();

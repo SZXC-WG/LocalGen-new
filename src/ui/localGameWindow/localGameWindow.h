@@ -13,6 +13,7 @@
 #include <QTimer>
 #include <QWidget>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include "../analysisChartWidget/analysisChartWidget.h"
@@ -37,7 +38,7 @@ class LocalGameWindow : public QDialog {
     ChatMessageEntry formatChatMessage(const GameEvent& event) const;
     QString playerDisplayName(index_t playerId) const;
     void updateView(const BoardView& boardView);
-    void updateLeaderboard(const std::vector<RankItem>& rank);
+    void updateLeaderboard(std::span<const RankItem> rank);
     void runHalfTurn();
     void scheduleNextHalfTurn(double delayMs);
     void positionFloatingWidgets();

@@ -221,7 +221,7 @@ void LocalGameWindow::scheduleNextHalfTurn(double delayMs) {
     halfTurnTimer.start(static_cast<int>(std::lround(delayMs)));
 }
 
-void LocalGameWindow::updateLeaderboard(const std::vector<RankItem>& rank) {
+void LocalGameWindow::updateLeaderboard(std::span<const RankItem> rank) {
     if (analysisChartWidget != nullptr) {
         analysisChartWidget->updateAnalysis(rank);
     }

@@ -307,12 +307,9 @@ class Screen {
 };
 
 string message(const ReplayEngine& engine) {
-    const auto& events = engine.events();
-    const auto end =
-        std::ranges::upper_bound(events, engine.currentHalfTurn(), {},
-                                 &ReplayTimelineEvent::visibleAtHalfTurn);
-    if (end == events.begin()) return {};
-    const auto& last = *std::prev(end);
+    const auto events = engine.visibleEvents();
+    if (events.empty()) return {};
+    const auto& last = events.back();
     auto name = [&](index_t id) {
         return "#" + to_string(id) + " " + engine.data().players[id].name;
     };
@@ -458,7 +455,7 @@ struct ReplayPlayer {
     }
 
     void jumpToEvent(bool next) {
-        const auto& marks = engine.markers();
+        const auto marks = engine.markers();
         auto [first, last] =
             std::ranges::equal_range(marks, engine.currentHalfTurn(), {},
                                      &ReplayTimelineMarker::halfTurn);

@@ -56,7 +56,6 @@ class ReplayWindow : public QDialog {
     void adjustSpeedStep(int deltaIndex);
     void cyclePov();
     void setPovMask(uint16_t mask);
-    uint16_t alivePlayersMask() const noexcept;
 
     void refreshDisplay();
     void refreshMapView();

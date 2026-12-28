@@ -31,7 +31,6 @@
 #include <span>
 #include <string>
 #include <tuple>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -95,69 +94,50 @@ class GameState {
         eliminatedTurn[player] = curHalfTurn;
     }
 
-    template <typename EmitFn>
-    void emitEvent(EmitFn&& onEvent, GameMessageData messageData) const {
-        if constexpr (!std::is_same_v<std::decay_t<EmitFn>, std::nullptr_t>) {
-            onEvent(GameEvent{curHalfTurn, std::move(messageData)});
-        }
-    }
-
     /// Emit system notices listing enabled modifiers and special tile types.
-    template <typename EmitFn>
-    void emitInitialNotices(EmitFn&& onEvent) const {
-        if constexpr (std::is_same_v<std::decay_t<EmitFn>, std::nullptr_t>) {
-            return;
-        } else {
-            // Active modifiers
-            std::string modList;
-            std::size_t modCount = 0;
-            for (const auto& desc : MODIFIER_DESCRIPTORS) {
-                if (!(mod.*(desc.field))) continue;
-                if (modCount++ > 0) modList.append(", ");
-                modList.append(desc.name);
-            }
-            if (modCount == 1) {
-                emitEvent(
-                    onEvent,
-                    GameMessageText{-1, "1 modifier is enabled: " + modList});
-            } else if (modCount > 1) {
-                emitEvent(onEvent,
-                          GameMessageText{
-                              -1, std::to_string(modCount) +
-                                      " modifiers are enabled: " + modList});
-            }
+    void emitInitialNotices(std::vector<GameMessageData>& messages) const {
+        // Active modifiers
+        std::string modList;
+        std::size_t modCount = 0;
+        for (const auto& desc : MODIFIER_DESCRIPTORS) {
+            if (!(mod.*(desc.field))) continue;
+            if (modCount++ > 0) modList.append(", ");
+            modList.append(desc.name);
+        }
+        if (modCount > 0) {
+            messages.push_back(GameMessageText{
+                -1, std::to_string(modCount) +
+                        (modCount == 1 ? " modifier is enabled: "
+                                       : " modifiers are enabled: ") +
+                        modList});
+        }
 
-            // Special tile types present on board
-            bool hasTile[TILE_CAPTURED_GENERAL + 1] = {};
-            for (const Tile& tile : board.tiles()) {
-                hasTile[tile.type] = true;
-            }
+        // Special tile types present on board
+        bool hasTile[TILE_CAPTURED_GENERAL + 1] = {};
+        for (const Tile& tile : board.tiles()) {
+            hasTile[tile.type] = true;
+        }
 
-            static constexpr std::pair<tile_type_e, const char*>
-                kSpecialTypes[] = {
-                    {TILE_SWAMP, "swamps"},
-                    {TILE_DESERT, "deserts"},
-                    {TILE_LOOKOUT, "lookouts"},
-                    {TILE_OBSERVATORY, "observatories"},
-            };
+        static constexpr std::pair<tile_type_e, const char*> kSpecialTypes[] = {
+            {TILE_SWAMP, "swamps"},
+            {TILE_DESERT, "deserts"},
+            {TILE_LOOKOUT, "lookouts"},
+            {TILE_OBSERVATORY, "observatories"},
+        };
 
-            std::string tileList;
-            std::size_t tileCount = 0;
-            for (auto [type, label] : kSpecialTypes) {
-                if (!hasTile[type]) continue;
-                if (tileCount++ > 0) tileList.append(", ");
-                tileList.append(label);
-            }
-            if (tileCount == 1) {
-                emitEvent(onEvent,
-                          GameMessageText{
-                              -1, "1 special tile is enabled: " + tileList});
-            } else if (tileCount > 1) {
-                emitEvent(onEvent, GameMessageText{
-                                       -1, std::to_string(tileCount) +
-                                               " special tiles are enabled: " +
-                                               tileList});
-            }
+        std::string tileList;
+        std::size_t tileCount = 0;
+        for (auto [type, label] : kSpecialTypes) {
+            if (!hasTile[type]) continue;
+            if (tileCount++ > 0) tileList.append(", ");
+            tileList.append(label);
+        }
+        if (tileCount > 0) {
+            messages.push_back(GameMessageText{
+                -1, std::to_string(tileCount) +
+                        (tileCount == 1 ? " special tile is enabled: "
+                                        : " special tiles are enabled: ") +
+                        tileList});
         }
     }
 
@@ -198,8 +178,8 @@ class GameState {
 
     /// Handle `p1` capturing `p2`'s general: eliminate `p2`, halve `p2`'s
     /// remaining armies, transfer territory to `p1`, and emit the capture.
-    template <typename EmitFn>
-    void capture(index_t p1, index_t p2, EmitFn&& onEvent) {
+    void capture(index_t p1, index_t p2,
+                 std::vector<GameMessageData>& messages) {
         ++killCount[p1];
         if (isAlive(p2)) {
             eliminatePlayer(p2);
@@ -228,7 +208,7 @@ class GameState {
             }
         }
 
-        emitEvent(onEvent, GameMessageCapture{p1, p2});
+        messages.push_back(GameMessageCapture{p1, p2});
     }
 
     /// Tick surrender countdowns and neutralize players whose timers expire.
@@ -271,8 +251,8 @@ class GameState {
     }
 
     /// Execute a single army move for `player` if still valid.
-    template <typename EmitFn>
-    void executeMove(index_t player, const Move& move, EmitFn&& onEvent) {
+    void executeMove(index_t player, const Move& move,
+                     std::vector<GameMessageData>& messages) {
         // Earlier moves can capture the source or deplete its army.
         Tile& fromTile = board.tileAt(move.from);
         if (fromTile.occupier != player || fromTile.army <= 1) return;
@@ -292,15 +272,15 @@ class GameState {
             (mod.defenseless && toTile.type == TILE_GENERAL)) {
             toTile.army = std::max<army_t>(0, -toTile.army);
             if (toTile.type == TILE_GENERAL) {
-                capture(player, toTile.occupier, onEvent);
+                capture(player, toTile.occupier, messages);
             }
             toTile.occupier = player;
         }
     }
 
     /// Process surrenders, sort valid army moves by priority, and execute them.
-    template <typename EmitFn>
-    void resolveMoves(std::span<const Move> moves, EmitFn&& onEvent) {
+    void resolveMoves(std::span<const Move> moves,
+                      std::vector<GameMessageData>& messages) {
         std::array<index_t, 16> moveOrder{};
         std::size_t moveCount = 0;
 
@@ -314,7 +294,7 @@ class GameState {
                 surrLeft[i] = 50;
                 surrenderingMask |= playerBit(i);
                 eliminatePlayer(i);
-                emitEvent(onEvent, GameMessageSurrender{i});
+                messages.push_back(GameMessageSurrender{i});
             }
         }
 
@@ -326,20 +306,20 @@ class GameState {
 
         for (std::size_t k = 0; k < moveCount; ++k) {
             const index_t player = moveOrder[k];
-            executeMove(player, moves[player], onEvent);
+            executeMove(player, moves[player], messages);
         }
     }
 
     /// Advance turn timers, check victory, update board growth, and optionally
     /// refresh vision.
-    template <typename EmitFn>
-    void advanceHalfTurn(Vision::Scratch& scratch, EmitFn&& onEvent,
+    void advanceHalfTurn(Vision::Scratch& scratch,
+                         std::vector<GameMessageData>& messages,
                          bool updateVision = true) {
         processSurrenderQueue();
 
         if (aliveMask && isOver()) {
-            emitEvent(onEvent, GameMessageWin{static_cast<index_t>(
-                                   std::countr_zero<uint32_t>(aliveMask))});
+            messages.push_back(GameMessageWin{
+                static_cast<index_t>(std::countr_zero<uint32_t>(aliveMask))});
         }
 
         ++curHalfTurn;
@@ -397,17 +377,18 @@ class GameState {
 
     /// Advance one half-turn with legal moves from `BasicGame::collectMoves()`.
     /// Use `MoveType::EMPTY` for idle or eliminated players.
-    template <typename EmitFn>
-    void stepWithLegalMoves(std::span<const Move> moves,
-                            Vision::Scratch& scratch, EmitFn&& onEvent,
-                            bool updateVision = true) {
+    std::vector<GameMessageData> stepWithLegalMoves(std::span<const Move> moves,
+                                                    Vision::Scratch& scratch,
+                                                    bool updateVision = true) {
         assert(!isOver());
         assert(moves.size() == static_cast<std::size_t>(playerCount));
+        std::vector<GameMessageData> messages;
         if (curHalfTurn == 0) {
-            emitInitialNotices(onEvent);
+            emitInitialNotices(messages);
         }
-        resolveMoves(moves, onEvent);
-        advanceHalfTurn(scratch, onEvent, updateVision);
+        resolveMoves(moves, messages);
+        advanceHalfTurn(scratch, messages, updateVision);
+        return messages;
     }
 
     /// Recompute visibility for the current board state.
@@ -415,27 +396,25 @@ class GameState {
         vision.update(board, mod, playerCount, curHalfTurn, scratch);
     }
 
-    /// Advance the simulation by one half-turn using `moves`. Pass a callable
-    /// `onEvent(GameEvent&&)` to observe emitted events, or `nullptr` to skip
-    /// event construction entirely. Illegal moves are ignored.
-    template <typename EmitFn = std::nullptr_t>
-    void step(std::span<const Move> moves, Vision::Scratch& scratch,
-              EmitFn&& onEvent = nullptr, bool updateVision = true) {
+    /// Advance the simulation by one half-turn using `moves` and return any
+    /// emitted messages. Illegal moves are ignored.
+    std::vector<GameMessageData> step(std::span<const Move> moves,
+                                      Vision::Scratch& scratch,
+                                      bool updateVision = true) {
         assert(moves.size() == static_cast<std::size_t>(playerCount));
         std::array<Move, 16> legalMoves{};
         for (index_t i = 0; i < playerCount; ++i) {
             if (isAlive(i) && isMoveAvailable(i, moves[i]))
                 legalMoves[i] = moves[i];
         }
-        stepWithLegalMoves(std::span(legalMoves).first(moves.size()), scratch,
-                           std::forward<EmitFn>(onEvent), updateVision);
+        return stepWithLegalMoves(std::span(legalMoves).first(moves.size()),
+                                  scratch, updateVision);
     }
 
     /// Convenience overload allocating a temporary vision scratch buffer.
-    template <typename EmitFn = std::nullptr_t>
-    void step(std::span<const Move> moves, EmitFn&& onEvent = nullptr) {
+    std::vector<GameMessageData> step(std::span<const Move> moves) {
         Vision::Scratch scratch;
-        step(moves, scratch, std::forward<EmitFn>(onEvent));
+        return step(moves, scratch);
     }
 
     /// Populate `rank` (must have size `playerCount`) with the current
@@ -507,13 +486,7 @@ class GameState {
         assert(isValidPlayer(player));
         return (aliveMask >> player) & 1;
     }
-    std::vector<index_t> getAlivePlayers() const {
-        std::vector<index_t> res;
-        res.reserve(static_cast<std::size_t>(getAlivePlayerCount()));
-        for (uint32_t m = aliveMask; m; m &= m - 1)
-            res.push_back(std::countr_zero(m));
-        return res;
-    }
+    constexpr uint16_t getAliveMask() const noexcept { return aliveMask; }
 
     void view(index_t player, BoardView& out) const {
         assert(isValidPlayer(player));
@@ -554,6 +527,7 @@ class BasicGame {
     mutable std::vector<BoardView> playerViews;
     std::vector<Move> lastMoves;
     std::vector<RankItem> rankBuffer;
+    std::vector<GameEvent> eventQueue;
 
     std::function<void(const GameEvent&)> eventCallback;
 
@@ -633,11 +607,19 @@ class BasicGame {
         }
     }
 
-    void dispatchEvent(GameEvent event) {
-        for (const auto& player : players) {
-            player->onGameEvent(event);
+    void emitMessages(turn_t halfTurn, std::span<GameMessageData> messages) {
+        if (messages.empty()) return;
+        const bool idle = eventQueue.empty();
+        for (GameMessageData& msg : messages) {
+            eventQueue.push_back({halfTurn, std::move(msg)});
         }
-        if (eventCallback) eventCallback(event);
+        if (!idle) return;
+        for (std::size_t i = 0; i < eventQueue.size(); ++i) {
+            const GameEvent event = std::move(eventQueue[i]);
+            for (const auto& player : players) player->onGameEvent(event);
+            if (eventCallback) eventCallback(event);
+        }
+        eventQueue.clear();
     }
 
    public:
@@ -667,6 +649,7 @@ class BasicGame {
         std::optional<std::uint64_t> spawnSeed = std::nullopt) {
         if (!initSpawn(spawnSeed)) return 1;
         state.init(visionScratch);
+        state.ranklist(rankBuffer);
 
         const GameConstantsPack constants{
             state.getBoard().getHeight(), state.getBoard().getWidth(),
@@ -690,17 +673,16 @@ class BasicGame {
     void step() {
         assert(!state.isOver());
         collectMoves();
-        state.stepWithLegalMoves(
-            lastMoves, visionScratch,
-            [this](GameEvent event) { dispatchEvent(std::move(event)); });
-
+        const turn_t halfTurn = state.getCurHalfTurn();
+        auto messages = state.stepWithLegalMoves(lastMoves, visionScratch);
         state.ranklist(rankBuffer);
+        emitMessages(halfTurn, messages);
         for (index_t i = 0; i < getPlayerCount(); ++i) {
             if (state.isAlive(i)) players[i]->requestMove(view(i), rankBuffer);
         }
     }
 
-    std::vector<RankItem> ranklist() const { return state.ranklist(); }
+    std::span<const RankItem> ranklist() const noexcept { return rankBuffer; }
 
     // ---- State & View Queries -----------------------------------------------
 
@@ -725,17 +707,13 @@ class BasicGame {
     bool isAlive(index_t player) const noexcept {
         return state.isAlive(player);
     }
-    std::vector<index_t> getAlivePlayers() const {
-        return state.getAlivePlayers();
-    }
+    uint16_t getAliveMask() const noexcept { return state.getAliveMask(); }
 
     const std::string& getName(index_t player) const noexcept {
         return names[player];
     }
-    constexpr const std::vector<std::string>& getNames() const noexcept {
-        return names;
-    }
-    const std::vector<Move>& getLastMoves() const noexcept { return lastMoves; }
+    std::span<const std::string> getNames() const noexcept { return names; }
+    std::span<const Move> getLastMoves() const noexcept { return lastMoves; }
     const std::deque<Move>& getPlayerMoveQueue(index_t player) const {
         return players.at(player)->getMoveQueue();
     }
@@ -760,8 +738,7 @@ class BasicGame {
     }
 
     void broadcast(GameMessageData messageData) {
-        dispatchEvent(
-            GameEvent{state.getCurHalfTurn(), std::move(messageData)});
+        emitMessages(state.getCurHalfTurn(), {&messageData, 1});
     }
 
     void sendPlayerMessage(index_t sender, std::string text) {

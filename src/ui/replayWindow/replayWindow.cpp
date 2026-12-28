@@ -438,32 +438,17 @@ void ReplayWindow::adjustSpeedStep(int deltaIndex) {
         speedCombo->currentIndex() + deltaIndex, 0, speedCombo->count() - 1));
 }
 
-uint16_t ReplayWindow::alivePlayersMask() const noexcept {
-    uint16_t mask = 0;
-    for (index_t i = 0; i < engine.data().playerCount(); ++i) {
-        if (engine.isAlive(i)) mask |= static_cast<uint16_t>(1u << i);
-    }
-    return mask;
-}
-
 void ReplayWindow::cyclePov() {
-    const index_t count = engine.data().playerCount();
-
-    index_t start = 0;
-    if (povMask != 0) {
-        if (!std::has_single_bit(povMask)) {
-            setPovMask(0);
-            return;
-        }
-        start = static_cast<index_t>(std::countr_zero(povMask)) + 1;
+    if (povMask != 0 && !std::has_single_bit(povMask)) {
+        setPovMask(0);
+        return;
     }
-    for (index_t p = start; p < count; ++p) {
-        if (engine.isAlive(p)) {
-            setPovMask(static_cast<uint16_t>(1u << p));
-            return;
-        }
-    }
-    setPovMask(0);
+    const uint32_t higherMask =
+        povMask == 0 ? ~uint32_t{0} : ~((uint32_t{povMask} << 1) - 1u);
+    const uint32_t candidates = engine.getAliveMask() & higherMask;
+    setPovMask(candidates
+                   ? static_cast<uint16_t>(1u << std::countr_zero(candidates))
+                   : 0);
 }
 
 void ReplayWindow::setPovMask(uint16_t mask) {
@@ -475,7 +460,7 @@ void ReplayWindow::setPovMask(uint16_t mask) {
 }
 
 void ReplayWindow::refreshDisplay() {
-    povMask &= alivePlayersMask();
+    povMask &= engine.getAliveMask();
     leaderboardWidget->setPovMask(povMask);
     refreshMapView();
     refreshMoveOverlays();
@@ -511,11 +496,8 @@ void ReplayWindow::refreshLeaderboard() {
 }
 
 void ReplayWindow::refreshChatEvents() {
-    const auto& events = engine.events();
-    const std::size_t targetCount = static_cast<std::size_t>(
-        std::ranges::upper_bound(events, engine.currentHalfTurn(), {},
-                                 &ReplayTimelineEvent::visibleAtHalfTurn) -
-        events.begin());
+    const auto events = engine.visibleEvents();
+    const std::size_t targetCount = events.size();
     if (targetCount == displayedEventCount) return;
 
     const std::size_t maxKeep =

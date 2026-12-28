@@ -725,7 +725,7 @@ GameResult runSingleGame(const MatchOptions& options, int gameNumber,
         }
     }
 
-    const std::vector<RankItem> finalRank = game.ranklist();
+    const auto finalRank = game.ranklist();
     result.stepLimitReached = !game.isOver();
     for (std::size_t i = 0; i < botCount; ++i) {
         const RankItem& item = finalRank[i];
@@ -990,7 +990,7 @@ int runListCommand(const QStringList& args) {
     if (const int rc = p.parse(args); rc >= 0) return rc;
 
     const auto& factory = BotFactory::instance();
-    const std::vector<std::string> bots = factory.list();
+    const auto bots = factory.list();
     std::cout << "Registered Bots (" << bots.size() << "):\n";
     for (const std::string& name : bots) {
         std::cout << "  " << name;

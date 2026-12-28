@@ -222,7 +222,7 @@ class ReplayRecorder {
    public:
     /// Begin recording immediately after `game.init()` succeeds.
     void begin(const BasicGame& game, ReplayMetadata metadata,
-               const std::vector<ReplayPlayerKind>& playerKinds,
+               std::span<const ReplayPlayerKind> playerKinds,
                bool recordChat = true, bool recordMoveQueues = true) {
         data_ = ReplayData{};
         pendingQueues_.clear();
@@ -280,7 +280,7 @@ class ReplayRecorder {
         assert(inStep_);
         inStep_ = false;
 
-        const std::vector<Move>& executedMoves = game.getLastMoves();
+        const auto executedMoves = game.getLastMoves();
         for (index_t i = 0; i < static_cast<index_t>(executedMoves.size());
              ++i) {
             if (executedMoves[i].type != MoveType::EMPTY) {
@@ -393,36 +393,6 @@ class ReplayEngine {
         snapshots_.push_back(sim);
         appendRank();
 
-        turn_t activeStep = 0;
-        auto onEvent = [&](GameEvent ev) {
-            const auto* txt = std::get_if<GameMessageText>(&ev.data);
-            const turn_t visibleAt =
-                (activeStep == 0 && txt != nullptr && txt->sender == -1)
-                    ? 0
-                    : activeStep + 1;
-
-            if (const auto* cap = std::get_if<GameMessageCapture>(&ev.data)) {
-                markers_.push_back({activeStep + 1,
-                                    ReplayTimelineMarker::Kind::Capture,
-                                    cap->capturer, cap->captured});
-            } else if (const auto* surr =
-                           std::get_if<GameMessageSurrender>(&ev.data)) {
-                markers_.push_back({activeStep + 1,
-                                    ReplayTimelineMarker::Kind::Surrender,
-                                    surr->player, -1});
-            } else if (const auto* win =
-                           std::get_if<GameMessageWin>(&ev.data)) {
-                markers_.push_back({activeStep + 1,
-                                    ReplayTimelineMarker::Kind::Win,
-                                    win->winner, -1});
-                if (replay.metadata.winner == -1) {
-                    replay.metadata.winner = win->winner;
-                }
-            }
-
-            events_.push_back({visibleAt, std::move(ev)});
-        };
-
         const bool updateVisionEachStep = replay.modifiers.fadingSmog;
         for (turn_t h = 0; h < total; ++h) {
             if (sim.isOver()) {
@@ -431,9 +401,33 @@ class ReplayEngine {
                     errMsg,
                     "Replay contains moves after the match has already ended.");
             }
-            activeStep = h;
             detail::fillStepMoves(replay.movesAt(h), stepSpan);
-            sim.step(stepSpan, visionScratch_, onEvent, updateVisionEachStep);
+            for (GameMessageData& msg :
+                 sim.step(stepSpan, visionScratch_, updateVisionEachStep)) {
+                const auto* txt = std::get_if<GameMessageText>(&msg);
+                const turn_t visibleAt =
+                    (h == 0 && txt != nullptr && txt->sender == -1) ? 0 : h + 1;
+
+                if (const auto* cap = std::get_if<GameMessageCapture>(&msg)) {
+                    markers_.push_back({h + 1,
+                                        ReplayTimelineMarker::Kind::Capture,
+                                        cap->capturer, cap->captured});
+                } else if (const auto* surr =
+                               std::get_if<GameMessageSurrender>(&msg)) {
+                    markers_.push_back({h + 1,
+                                        ReplayTimelineMarker::Kind::Surrender,
+                                        surr->player, -1});
+                } else if (const auto* win =
+                               std::get_if<GameMessageWin>(&msg)) {
+                    markers_.push_back({h + 1, ReplayTimelineMarker::Kind::Win,
+                                        win->winner, -1});
+                    if (replay.metadata.winner == -1) {
+                        replay.metadata.winner = win->winner;
+                    }
+                }
+
+                events_.push_back({visibleAt, {h, std::move(msg)}});
+            }
             appendRank();
             if ((h + 1) % snapshotInterval_ == 0) {
                 if (!updateVisionEachStep) sim.refreshVision(visionScratch_);
@@ -533,6 +527,7 @@ class ReplayEngine {
     bool isAlive(index_t player) const noexcept {
         return state_.isAlive(player);
     }
+    uint16_t getAliveMask() const noexcept { return state_.getAliveMask(); }
 
     Coord findGeneral(index_t player) const noexcept {
         Coord found{-1, -1};
@@ -549,18 +544,21 @@ class ReplayEngine {
     std::span<const RankItem> rankHistory() const noexcept {
         return rankHistory_;
     }
-    const std::vector<ReplayTimelineEvent>& events() const noexcept {
+    std::span<const ReplayTimelineEvent> events() const noexcept {
         return events_;
     }
-    const std::vector<ReplayTimelineMarker>& markers() const noexcept {
+    std::span<const ReplayTimelineEvent> visibleEvents() const noexcept {
+        return {events_.begin(), std::ranges::upper_bound(
+                                     events_, currentHalfTurn(), {},
+                                     &ReplayTimelineEvent::visibleAtHalfTurn)};
+    }
+    std::span<const ReplayTimelineMarker> markers() const noexcept {
         return markers_;
     }
 
-    const std::vector<ReplayPlayerQueueEntry>& currentMoveQueues()
-        const noexcept {
-        static const std::vector<ReplayPlayerQueueEntry> kEmpty;
+    std::span<const ReplayPlayerQueueEntry> currentMoveQueues() const noexcept {
         if (!data_.hasMoveQueues() || currentHalfTurn() == totalHalfTurns())
-            return kEmpty;
+            return {};
         return data_.halfTurnQueues[currentHalfTurn()];
     }
 
@@ -570,7 +568,7 @@ class ReplayEngine {
         const auto stepSpan = std::span{stepBuffer}.first(
             static_cast<std::size_t>(data_.playerCount()));
         detail::fillStepMoves(data_.movesAt(currentHalfTurn()), stepSpan);
-        state_.step(stepSpan, visionScratch_, nullptr, updateVision);
+        state_.step(stepSpan, visionScratch_, updateVision);
     }
 
     void reset() {

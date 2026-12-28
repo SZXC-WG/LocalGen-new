@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <span>
 #include <string>
 #include <utility>
 #include <variant>
@@ -94,28 +95,39 @@ struct ReplayChatMessage {
 /// Complete in-memory representation of a recorded match.
 struct ReplayData {
     ReplayMetadata metadata;
-    Modifiers modifiers{};
     std::vector<ReplayPlayerInfo> players;
     Board initialBoard;  ///< Post-`initSpawn()` board at half-turn 0
 
-    /// Required: executed moves per half-turn (`[k]` transitions k -> k+1).
-    std::vector<std::vector<ReplayMoveEntry>> halfTurnMoves;
+    /// Required: executed moves per half-turn in flat CSR layout
+    /// (`movesAt(k)` transitions half-turn k -> k+1).
+    std::vector<ReplayMoveEntry> moves;
+    std::vector<uint32_t> halfTurnMoveEnds;
 
     /// Optional: player/bot chat messages sent during the match.
-    bool includesChat = false;
     std::vector<ReplayChatMessage> chatMessages;
 
     /// Optional: pre-step move queues per half-turn.
-    bool includesMoveQueues = false;
     std::vector<std::vector<ReplayPlayerQueueEntry>> halfTurnQueues;
+
+    Modifiers modifiers{};
+    bool includesChat = false;
+    bool includesMoveQueues = false;
 
     bool hasChat() const noexcept { return includesChat; }
     bool hasMoveQueues() const noexcept { return includesMoveQueues; }
     turn_t totalHalfTurns() const noexcept {
-        return static_cast<turn_t>(halfTurnMoves.size());
+        return static_cast<turn_t>(halfTurnMoveEnds.size());
     }
     index_t playerCount() const noexcept {
         return static_cast<index_t>(players.size());
+    }
+
+    std::span<const ReplayMoveEntry> movesAt(turn_t halfTurn) const noexcept {
+        assert(halfTurn < totalHalfTurns());
+        const std::size_t begin =
+            halfTurn == 0 ? 0 : halfTurnMoveEnds[halfTurn - 1];
+        const std::size_t end = halfTurnMoveEnds[halfTurn];
+        return {moves.data() + begin, end - begin};
     }
 
     /// Return a copy containing only the requested optional sections.
@@ -140,10 +152,14 @@ inline constexpr int MAX_REPLAY_PLAYERS = 16;
 inline constexpr quint16 MAX_REPLAY_QUEUE_LENGTH = 4096u;
 
 /// Expand the sparse moves for a half-turn into one slot per player.
-inline void fillStepMoves(const std::vector<ReplayMoveEntry>& entries,
-                          auto& moves) {
+inline void fillStepMoves(std::span<const ReplayMoveEntry> entries,
+                          std::span<Move> moves) noexcept {
     std::ranges::fill(moves, Move{});
-    for (const auto& entry : entries) moves.at(entry.player) = entry.move;
+    for (const auto& entry : entries) {
+        assert(entry.player >= 0 &&
+               static_cast<std::size_t>(entry.player) < moves.size());
+        moves[entry.player] = entry.move;
+    }
 }
 
 inline bool setReplayError(QString& errMsg, const QString& msg) {
@@ -261,14 +277,14 @@ class ReplayRecorder {
         inStep_ = false;
 
         const std::vector<Move>& executedMoves = game.getLastMoves();
-        std::vector<ReplayMoveEntry> moveEntries;
         for (index_t i = 0; i < static_cast<index_t>(executedMoves.size());
              ++i) {
             if (executedMoves[i].type != MoveType::EMPTY) {
-                moveEntries.push_back({i, executedMoves[i]});
+                data_.moves.push_back({i, executedMoves[i]});
             }
         }
-        data_.halfTurnMoves.push_back(std::move(moveEntries));
+        data_.halfTurnMoveEnds.push_back(
+            static_cast<uint32_t>(data_.moves.size()));
 
         if (data_.includesMoveQueues) {
             data_.halfTurnQueues.push_back(std::move(pendingQueues_));
@@ -401,7 +417,7 @@ class ReplayEngine {
                     "Replay contains moves after the match has already ended.");
             }
             activeStep = h;
-            detail::fillStepMoves(replay.halfTurnMoves[h], stepBuffer_);
+            detail::fillStepMoves(replay.movesAt(h), stepBuffer_);
             sim.step(stepBuffer_, visionScratch_, onEvent);
             rankHistory_.push_back(sim.ranklist());
             if ((h + 1) % snapshotInterval_ == 0) {
@@ -517,8 +533,7 @@ class ReplayEngine {
 
    private:
     void advanceOneStep() {
-        detail::fillStepMoves(data_.halfTurnMoves.at(currentHalfTurn()),
-                              stepBuffer_);
+        detail::fillStepMoves(data_.movesAt(currentHalfTurn()), stepBuffer_);
         state_.step(stepBuffer_, visionScratch_);
     }
 

@@ -353,10 +353,11 @@ inline bool readBoard(QDataStream& ps, Board& board, int height, int width,
     return true;
 }
 
-inline bool writeExecutedMoves(
-    QDataStream& ps, const std::vector<std::vector<ReplayMoveEntry>>& moves,
-    bool compactCoords) {
-    for (const auto& stepMoves : moves) {
+inline bool writeExecutedMoves(QDataStream& ps, const ReplayData& replay,
+                               bool compactCoords) {
+    const turn_t total = replay.totalHalfTurns();
+    for (turn_t h = 0; h < total; ++h) {
+        const auto stepMoves = replay.movesAt(h);
         ps << static_cast<quint8>(stepMoves.size());
         for (const ReplayMoveEntry& entry : stepMoves) {
             ps << static_cast<quint8>(entry.player);
@@ -366,11 +367,25 @@ inline bool writeExecutedMoves(
     return ps.status() == QDataStream::Ok;
 }
 
-inline bool readExecutedMoves(
-    QDataStream& ps, std::vector<std::vector<ReplayMoveEntry>>& outMoves,
-    quint32 totalHalfTurns, index_t playerCount, bool compactCoords,
-    QString& errMsg) {
-    outMoves.resize(totalHalfTurns);
+inline bool readExecutedMoves(QDataStream& ps, ReplayData& replay,
+                              quint32 totalHalfTurns, bool compactCoords,
+                              QString& errMsg) {
+    const index_t playerCount = replay.playerCount();
+    const qint64 moveBytes = ps.device()->size() - totalHalfTurns;
+    if (moveBytes < 0) {
+        return setReplayError(errMsg,
+                              "Replay length is inconsistent with move data.");
+    }
+    replay.moves.clear();
+    if (moveBytes > 0) {
+        const qint64 maxMoves =
+            static_cast<qint64>(totalHalfTurns) * playerCount;
+        const int armyMoveBytes = compactCoords ? 4 : 6;
+        const qint64 estimate = moveBytes / armyMoveBytes + playerCount;
+        replay.moves.reserve(
+            static_cast<std::size_t>(std::min(estimate, maxMoves)));
+    }
+    replay.halfTurnMoveEnds.resize(totalHalfTurns);
     for (quint32 h = 0; h < totalHalfTurns; ++h) {
         quint8 moveCount = 0;
         ps >> moveCount;
@@ -378,8 +393,6 @@ inline bool readExecutedMoves(
             return setReplayError(errMsg,
                                   "Corrupted turn move table in replay.");
         }
-        auto& stepMoves = outMoves[h];
-        stepMoves.reserve(moveCount);
         for (quint8 m = 0; m < moveCount; ++m) {
             quint8 player = 0;
             Move move;
@@ -389,8 +402,9 @@ inline bool readExecutedMoves(
                 return setReplayError(errMsg,
                                       "Corrupted move record in replay.");
             }
-            stepMoves.push_back({static_cast<index_t>(player), move});
+            replay.moves.push_back({static_cast<index_t>(player), move});
         }
+        replay.halfTurnMoveEnds[h] = static_cast<uint32_t>(replay.moves.size());
     }
     return true;
 }
@@ -485,26 +499,24 @@ inline bool readChainedMoves(QDataStream& ps, std::vector<Move>& dst,
     return true;
 }
 
-inline bool writeMoveQueues(
-    QDataStream& ps,
-    const std::vector<std::vector<ReplayPlayerQueueEntry>>& queues,
-    const std::vector<std::vector<ReplayMoveEntry>>& executedMoves,
-    index_t playerCount, bool compactCoords) {
+inline bool writeMoveQueues(QDataStream& ps, const ReplayData& replay,
+                            bool compactCoords) {
     QByteArray opsBuf;
     QDataStream os(&opsBuf, QIODevice::WriteOnly);
     configureReplayStream(os);
 
-    const std::size_t totalHalfTurns = executedMoves.size();
+    const turn_t totalHalfTurns = replay.totalHalfTurns();
+    const index_t playerCount = replay.playerCount();
     std::array<std::vector<Move>, MAX_REPLAY_PLAYERS> stateQueues{};
     std::array<Move, MAX_REPLAY_PLAYERS> prevExec{}, curExec{};
     std::array<const std::vector<Move>*, MAX_REPLAY_PLAYERS> actualPtrs{};
     static const std::vector<Move> kEmptyQueue;
     quint32 opCount = 0;
 
-    for (std::size_t h = 0; h < totalHalfTurns; ++h) {
-        fillStepMoves(executedMoves[h], curExec);
+    for (turn_t h = 0; h < totalHalfTurns; ++h) {
+        fillStepMoves(replay.movesAt(h), curExec);
         actualPtrs.fill(&kEmptyQueue);
-        for (const ReplayPlayerQueueEntry& pq : queues[h]) {
+        for (const ReplayPlayerQueueEntry& pq : replay.halfTurnQueues[h]) {
             actualPtrs[pq.player] = &pq.queue;
         }
 
@@ -568,12 +580,10 @@ inline bool writeMoveQueues(
     return os.status() == QDataStream::Ok && ps.status() == QDataStream::Ok;
 }
 
-inline bool readMoveQueues(
-    QDataStream& ps,
-    std::vector<std::vector<ReplayPlayerQueueEntry>>& outQueues,
-    const std::vector<std::vector<ReplayMoveEntry>>& executedMoves,
-    quint32 totalHalfTurns, index_t playerCount, bool compactCoords,
-    QString& errMsg) {
+inline bool readMoveQueues(QDataStream& ps, ReplayData& replay,
+                           bool compactCoords, QString& errMsg) {
+    const quint32 totalHalfTurns = replay.totalHalfTurns();
+    const index_t playerCount = replay.playerCount();
     quint32 opCount = 0;
     ps >> opCount;
     const uint64_t maxOps = static_cast<uint64_t>(totalHalfTurns) *
@@ -582,7 +592,7 @@ inline bool readMoveQueues(
         return setReplayError(errMsg, "Corrupted move queue header in replay.");
     }
 
-    outQueues.resize(totalHalfTurns);
+    replay.halfTurnQueues.resize(totalHalfTurns);
     std::array<std::vector<Move>, MAX_REPLAY_PLAYERS> stateQueues{};
     std::array<Move, MAX_REPLAY_PLAYERS> prevExec{}, curExec{};
 
@@ -609,7 +619,7 @@ inline bool readMoveQueues(
     }
 
     for (quint32 h = 0; h < totalHalfTurns; ++h) {
-        fillStepMoves(executedMoves[h], curExec);
+        fillStepMoves(replay.movesAt(h), curExec);
         for (index_t p = 0; p < playerCount; ++p) {
             advanceQueuePrediction(stateQueues[p], prevExec[p], curExec[p]);
         }
@@ -677,7 +687,7 @@ inline bool readMoveQueues(
                                   "Out-of-order move queue record in replay.");
         }
 
-        auto& stepQueues = outQueues[h];
+        auto& stepQueues = replay.halfTurnQueues[h];
         for (index_t p = 0; p < playerCount; ++p) {
             if (!stateQueues[p].empty()) {
                 stepQueues.push_back({p, stateQueues[p]});
@@ -865,7 +875,7 @@ inline bool saveReplay(const QString& filename, const ReplayData& replay,
     const bool includeQueues =
         options.includeMoveQueues && replay.hasMoveQueues();
     if (includeQueues &&
-        replay.halfTurnQueues.size() != replay.halfTurnMoves.size()) {
+        replay.halfTurnQueues.size() != replay.totalHalfTurns()) {
         return detail::setReplayError(errMsg, "Incomplete replay move queues.");
     }
     const quint32 flags =
@@ -884,8 +894,7 @@ inline bool saveReplay(const QString& filename, const ReplayData& replay,
             });
         ok = ok &&
              detail::writeChunk(ps, detail::CHUNK_MOVE, [&](QDataStream& cs) {
-                 return detail::writeExecutedMoves(cs, replay.halfTurnMoves,
-                                                   compactCoords);
+                 return detail::writeExecutedMoves(cs, replay, compactCoords);
              });
         if (ok && includeChat) {
             ok = detail::writeChunk(
@@ -896,9 +905,7 @@ inline bool saveReplay(const QString& filename, const ReplayData& replay,
         if (ok && includeQueues) {
             ok = detail::writeChunk(
                 ps, detail::CHUNK_QUEU, [&](QDataStream& cs) {
-                    return detail::writeMoveQueues(cs, replay.halfTurnQueues,
-                                                   replay.halfTurnMoves,
-                                                   playerCount, compactCoords);
+                    return detail::writeMoveQueues(cs, replay, compactCoords);
                 });
         }
         if (!ok || static_cast<quint32>(rawPayload.size()) >
@@ -1073,14 +1080,11 @@ inline ReplayData loadReplay(const QString& filename, QString& errMsg) {
                 return {};
             }
         } else if (tag == detail::CHUNK_MOVE) {
-            if (header.totalHalfTurns > static_cast<quint32>(body.size())) {
-                return fail("Replay length is inconsistent with move data.");
-            }
             if (!decodeSection(
                     body, hasMove, "move table", [&](QDataStream& cs) {
-                        return detail::readExecutedMoves(
-                            cs, replay.halfTurnMoves, header.totalHalfTurns,
-                            playerCount, compactCoords, errMsg);
+                        return detail::readExecutedMoves(cs, replay,
+                                                         header.totalHalfTurns,
+                                                         compactCoords, errMsg);
                     })) {
                 return {};
             }
@@ -1111,9 +1115,7 @@ inline ReplayData loadReplay(const QString& filename, QString& errMsg) {
         if (!decodeSection(deferredQueueChunk, queueDecoded, "move queue",
                            [&](QDataStream& cs) {
                                return detail::readMoveQueues(
-                                   cs, replay.halfTurnQueues,
-                                   replay.halfTurnMoves, header.totalHalfTurns,
-                                   playerCount, compactCoords, errMsg);
+                                   cs, replay, compactCoords, errMsg);
                            })) {
             return {};
         }

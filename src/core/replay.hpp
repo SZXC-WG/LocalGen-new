@@ -189,7 +189,11 @@ inline ReplayStateHash computeStateHash(const GameState& state) {
 
     // Hash ranklist in sorted rank order so elimination-order tiebreaks,
     // kill counts, and surrender countdown timers are all covered.
-    for (const RankItem& item : state.ranklist()) {
+    std::array<RankItem, detail::MAX_REPLAY_PLAYERS> rankBuf;
+    const auto rank =
+        std::span{rankBuf}.first(static_cast<std::size_t>(playerCount));
+    state.ranklist(rank);
+    for (const RankItem& item : rank) {
         ds << static_cast<qint8>(item.player)
            << static_cast<quint8>(item.alive ? 1u : 0u)
            << static_cast<qint32>(item.killCount)
@@ -362,23 +366,32 @@ class ReplayEngine {
         reset();
 
         const index_t count = replay.playerCount();
+        const std::size_t stride = static_cast<std::size_t>(count);
         GameState sim(replay.initialBoard, count, replay.modifiers);
         sim.init(visionScratch_);
 
         const turn_t total = replay.totalHalfTurns();
         const std::size_t snapshotBytes = std::max<std::size_t>(
-            1024, replay.initialBoard.tiles().size() * 32);
+            1024, replay.initialBoard.tiles().size() *
+                      (sizeof(Tile) + 2 * sizeof(Vision::mask_t)));
         const std::size_t maxSnapshots =
             std::max<std::size_t>(4, (32u * 1024u * 1024u) / snapshotBytes);
         snapshotInterval_ =
             std::max<turn_t>(50, static_cast<turn_t>(total / maxSnapshots + 1));
 
         snapshots_.reserve(total / snapshotInterval_ + 2);
-        rankHistory_.reserve(static_cast<std::size_t>(total) + 1);
-        stepBuffer_.resize(static_cast<std::size_t>(count));
+        rankHistory_.reserve((static_cast<std::size_t>(total) + 1) * stride);
+        std::array<Move, detail::MAX_REPLAY_PLAYERS> stepBuffer{};
+        const auto stepSpan = std::span{stepBuffer}.first(stride);
+
+        auto appendRank = [&] {
+            const std::size_t offset = rankHistory_.size();
+            rankHistory_.resize(offset + stride);
+            sim.ranklist(std::span{rankHistory_}.subspan(offset, stride));
+        };
 
         snapshots_.push_back(sim);
-        rankHistory_.push_back(sim.ranklist());
+        appendRank();
 
         turn_t activeStep = 0;
         auto onEvent = [&](GameEvent ev) {
@@ -410,17 +423,20 @@ class ReplayEngine {
             events_.push_back({visibleAt, std::move(ev)});
         };
 
+        const bool updateVisionEachStep = replay.modifiers.fadingSmog;
         for (turn_t h = 0; h < total; ++h) {
             if (sim.isOver()) {
+                reset();
                 return detail::setReplayError(
                     errMsg,
                     "Replay contains moves after the match has already ended.");
             }
             activeStep = h;
-            detail::fillStepMoves(replay.movesAt(h), stepBuffer_);
-            sim.step(stepBuffer_, visionScratch_, onEvent);
-            rankHistory_.push_back(sim.ranklist());
+            detail::fillStepMoves(replay.movesAt(h), stepSpan);
+            sim.step(stepSpan, visionScratch_, onEvent, updateVisionEachStep);
+            appendRank();
             if ((h + 1) % snapshotInterval_ == 0) {
+                if (!updateVisionEachStep) sim.refreshVision(visionScratch_);
                 snapshots_.push_back(sim);
             }
         }
@@ -476,7 +492,15 @@ class ReplayEngine {
             keyHalfTurn > currentHalfTurn()) {
             state_ = snapshots_.at(keyIdx);
         }
-        while (currentHalfTurn() < targetHalfTurn) advanceOneStep();
+        const bool updateVisionEachStep = data_.modifiers.fadingSmog;
+        bool stepped = false;
+        while (currentHalfTurn() < targetHalfTurn) {
+            advanceOneStep(updateVisionEachStep);
+            stepped = true;
+        }
+        if (stepped && !updateVisionEachStep) {
+            state_.refreshVision(visionScratch_);
+        }
     }
 
     BoardView fullView() const { return state_.fullView(); }
@@ -496,8 +520,15 @@ class ReplayEngine {
     TileView tileView(index_t player, Coord pos) const noexcept {
         return state_.tileView(player, pos);
     }
-    const std::vector<RankItem>& currentRanklist() const noexcept {
-        return rankHistory_[currentHalfTurn()];
+    std::span<const RankItem> rankAt(turn_t halfTurn) const noexcept {
+        const std::size_t stride =
+            static_cast<std::size_t>(data_.playerCount());
+        return {
+            rankHistory_.data() + static_cast<std::size_t>(halfTurn) * stride,
+            stride};
+    }
+    std::span<const RankItem> currentRanklist() const noexcept {
+        return rankAt(currentHalfTurn());
     }
     bool isAlive(index_t player) const noexcept {
         return state_.isAlive(player);
@@ -513,7 +544,9 @@ class ReplayEngine {
         return found;
     }
 
-    const std::vector<std::vector<RankItem>>& rankHistory() const noexcept {
+    /// Flat row-major rank history (`totalHalfTurns() + 1` rows of
+    /// `data().playerCount()` items).
+    std::span<const RankItem> rankHistory() const noexcept {
         return rankHistory_;
     }
     const std::vector<ReplayTimelineEvent>& events() const noexcept {
@@ -532,9 +565,12 @@ class ReplayEngine {
     }
 
    private:
-    void advanceOneStep() {
-        detail::fillStepMoves(data_.movesAt(currentHalfTurn()), stepBuffer_);
-        state_.step(stepBuffer_, visionScratch_);
+    void advanceOneStep(bool updateVision = true) {
+        std::array<Move, detail::MAX_REPLAY_PLAYERS> stepBuffer{};
+        const auto stepSpan = std::span{stepBuffer}.first(
+            static_cast<std::size_t>(data_.playerCount()));
+        detail::fillStepMoves(data_.movesAt(currentHalfTurn()), stepSpan);
+        state_.step(stepSpan, visionScratch_, nullptr, updateVision);
     }
 
     void reset() {
@@ -547,14 +583,13 @@ class ReplayEngine {
         markers_.clear();
     }
 
-    bool stateHashMismatch_ = false;
     ReplayData data_;
     GameState state_;
     Vision::Scratch visionScratch_;
     std::vector<GameState> snapshots_;
-    std::vector<std::vector<RankItem>> rankHistory_;
+    std::vector<RankItem> rankHistory_;
     std::vector<ReplayTimelineEvent> events_;
     std::vector<ReplayTimelineMarker> markers_;
-    std::vector<Move> stepBuffer_;
     turn_t snapshotInterval_ = 50;
+    bool stateHashMismatch_ = false;
 };

@@ -333,7 +333,7 @@ string message(const ReplayEngine& engine) {
 }
 
 Lines rankList(const ReplayEngine& engine, int width, index_t pov) {
-    const auto& ranks = engine.currentRanklist();
+    const auto ranks = engine.currentRanklist();
     const auto alive = std::ranges::count_if(ranks, &RankItem::alive);
     const int nameWidth = width - 16;
     Lines lines{

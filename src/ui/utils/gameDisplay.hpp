@@ -78,7 +78,7 @@ inline void applyBoardView(MapWidget& mapWidget, const BoardView& boardView) {
 
 template <typename NameFn>
 inline std::vector<LeaderboardRow> toLeaderboardRows(
-    const std::vector<RankItem>& rank, NameFn&& playerDisplayName) {
+    std::span<const RankItem> rank, NameFn&& playerDisplayName) {
     std::vector<LeaderboardRow> rows;
     rows.reserve(rank.size());
     for (const RankItem& item : rank) {

@@ -92,13 +92,13 @@ class AnalysisChartCanvas : public QWidget {
         invalidateCache();
     }
 
-    void updateAnalysis(const std::vector<RankItem>& rank) {
+    void updateAnalysis(std::span<const RankItem> rank) {
         appendRank(rank);
         invalidateCache();
     }
 
     void loadHistory(const std::vector<QColor>& playerColors,
-                     const std::vector<std::vector<RankItem>>& history) {
+                     std::span<const RankItem> history) {
         sampleCount_ = 0;
         armyMax_ = 0;
         landMax_ = 0;
@@ -107,16 +107,21 @@ class AnalysisChartCanvas : public QWidget {
         dragging_ = false;
         lastEmittedStep_ = -1;
         series_.clear();
-        series_.reserve(playerColors.size());
+        const std::size_t stride = playerColors.size();
+        const std::size_t steps = stride > 0 ? history.size() / stride : 0;
+        Q_ASSERT(stride > 0 ? history.size() % stride == 0 : history.empty());
+        series_.reserve(stride);
         for (const QColor& color : playerColors) {
             auto& s = series_.emplace_back();
             s.color = color;
-            s.linearArmy.reserve(history.size());
-            s.linearLand.reserve(history.size());
-            s.log10Army.reserve(history.size());
-            s.log10Land.reserve(history.size());
+            s.linearArmy.reserve(steps);
+            s.linearLand.reserve(steps);
+            s.log10Army.reserve(steps);
+            s.log10Land.reserve(steps);
         }
-        for (const auto& rank : history) appendRank(rank);
+        for (std::size_t off = 0; off < steps * stride; off += stride) {
+            appendRank(history.subspan(off, stride));
+        }
         invalidateCache();
     }
 
@@ -234,7 +239,7 @@ class AnalysisChartCanvas : public QWidget {
         std::vector<double> log10Land;
     };
 
-    void appendRank(const std::vector<RankItem>& rank) {
+    void appendRank(std::span<const RankItem> rank) {
         Q_ASSERT(rank.size() == series_.size());
         for (const RankItem& item : rank) {
             appendSmoothedSample(series_.at(item.player),
@@ -578,13 +583,12 @@ void AnalysisChartWidget::paintEvent(QPaintEvent*) {
     painter.drawRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5));
 }
 
-void AnalysisChartWidget::updateAnalysis(const std::vector<RankItem>& rank) {
+void AnalysisChartWidget::updateAnalysis(std::span<const RankItem> rank) {
     canvas->updateAnalysis(rank);
 }
 
-void AnalysisChartWidget::loadHistory(
-    const std::vector<QColor>& playerColors,
-    const std::vector<std::vector<RankItem>>& history) {
+void AnalysisChartWidget::loadHistory(const std::vector<QColor>& playerColors,
+                                      std::span<const RankItem> history) {
     canvas->loadHistory(playerColors, history);
 }
 

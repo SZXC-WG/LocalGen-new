@@ -231,16 +231,20 @@ struct TileView {
 ### Moves (`src/core/move.hpp`)
 
 ```cpp
-enum class MoveType {
+enum class MoveType : uint8_t {
     EMPTY = 0,
     SURRENDER = 1,
     MOVE_ARMY = 2,
 };
 
 struct Move {
-    MoveType type = MoveType::EMPTY;
     Coord from, to;
+    MoveType type = MoveType::EMPTY;
     bool takeHalf = false;
+
+    constexpr Move() noexcept = default;
+    explicit constexpr Move(MoveType type) noexcept;
+    constexpr Move(MoveType type, Coord from, Coord to, bool takeHalf) noexcept;
 };
 ```
 

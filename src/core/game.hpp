@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cassert>
 #include <cctype>
 #include <cstddef>
@@ -67,28 +68,30 @@ struct RankItem {
 /// buffers — trivially copyable for replay keyframes, networking, or search.
 class GameState {
    protected:
-    Modifiers mod{};
     Board board;
     Vision vision;
-    index_t playerCount = 0;
-    index_t aliveCount = 0;
     turn_t curHalfTurn = 0;
-
-    std::array<uint8_t, 16> alive{};
-    std::array<int, 16> killCount{};
+    uint16_t aliveMask = 0;
+    uint16_t surrenderingMask = 0;
+    uint8_t playerCount = 0;
+    Modifiers mod{};
+    std::array<uint8_t, 16> killCount{};
+    std::array<uint8_t, 16> surrLeft{};
     std::array<turn_t, 16> eliminatedTurn{};
-    std::vector<std::pair<index_t, turn_t>> surrenderQueue;
 
     // ---- Internal Helpers ---------------------------------------------------
+
+    static constexpr uint16_t playerBit(index_t player) noexcept {
+        return static_cast<uint16_t>(uint32_t{1} << player);
+    }
 
     constexpr bool isValidPlayer(index_t player) const noexcept {
         return player >= 0 && player < playerCount;
     }
 
     void eliminatePlayer(index_t player) noexcept {
-        assert(alive[player]);
-        alive[player] = 0;
-        --aliveCount;
+        assert(isAlive(player));
+        aliveMask ^= playerBit(player);
         eliminatedTurn[player] = curHalfTurn;
     }
 
@@ -198,14 +201,13 @@ class GameState {
     template <typename EmitFn>
     void capture(index_t p1, index_t p2, EmitFn&& onEvent) {
         ++killCount[p1];
-        if (alive[p2]) {
+        if (isAlive(p2)) {
             eliminatePlayer(p2);
         } else {
             // Already surrendered: keep the original elimination turn and
             // cancel the pending neutralization countdown.
-            std::erase_if(surrenderQueue, [p2](const auto& entry) noexcept {
-                return entry.first == p2;
-            });
+            surrLeft[p2] = 0;
+            surrenderingMask &= static_cast<uint16_t>(~playerBit(p2));
         }
 
         for (Tile& tile : board.tiles()) {
@@ -231,13 +233,13 @@ class GameState {
 
     /// Tick surrender countdowns and neutralize players whose timers expire.
     void processSurrenderQueue() noexcept {
-        for (auto& [_, turnsLeft] : surrenderQueue) --turnsLeft;
-        auto first = surrenderQueue.begin();
-        while (first != surrenderQueue.end() && first->second == 0) {
-            neutralize(first->first);
-            ++first;
+        for (uint32_t m = surrenderingMask; m; m &= m - 1) {
+            const index_t p = std::countr_zero(m);
+            if (--surrLeft[p] == 0) {
+                surrenderingMask ^= playerBit(p);
+                neutralize(p);
+            }
         }
-        surrenderQueue.erase(surrenderQueue.begin(), first);
     }
 
     // ---- Move Ordering & Execution ------------------------------------------
@@ -305,11 +307,12 @@ class GameState {
         for (index_t i = 0; i < playerCount; ++i) {
             const Move& move = moves[i];
             assert(move.type == MoveType::EMPTY ||
-                   (alive[i] && isMoveAvailable(i, move)));
+                   (isAlive(i) && isMoveAvailable(i, move)));
             if (move.type == MoveType::MOVE_ARMY) {
                 moveOrder[moveCount++] = i;
             } else if (move.type == MoveType::SURRENDER) {
-                surrenderQueue.emplace_back(i, 50);
+                surrLeft[i] = 50;
+                surrenderingMask |= playerBit(i);
                 eliminatePlayer(i);
                 emitEvent(onEvent, GameMessageSurrender{i});
             }
@@ -327,33 +330,36 @@ class GameState {
         }
     }
 
-    /// Advance turn timers, check victory, update board growth, and refresh
-    /// vision.
+    /// Advance turn timers, check victory, update board growth, and optionally
+    /// refresh vision.
     template <typename EmitFn>
-    void advanceHalfTurn(Vision::Scratch& scratch, EmitFn&& onEvent) {
+    void advanceHalfTurn(Vision::Scratch& scratch, EmitFn&& onEvent,
+                         bool updateVision = true) {
         processSurrenderQueue();
 
-        if (aliveCount == 1) {
-            for (index_t i = 0; i < playerCount; ++i) {
-                if (alive[i]) {
-                    emitEvent(onEvent, GameMessageWin{i});
-                    break;
-                }
-            }
+        if (aliveMask && isOver()) {
+            emitEvent(onEvent, GameMessageWin{static_cast<index_t>(
+                                   std::countr_zero<uint32_t>(aliveMask))});
         }
 
         ++curHalfTurn;
         if ((curHalfTurn & 1u) == 0) {
             updateBoard(curHalfTurn % 50 == 0);
         }
-        vision.update(board, mod, playerCount, curHalfTurn, scratch);
+        if (updateVision) {
+            vision.update(board, mod, playerCount, curHalfTurn, scratch);
+        }
     }
 
    public:
     GameState() = default;
 
     GameState(Board _board, index_t _playerCount, Modifiers _mod = {})
-        : mod(_mod), board(std::move(_board)), playerCount(_playerCount) {}
+        : board(std::move(_board)),
+          playerCount(static_cast<uint8_t>(_playerCount)),
+          mod(_mod) {
+        assert(_playerCount >= 0 && _playerCount <= 16);
+    }
 
     /// Initialize player state and turn-0 visibility for an already-spawned
     /// board with 1 to 16 players and a valid set of modifiers.
@@ -362,12 +368,11 @@ class GameState {
         assert(board.getWidth() > 0 && board.getHeight() > 0);
 
         curHalfTurn = 0;
-        aliveCount = playerCount;
-        alive.fill(0);
+        aliveMask = static_cast<uint16_t>((uint32_t{1} << playerCount) - 1u);
+        surrenderingMask = 0;
         killCount.fill(0);
+        surrLeft.fill(0);
         eliminatedTurn.fill(std::numeric_limits<turn_t>::max());
-        std::fill_n(alive.begin(), playerCount, static_cast<uint8_t>(1));
-        surrenderQueue.clear();
 
         vision.update(board, mod, playerCount, 0, scratch);
     }
@@ -394,66 +399,80 @@ class GameState {
     /// Use `MoveType::EMPTY` for idle or eliminated players.
     template <typename EmitFn>
     void stepWithLegalMoves(std::span<const Move> moves,
-                            Vision::Scratch& scratch, EmitFn&& onEvent) {
+                            Vision::Scratch& scratch, EmitFn&& onEvent,
+                            bool updateVision = true) {
         assert(!isOver());
         assert(moves.size() == static_cast<std::size_t>(playerCount));
         if (curHalfTurn == 0) {
             emitInitialNotices(onEvent);
         }
         resolveMoves(moves, onEvent);
-        advanceHalfTurn(scratch, onEvent);
+        advanceHalfTurn(scratch, onEvent, updateVision);
+    }
+
+    /// Recompute visibility for the current board state.
+    void refreshVision(Vision::Scratch& scratch) {
+        vision.update(board, mod, playerCount, curHalfTurn, scratch);
     }
 
     /// Advance the simulation by one half-turn using `moves`. Pass a callable
     /// `onEvent(GameEvent&&)` to observe emitted events, or `nullptr` to skip
     /// event construction entirely. Illegal moves are ignored.
     template <typename EmitFn = std::nullptr_t>
-    void step(const std::vector<Move>& moves, Vision::Scratch& scratch,
-              EmitFn&& onEvent = nullptr) {
+    void step(std::span<const Move> moves, Vision::Scratch& scratch,
+              EmitFn&& onEvent = nullptr, bool updateVision = true) {
         assert(moves.size() == static_cast<std::size_t>(playerCount));
         std::array<Move, 16> legalMoves{};
         for (index_t i = 0; i < playerCount; ++i) {
-            if (alive[i] && isMoveAvailable(i, moves[i]))
+            if (isAlive(i) && isMoveAvailable(i, moves[i]))
                 legalMoves[i] = moves[i];
         }
         stepWithLegalMoves(std::span(legalMoves).first(moves.size()), scratch,
-                           std::forward<EmitFn>(onEvent));
+                           std::forward<EmitFn>(onEvent), updateVision);
     }
 
     /// Convenience overload allocating a temporary vision scratch buffer.
     template <typename EmitFn = std::nullptr_t>
-    void step(const std::vector<Move>& moves, EmitFn&& onEvent = nullptr) {
+    void step(std::span<const Move> moves, EmitFn&& onEvent = nullptr) {
         Vision::Scratch scratch;
         step(moves, scratch, std::forward<EmitFn>(onEvent));
     }
 
-    /// Populate `rank` with the current leaderboard sorted by descending rank,
-    /// reusing its buffer capacity to avoid per-step heap allocations.
-    void ranklist(std::vector<RankItem>& rank) const {
-        const std::size_t n = static_cast<std::size_t>(playerCount);
-        rank.assign(n, RankItem{});
-        for (index_t i = 0; i < playerCount; ++i) {
-            rank[i].player = i;
-            rank[i].killCount = killCount[i];
-            rank[i].alive = alive[i] != 0;
+    /// Populate `rank` (must have size `playerCount`) with the current
+    /// leaderboard sorted by descending rank.
+    void ranklist(std::span<RankItem> rank) const noexcept {
+        assert(rank.size() == static_cast<std::size_t>(playerCount));
+        uint32_t alive = aliveMask;
+        for (index_t i = 0; i < playerCount; ++i, alive >>= 1) {
+            const turn_t s = surrLeft[i];
+            rank[i] = {
+                .player = i,
+                .killCount = killCount[i],
+                .surrLeft = s ? s : ~turn_t{0},
+                .alive = static_cast<bool>(alive & 1u),
+            };
         }
 
-        for (auto [player, left] : surrenderQueue) {
-            rank[player].surrLeft = left;
-        }
-
-        for (const Tile& tile : board.tiles()) {
-            if (tile.occupier == -1) continue;
+        board.forEachTile([&](const Tile& tile) noexcept {
+            if (tile.occupier == -1) return;
             RankItem& item = rank[tile.occupier];
             item.army += tile.army;
             ++item.land;
-        }
+        });
 
+        if (rank.size() <= 1) return;
         std::ranges::sort(
             rank, std::ranges::greater{}, [&](const RankItem& r) noexcept {
                 return std::tuple(r.killCount > 0, r.army,
                                   eliminatedTurn[r.player], -r.player);
             });
+    }
+
+    /// Populate `rank` with the current leaderboard sorted by descending rank,
+    /// reusing its buffer capacity to avoid per-step heap allocations.
+    void ranklist(std::vector<RankItem>& rank) const {
+        rank.resize(static_cast<std::size_t>(playerCount));
+        ranklist(std::span<RankItem>(rank));
     }
 
     /// Compute the current player leaderboard sorted by descending rank.
@@ -475,20 +494,24 @@ class GameState {
     Board& mutableBoard() noexcept { return board; }
     const Modifiers& getModifiers() const noexcept { return mod; }
 
-    constexpr index_t getPlayerCount() const noexcept { return playerCount; }
-    constexpr index_t getAlivePlayerCount() const noexcept {
-        return aliveCount;
+    constexpr index_t getPlayerCount() const noexcept {
+        return static_cast<index_t>(playerCount);
     }
-    constexpr bool isOver() const noexcept { return aliveCount <= 1; }
+    constexpr index_t getAlivePlayerCount() const noexcept {
+        return static_cast<index_t>(std::popcount<uint32_t>(aliveMask));
+    }
+    constexpr bool isOver() const noexcept {
+        return (aliveMask & (aliveMask - 1u)) == 0;
+    }
     constexpr bool isAlive(index_t player) const noexcept {
         assert(isValidPlayer(player));
-        return alive[player] != 0;
+        return (aliveMask >> player) & 1;
     }
     std::vector<index_t> getAlivePlayers() const {
         std::vector<index_t> res;
-        for (index_t i = 0; i < playerCount; ++i) {
-            if (isAlive(i)) res.push_back(i);
-        }
+        res.reserve(static_cast<std::size_t>(getAlivePlayerCount()));
+        for (uint32_t m = aliveMask; m; m &= m - 1)
+            res.push_back(std::countr_zero(m));
         return res;
     }
 

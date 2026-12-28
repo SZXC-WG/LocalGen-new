@@ -38,7 +38,7 @@ class MyBot : public BasicBot {
     }
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>& rank) override {
+                     std::span<const RankItem> rank) override {
         (void)rank;
         moveQueue.clear();  // Replace any stale moves if planning per half-turn
 
@@ -105,7 +105,7 @@ Understanding the exact execution order inside `BasicGame::step()` ([`src/core/g
 | --- | --- |
 | `std::deque<Move> moveQueue` | *(protected)* Pending moves popped by the engine one valid move per half-turn. |
 | `virtual void init(index_t playerId, const GameConstantsPack& constants) = 0` | Called once before the match starts. |
-| `virtual void requestMove(const BoardView& boardView, const std::vector<RankItem>& rank) = 0` | Called every half-turn while your bot is alive. Push moves to `moveQueue` here. |
+| `virtual void requestMove(const BoardView& boardView, std::span<const RankItem> rank) = 0` | Called every half-turn while your bot is alive. Push moves to `moveQueue` here. |
 | `void surrender()` | *(protected)* Clears `moveQueue` and enqueues `MoveType::SURRENDER`. |
 | `void sendMessage(const std::string& text)` | Broadcasts a non-blank chat message (shown in UI chat and delivered via `onText`). |
 | `virtual void onGameEvent(const GameEvent& event)` | Dispatches to `onWin`, `onCapture`, `onSurrender`, and `onText` (full `turn` only). Override `onGameEvent` directly if you also need `halfTurnPhase`. |

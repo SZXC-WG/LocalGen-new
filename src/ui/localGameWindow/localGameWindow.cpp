@@ -30,7 +30,7 @@ class LocalGameWindow::HumanPlayer final : public Player {
         playerId = id;
     }
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>&) override {
+                     std::span<const RankItem>) override {
         window.updateView(boardView);
     }
     using Player::surrender;

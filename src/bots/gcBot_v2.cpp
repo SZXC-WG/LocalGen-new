@@ -353,14 +353,14 @@ class GcBot_v2 : public BasicBot {
     bool tryIslandFallback(pos_t pref, const TurnCtx& ctx);
     void executePlan(const Plan& chosen, const TurnCtx& ctx, pos_t primary);
     void calcMove(TurnCtx& ctx);
-    void updateRanks(const std::vector<RankItem>& rank, TurnCtx& ctx);
+    void updateRanks(std::span<const RankItem> rank, TurnCtx& ctx);
     void recordExecutedMove();
 
    public:
     void init(index_t playerId, const GameConstantsPack& constants) override;
     void onCapture(turn_t, const GameMessageCapture& cap) override;
     void requestMove(const BoardView& board,
-                     const std::vector<RankItem>& rank) override;
+                     std::span<const RankItem> rank) override;
 };
 
 // --- Geometry & Neighborhood Queries ---
@@ -1642,7 +1642,7 @@ void GcBot_v2::onCapture(turn_t, const GameMessageCapture& cap) {
     }
 }
 
-void GcBot_v2::updateRanks(const std::vector<RankItem>& rank, TurnCtx& ctx) {
+void GcBot_v2::updateRanks(std::span<const RankItem> rank, TurnCtx& ctx) {
     for (const RankItem& r : rank) {
         if (!validPlayer(r.player)) continue;
         alive[r.player] = r.alive ? 1 : 0;
@@ -1688,7 +1688,7 @@ void GcBot_v2::recordExecutedMove() {
 }
 
 void GcBot_v2::requestMove(const BoardView& board,
-                           const std::vector<RankItem>& rank) {
+                           std::span<const RankItem> rank) {
     ++halfTurn;
     TurnCtx ctx;
     updateRanks(rank, ctx);

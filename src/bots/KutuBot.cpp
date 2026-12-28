@@ -865,7 +865,7 @@ class KutuBot : public BasicBot {
                static_cast<int>(fullTurn) - mem.lastSeenTurn <= maxAge;
     }
 
-    void refreshRank(const std::vector<RankItem>& rank) {
+    void refreshRank(std::span<const RankItem> rank) {
         if (!rankById.empty()) {
             prevRankById = rankById;
             hasPrevRank = true;
@@ -2747,7 +2747,7 @@ class KutuBot : public BasicBot {
     }
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>& rank) override {
+                     std::span<const RankItem> rank) override {
         ++halfTurn;
         fullTurn += (halfTurn & 1);
         board = boardView;

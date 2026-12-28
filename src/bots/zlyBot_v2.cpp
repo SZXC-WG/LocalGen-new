@@ -429,11 +429,11 @@ class ZlyBot_v2 : public BasicBot {
     }
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>& newRank) override {
+                     std::span<const RankItem> newRank) override {
         ++halfTurn;
         turn += halfTurn & 1;
 
-        rank = newRank;
+        rank.assign(newRank.begin(), newRank.end());
         std::ranges::sort(rank, {}, &RankItem::player);
 
         moveQueue.clear();

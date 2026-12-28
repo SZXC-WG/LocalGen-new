@@ -165,8 +165,8 @@ class XiaruizeBot : public BasicBot {
         return !isImpassableTile(type) && type != TILE_OBSTACLE;
     }
 
-    void syncRank(const std::vector<RankItem>& rank) {
-        rankById = rank;
+    void syncRank(std::span<const RankItem> rank) {
+        rankById.assign(rank.begin(), rank.end());
         std::sort(rankById.begin(), rankById.end(),
                   [](const RankItem& lhs, const RankItem& rhs) {
                       return lhs.player < rhs.player;
@@ -1247,7 +1247,7 @@ class XiaruizeBot : public BasicBot {
     }
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>& rank) override {
+                     std::span<const RankItem> rank) override {
         ++halfTurn;
         fullTurn += (halfTurn & 1);
 

@@ -215,7 +215,7 @@ class SzlyBot : public BasicBot {
     }
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>& rank) override {
+                     std::span<const RankItem> rank) override {
         moveQueue.clear();
 
         for (pos_t i = 1; i <= height; ++i) {

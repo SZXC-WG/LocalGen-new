@@ -51,7 +51,7 @@ Before opening a pull request, make sure your bot satisfies **all** of the follo
 3. Includes `"core/bot.h"` and `"core/game.hpp"`.
 4. Defines a uniquely named class inheriting from `BasicBot`, with no required constructor arguments, overriding:
    - `init(index_t playerId, const GameConstantsPack& constants)`
-   - `requestMove(const BoardView& boardView, const std::vector<RankItem>& rank)`
+   - `requestMove(const BoardView& boardView, std::span<const RankItem> rank)`
 5. Registers itself with a unique name via **`BotRegistrar`** (duplicate names overwrite earlier registrations):
    ```cpp
    static BotRegistrar<MyBot> myBot_reg("MyBot");

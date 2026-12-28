@@ -408,7 +408,7 @@ class LyBot : public BasicBot {
     }
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>&) override {
+                     std::span<const RankItem>) override {
         moveQueue.clear();
         if (id < 0) return;
         ++halfTurn;

@@ -73,9 +73,9 @@ class XrzBot : public BasicBot {
     }
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>& _rank) override {
+                     std::span<const RankItem> _rank) override {
         board = boardView;
-        rank = _rank;
+        rank.assign(_rank.begin(), _rank.end());
 
         moveQueue.clear();
 

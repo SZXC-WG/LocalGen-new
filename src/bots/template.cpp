@@ -25,7 +25,7 @@ class /*%BotClass%*/ : public BasicBot {
     void init(index_t playerId, const GameConstantsPack& constants) override {}
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>& rank) override {}
+                     std::span<const RankItem> rank) override {}
 };
 
 // Do not forget to register your bot.

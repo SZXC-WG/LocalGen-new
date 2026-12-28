@@ -15,8 +15,8 @@
 
 #include <deque>
 #include <functional>
+#include <span>
 #include <string>
-#include <vector>
 
 #include "board.hpp"
 #include "message.hpp"
@@ -48,12 +48,14 @@ class Player {
         sendMessageCb = std::move(cb);
     }
 
-    void sendMessage(const std::string& text) { sendMessageCb(text); }
+    void sendMessage(const std::string& text) {
+        if (sendMessageCb) sendMessageCb(text);
+    }
 
     virtual void init(index_t playerId, const GameConstantsPack& constants) = 0;
 
     virtual void requestMove(const BoardView& boardView,
-                             const std::vector<RankItem>& rank) = 0;
+                             std::span<const RankItem> rank) = 0;
 
     virtual void onGameEvent(const GameEvent& event) {
         const turn_t turn = event.turn();
@@ -74,6 +76,9 @@ class Player {
 
    public:
     constexpr std::deque<Move>& getMoveQueue() noexcept { return moveQueue; }
+    constexpr const std::deque<Move>& getMoveQueue() const noexcept {
+        return moveQueue;
+    }
 
     [[nodiscard]] Move step() noexcept {
         if (moveQueue.empty()) return {};

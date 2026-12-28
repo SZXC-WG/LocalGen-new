@@ -302,7 +302,7 @@ class GcBot : public BasicBot {
         if (lastPos != coo) pushMove(coo, lastPos);
     }
 
-    void calcMove(const std::vector<RankItem>& rank) {
+    void calcMove(std::span<const RankItem> rank) {
         const RankItem& self = *std::find_if(
             rank.begin(), rank.end(),
             [this](const RankItem& item) { return item.player == id; });
@@ -508,7 +508,7 @@ class GcBot : public BasicBot {
     }
 
     void requestMove(const BoardView& board,
-                     const std::vector<RankItem>& rank) override {
+                     std::span<const RankItem> rank) override {
         ++halfTurn;
         turn += (halfTurn & 1);
         updateMemory(board);

@@ -420,12 +420,12 @@ class ZlyBot_v3 : public BasicBot {
     }
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>& _rank) override {
+                     std::span<const RankItem> _rank) override {
         ++halfTurn;
         turn += (halfTurn & 1);
 
         board = boardView;
-        rank = _rank;
+        rank.assign(_rank.begin(), _rank.end());
         updateMemory();
 
         std::sort(std::begin(rank), std::end(rank),

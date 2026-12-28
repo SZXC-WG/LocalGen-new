@@ -206,7 +206,7 @@ class ZlyBot_v2_1 : public BasicBot {
     std::vector<std::pair<std::uint32_t, int>> heatQueue;
     DistanceQueue distanceQueue;
     std::vector<std::int32_t> distPenaltyTable;  // 200 * d^0.9
-    constexpr static int kFrontierLabels = 2;  // labels kept per tile
+    constexpr static int kFrontierLabels = 2;    // labels kept per tile
     std::array<Coord, 2> focus{};
     Coord exploreTarget{};
     std::vector<bool> alive;
@@ -756,12 +756,12 @@ class ZlyBot_v2_1 : public BasicBot {
     }
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>& _rank) override {
+                     std::span<const RankItem> _rank) override {
         ++halfTurn;
         turn += (halfTurn & 1);
 
         board = boardView;
-        rank = _rank;
+        rank.assign(_rank.begin(), _rank.end());
 
         std::ranges::sort(rank, {}, &RankItem::player);
         for (index_t i = 0; i < playerCnt; ++i) {
@@ -827,7 +827,6 @@ class ZlyBot_v2_1 : public BasicBot {
         findRoute(focus[1], bestTarget);
         queueRoute(focus[1], true);
     }
-
 
     /// Fold the visible board into the remembered tiles.
     void observe() {

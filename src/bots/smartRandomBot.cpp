@@ -44,7 +44,7 @@ class SmartRandomBot : public BasicBot {
     }
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>&) override {
+                     std::span<const RankItem>) override {
         moveQueue.clear();
 
         // The concept of "focus" does not exist any more in v6.

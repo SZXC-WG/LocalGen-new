@@ -122,7 +122,7 @@ class TimedBot : public BasicBot {
     }
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>& rank) override {
+                     std::span<const RankItem> rank) override {
         const auto start = std::chrono::steady_clock::now();
         inner_->requestMove(boardView, rank);
         totalTime_ += std::chrono::duration<double, std::micro>(

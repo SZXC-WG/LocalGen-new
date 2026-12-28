@@ -39,7 +39,7 @@ class KtqBot : public BasicBot {
     }
 
     void requestMove(const BoardView& boardView,
-                     const std::vector<RankItem>&) override {
+                     std::span<const RankItem>) override {
         moveQueue.clear();
         if (focus.x == -1 || boardView.tileAt(focus).occupier != playerId ||
             boardView.tileAt(focus).army <= 1) {

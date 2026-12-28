@@ -196,7 +196,7 @@ struct GameConstantsPack {
 #### `TileView` & `tile_type_e`
 
 ```cpp
-enum tile_type_e {
+enum tile_type_e : int8_t {
     TILE_SPAWN = 0,            // Alias: TILE_GENERAL
     TILE_BLANK = 1,            // Aliases: TILE_PLAIN, TILE_NEUTRAL
     TILE_MOUNTAIN = 2,
@@ -213,9 +213,9 @@ constexpr bool isImpassableTile(tile_type_e type) noexcept; // Mountain, Lookout
 constexpr bool isCityLikeTile(tile_type_e type) noexcept;   // City, General, Captured General
 
 struct TileView {
-    bool visible = false;
     index_t occupier = -1;     // -1 when neutral or not visible
     tile_type_e type = TILE_BLANK;
+    bool visible = false;
     army_t army = 0;           // 0 when not visible
 };
 ```

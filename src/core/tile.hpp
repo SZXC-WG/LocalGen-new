@@ -13,12 +13,14 @@
  * Tiles are basic elements of map boards.
  */
 
+#include <cassert>
+
 #include "utils.hpp"
 
 inline constexpr int TILE_TYPE_COUNT = 8;
 
 /// Tile types.
-enum tile_type_e {
+enum tile_type_e : int8_t {
     /// Normal tile types.
     TILE_SPAWN = 0,
     TILE_BLANK = 1,
@@ -56,18 +58,18 @@ constexpr bool isCityLikeTile(tile_type_e type) noexcept {
 struct Tile {
     index_t occupier = -1;  // -1 stands for unoccupied
     tile_type_e type = TILE_BLANK;
-    army_t army = 0;
-    uint16_t spawnTeam = 0;
     bool lit = false;
+    uint16_t spawnTeam = 0;
+    army_t army = 0;
 
     constexpr bool operator==(const Tile&) const noexcept = default;
 };
 
 /// Tile information visible to a specific player.
 struct TileView {
-    bool visible = false;
     index_t occupier = -1;
     tile_type_e type = TILE_BLANK;
+    bool visible = false;
     army_t army = 0;
 
     constexpr TileView() noexcept = default;
@@ -78,21 +80,17 @@ struct TileView {
 
     /// Tile information + visibility -> TileView
     constexpr void updateFrom(const Tile& tile, bool vis) noexcept {
+        assert(tile.type >= TILE_SPAWN && tile.type <= TILE_CAPTURED_GENERAL);
         if ((visible = vis)) {
             occupier = tile.occupier;
             type = tile.type == TILE_CAPTURED_GENERAL ? TILE_CITY : tile.type;
             army = tile.army;
         } else {
+            // 4-bit fog projection LUT for TILE_SPAWN(0)..CAPTURED_GENERAL(9).
+            constexpr uint64_t kFogTypes = 0x1888548811ULL;
             occupier = -1;
-            switch (tile.type) {
-                case TILE_SPAWN:
-                case TILE_CAPTURED_GENERAL: type = TILE_BLANK; break;
-                case TILE_MOUNTAIN:
-                case TILE_CITY:
-                case TILE_LOOKOUT:
-                case TILE_OBSERVATORY:      type = TILE_OBSTACLE; break;
-                default:                    type = tile.type;
-            }
+            type =
+                static_cast<tile_type_e>((kFogTypes >> (tile.type * 4)) & 0xFu);
             army = 0;
         }
     }

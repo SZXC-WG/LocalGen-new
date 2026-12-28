@@ -144,7 +144,7 @@ string number(army_t value, int width, char fill = ' ') {
 
 // Automatic tiles are 2x1 or 4x2. Classic uses LocalGen v1's 5x1 layout.
 string cell(const TileView& tile, int width, int line) {
-    const auto& [visible, owner, type, n] = tile;
+    const auto& [owner, type, visible, n] = tile;
     if (type == TILE_MOUNTAIN) return string(width, '#');
     if (type == TILE_OBSTACLE) return string(width, '?');
     if (type == TILE_LOOKOUT || type == TILE_OBSERVATORY) {

@@ -25,6 +25,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <random>
 #include <span>
 #include <string>
@@ -524,7 +525,6 @@ class BasicGame {
    protected:
     GameState state;
     Vision::Scratch visionScratch;
-    std::mt19937 rng{std::random_device{}()};
 
     std::vector<std::unique_ptr<Player>> players;
     std::vector<std::string> names;
@@ -539,7 +539,15 @@ class BasicGame {
     /// 2. Unlabeled spawn tiles
     /// 3. Remaining tiles from labeled team groups
     /// 4. Empty plain tiles
-    [[nodiscard]] bool initSpawn() {
+    [[nodiscard]] bool initSpawn(std::optional<std::uint64_t> spawnSeed) {
+        std::mt19937 rng;
+        if (spawnSeed) {
+            std::seed_seq seq{static_cast<std::uint32_t>(*spawnSeed),
+                              static_cast<std::uint32_t>(*spawnSeed >> 32)};
+            rng.seed(seq);
+        } else {
+            rng.seed(std::random_device{}());
+        }
         Board& board = state.mutableBoard();
         const std::size_t playerCount = players.size();
         std::map<uint16_t, std::vector<Coord>> spawnGroups;
@@ -628,17 +636,13 @@ class BasicGame {
         assert(std::ranges::none_of(players, std::logical_not{}));
     }
 
-    /// Seed the RNG used by `initSpawn()` for deterministic spawn assignment.
-    void setSpawnSeed(std::uint64_t seed) {
-        std::seed_seq seq{static_cast<std::uint32_t>(seed),
-                          static_cast<std::uint32_t>(seed >> 32)};
-        rng.seed(seq);
-    }
-
     /// Initialize spawns, board tiles, players, and initial vision.
+    /// Pass `spawnSeed` for deterministic spawn assignment, or `std::nullopt`
+    /// to seed from `std::random_device`.
     /// Returns 0 on success, 1 if spawns are insufficient.
-    [[nodiscard]] int init() {
-        if (!initSpawn()) return 1;
+    [[nodiscard]] int init(
+        std::optional<std::uint64_t> spawnSeed = std::nullopt) {
+        if (!initSpawn(spawnSeed)) return 1;
         state.init(visionScratch);
 
         const GameConstantsPack constants{

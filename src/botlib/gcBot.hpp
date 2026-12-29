@@ -203,7 +203,7 @@ class Bot {
                         ll tileValue = tileTypeValue[tileType[i][j]] +
                                         eval[i][j] / 5 -
                                         (dist[i][j] + army[i][j] / 2);
-                        if (game::config.gameMode == 0)
+                        if (game::config.mode == game::Mode::NORMAL)
                             tileValue -=
                                 approxDist({i, j}, seenGeneral[id]) * 5ll;
                         if (tileValue > maxTileValue)
@@ -215,7 +215,7 @@ class Bot {
                 ll prevTileValue = tileTypeValue[tileType[x][y]] +
                                     eval[x][y] / 5 -
                                     (dist[x][y] + army[x][y] / 2);
-                if (game::config.gameMode == 0)
+                if (game::config.mode == game::Mode::NORMAL)
                     prevTileValue -= approxDist({x, y}, seenGeneral[id]) * 5ll;
                 if (std::abs(prevTileValue - maxTileValue) < 25)
                     targetPos = prevTarget;

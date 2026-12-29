@@ -484,9 +484,10 @@ int runHostGame() {
             continue;
         }
         game::robotId[i] = botid_dis(mtrd);
-        while (((game::config.gameMode == 1 || game::config.gameMode == 2) &&
+        while (((game::config.mode == game::Mode::CITY ||
+                 game::config.mode == game::Mode::LAND) &&
                 (200 <= game::robotId[i] && game::robotId[i] < 300)) ||
-               (game::config.gameMode != 0 &&
+               (game::config.mode != game::Mode::NORMAL &&
                 (700 <= game::robotId[i] && game::robotId[i] < 800)))
             game::robotId[i] = botid_dis(mtrd);
         bot::initBot(i, game::robotId[i]);

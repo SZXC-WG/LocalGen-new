@@ -128,7 +128,7 @@ std::optional<string> formatReplayTimestamp(
 void ReplayRecorder::initReplay(string Fname) {
     file.close();
     file.clear();
-    recording = game::config.gameMode == 0;
+    recording = game::config.mode == game::Mode::NORMAL;
     if (!recording) return;
     const auto timestamp =
         formatReplayTimestamp(std::chrono::system_clock::now());
@@ -340,7 +340,7 @@ bool ReplayEngine::initReplay(string Fname) {
     setModifierBits(decodeBase64Number(readBuf.subspan(6, 2)));
     // Local games are only recorded in the normal mode; restore that rule
     // when the replay is opened from a different settings selection.
-    game::config.gameMode = 0;
+    game::config.mode = game::Mode::NORMAL;
     game::inReplay = true;
     curTurn = 0;
     replayData = std::move(data);

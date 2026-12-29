@@ -309,7 +309,8 @@ struct Single {
  * @brief Easy struct for a text attached to a variable integer.
  */
 struct VarInt {
-    int* var;
+    int* var = nullptr;
+    std::function<int()> getter;
     ege::color_t color;
     std::wstring sbText;
     std::wstring font;
@@ -327,21 +328,31 @@ struct VarInt {
           font(_font),
           fontHeight(_fH),
           fontWidth(_fW) {};
+    VarInt(std::function<int()> _getter, ege::color_t _color,
+           std::wstring _sbText, std::wstring _font, int _fH, int _fW = 0)
+        : getter(std::move(_getter)),
+          color(_color),
+          sbText(std::move(_sbText)),
+          font(std::move(_font)),
+          fontHeight(_fH),
+          fontWidth(_fW) {};
+
+    int value() const { return var ? *var : getter(); }
 
     int width(ege::PIMAGE _pimg = nullptr) {
         setfont(fontHeight, fontWidth, font.c_str(), _pimg);
-        return textwidth(std::to_wstring(*var).c_str(), _pimg);
+        return textwidth(std::to_wstring(value()).c_str(), _pimg);
     }
     int height(ege::PIMAGE _pimg = nullptr) {
         setfont(fontHeight, fontWidth, font.c_str(), _pimg);
-        return textheight(std::to_wstring(*var).c_str(), _pimg);
+        return textheight(std::to_wstring(value()).c_str(), _pimg);
     }
 
     void print(int _X, int _Y, ege::PIMAGE _pimg = nullptr) {
         setcolor(color, _pimg);
         setfont(fontHeight, fontWidth, font.c_str(), _pimg);
         ege::setbkmode(TRANSPARENT, _pimg);
-        outtextxy(_X, _Y, (sbText + std::to_wstring(*var)).c_str(), _pimg);
+        outtextxy(_X, _Y, (sbText + std::to_wstring(value())).c_str(), _pimg);
     }
 };
 

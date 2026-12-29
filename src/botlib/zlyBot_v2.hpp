@@ -67,7 +67,9 @@ inline void initBot(int botId) {
     // memset(passedTimes[botId], 0, sizeof(passedTimes[botId]));
     memset(isSeenBefore[botId], 0, sizeof(isSeenBefore[botId]));
     tileValueWeight[botId] = {
-        300 - game::config.plainRate[game::config.gameMode] * 10 + 10,
+        300 - game::config.plainRate
+                      [static_cast<std::size_t>(game::config.mode)] * 10 +
+            10,
         -1500000000,
         -INF,
         10,
@@ -152,7 +154,7 @@ inline void calcData(int playerId, Coord position) {
                     tileValueWeight[playerId][getType(playerId, i, j)];
                 tileValue[playerId][i][j] -= dist[playerId][i][j];
                 tileValue[playerId][i][j] -= getArmy(playerId, i, j);
-                if (game::config.gameMode == 0)
+                if (game::config.mode == game::Mode::NORMAL)
                     tileValue[playerId][i][j] -=
                         isSeenBefore[playerId][i][j] *
                         (game::curTurn -

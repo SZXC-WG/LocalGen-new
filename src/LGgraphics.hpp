@@ -494,7 +494,8 @@ void configPage() {
         cleardevice();
         p_config.display(nullptr);
         for (int i = 0; i < modeCount; ++i) {
-            const bool selected = game::config.gameMode == i;
+            const bool selected =
+                static_cast<int>(game::config.mode) == i;
             modes[i]
                 ->bgcolor(selected ? theme::primary : theme::panel)
                 .textcolor(selected ? theme::bg : theme::text)
@@ -2247,8 +2248,9 @@ void initPages() {
     p_config.addItem(tmp);
     tmp.iType = page::ItemType::TEXT_VARINT;
     tmp.info.vIText =
-        new text::VarInt(&game::config.gameMode, WHITE, L"Game Mode: ",
-                         app::config.mainFontName, -zoomY(20), 0);
+        new text::VarInt(
+            []() { return static_cast<int>(game::config.mode); }, WHITE,
+            L"Game Mode: ", app::config.mainFontName, -zoomY(20), 0);
     tmp.locX = zoomX(100);
     tmp.locY = zoomY(210);
     tmp.downLoc();
@@ -2268,7 +2270,8 @@ void initPages() {
     tmp.info.cButton->enableShadow = true;
     tmp.info.cButton->enableTextShadow = false;
     tmp.info.cButton->enableButtonShadow = false;
-    tmp.info.cButton->event([&]() -> void { game::config.gameMode = 0; });
+    tmp.info.cButton->event(
+        []() -> void { game::config.mode = game::Mode::NORMAL; });
     p_config.addItem(tmp);
     tmp.info.cButton = new button::Circ;
     tmp.locX = zoomX(300);
@@ -2284,7 +2287,8 @@ void initPages() {
     tmp.info.cButton->enableShadow = true;
     tmp.info.cButton->enableTextShadow = false;
     tmp.info.cButton->enableButtonShadow = false;
-    tmp.info.cButton->event([&]() -> void { game::config.gameMode = 1; });
+    tmp.info.cButton->event(
+        []() -> void { game::config.mode = game::Mode::CITY; });
     p_config.addItem(tmp);
     tmp.info.cButton = new button::Circ;
     tmp.locX = zoomX(340);
@@ -2300,7 +2304,8 @@ void initPages() {
     tmp.info.cButton->enableShadow = true;
     tmp.info.cButton->enableTextShadow = false;
     tmp.info.cButton->enableButtonShadow = false;
-    tmp.info.cButton->event([&]() -> void { game::config.gameMode = 2; });
+    tmp.info.cButton->event(
+        []() -> void { game::config.mode = game::Mode::LAND; });
     p_config.addItem(tmp);
     tmp.iType = page::ItemType::TEXT_LINE;
     tmp.info.lText = new text::Line;

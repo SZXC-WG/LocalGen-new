@@ -35,7 +35,9 @@ inline int getType(int id, int x, int y) {
 }
 
 inline void initBot(int id) {
-    tileValueWeight[id] = {30 - game::config.plainRate[game::config.gameMode] + 1,
+    tileValueWeight[id] = {
+        30 - game::config.plainRate
+                 [static_cast<std::size_t>(game::config.mode)] + 1,
                             -1500,
                             -INF,
                             5,

@@ -46,7 +46,7 @@ struct RankRow {
  */
 inline void computeRanking(RankRow* rows) {
     const int plainRate =
-        game::config.plainRate[game::config.gameMode];
+        game::config.plainRate[static_cast<std::size_t>(game::config.mode)];
     for (int i = 1; i <= game::playerCount; ++i) {
         const auto& stat = game::gameStatistics[i].back();
         auto& row = rows[i];
@@ -305,7 +305,7 @@ inline void drawHudBar(const HudBar& hud) {
  * @brief Draw the three analysis graphs: land, army and income.
  *
  * Land is totalLand() (every owned tile).  Army is the total army count.  Income
- * is city + plain / plainRate[gameMode] -- the city-equivalent growth used
+ * is city + plain / plainRate[mode] -- the city-equivalent growth used
  * by the ranking "INC" column before swamp drain is subtracted.  It is not
  * a plain city count.
  *
@@ -356,7 +356,7 @@ inline void printAnalysis() {
         maxLand = maxArmy = maxCity = 0;
     }
     const int plainRate =
-        game::config.plainRate[game::config.gameMode];
+        game::config.plainRate[static_cast<std::size_t>(game::config.mode)];
     for (int i = 1; i <= game::playerCount; ++i) {
         const auto& stats = game::gameStatistics[i];
         for (size_t j = processedStats[i]; j < stats.size(); ++j) {
@@ -430,7 +430,9 @@ inline void printAnalysis() {
                 int ct = j;
                 long long a;
                 a = game::gameStatistics[i][j].city +
-                    game::gameStatistics[i][j].plain / game::config.plainRate[game::config.gameMode];
+                    game::gameStatistics[i][j].plain /
+                        game::config.plainRate
+                            [static_cast<std::size_t>(game::config.mode)];
                 double nx =
                     logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
                 double ny =
@@ -504,7 +506,9 @@ inline void printAnalysis() {
             int ct = game::curTurn;
             long long a;
             a = game::gameStatistics[i].back().city +
-                game::gameStatistics[i].back().plain / game::config.plainRate[game::config.gameMode];
+                game::gameStatistics[i].back().plain /
+                    game::config.plainRate
+                        [static_cast<std::size_t>(game::config.mode)];
             cx = logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
             cy = logCoordinate(lB, a) * (graphRDY - 0) * 1.0 / logCoordinate(lB, YMaxCity);
             if (cx - cityX[i] <= 1 && !(cy == 0 && cityY[i] != 0)) continue;

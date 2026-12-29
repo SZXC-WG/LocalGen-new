@@ -363,8 +363,10 @@ bool decodeMap(std::string_view encoded);
 /*** configuration ***/
 
 namespace game {
+enum class Mode : std::uint8_t { NORMAL, CITY, LAND };
+
 struct Modifiers {
-    bool Leapfrog = false;   // unavailable when gameMode != 0
+    bool Leapfrog = false;   // unavailable in modes other than NORMAL
     bool CityState = false;
     bool MistyVeil = false;
     bool SilentWar = false;
@@ -380,12 +382,11 @@ class Config {
     bool enableGodPower = false;  // god power - originated from v1.0.0 bug
 
     /**
-     * game mode:
-     * 0: normal 普通
-     * 1: city state 城邦，只要 CITY > 0 即可为国
-     * 2: land state 社稷江山，只要 TOT > 0 即可为国
+     * NORMAL: 普通
+     * CITY: 城邦，只要 CITY > 0 即可为国
+     * LAND: 社稷江山，只要 TOT > 0 即可为国
      */
-    int gameMode = 0;
+    Mode mode = Mode::NORMAL;
     std::array<short, 3> plainRate = {25, 25, 2};
     Modifiers modifier;
 };

@@ -51,7 +51,7 @@ inline SerializedConfig serialize(const app::Config& appConfig,
     put(static_cast<std::uint16_t>(appConfig.tileMaxFontSize));
     put(static_cast<std::uint16_t>(L'\n'));
     put(static_cast<std::uint16_t>(appConfig.enableAnalysisInGame));
-    put(static_cast<std::uint16_t>(gameConfig.gameMode));
+    put(static_cast<std::uint16_t>(gameConfig.mode));
     put(static_cast<std::uint16_t>(L'\n'));
     put(static_cast<std::uint16_t>(gameConfig.modifier.Leapfrog));
     put(static_cast<std::uint16_t>(gameConfig.modifier.CityState));
@@ -124,7 +124,17 @@ inline void load(app::Config& appConfig, game::Config& gameConfig) {
     if (storedBuild <= 2619) return;  // build 2619+ settings
     ++i;                          // L'\n'
     appConfig.enableAnalysisInGame = buf[i++];
-    gameConfig.gameMode = buf[i++];
+    switch (buf[i++]) {
+        case static_cast<std::uint16_t>(game::Mode::CITY):
+            gameConfig.mode = game::Mode::CITY;
+            break;
+        case static_cast<std::uint16_t>(game::Mode::LAND):
+            gameConfig.mode = game::Mode::LAND;
+            break;
+        default:
+            gameConfig.mode = game::Mode::NORMAL;
+            break;
+    }
     if (storedBuild <= 2630) return;  // build 2630+ settings
     ++i;                          // L'\n'
     gameConfig.modifier.Leapfrog = buf[i++];

@@ -194,10 +194,10 @@ void game::initGenerals(Coord generalCoordinates[]) {
             if (gameMap[i][j].type == TILE_GENERAL &&
                 gameMap[i][j].player == 0)
                 gameMap[i][j].type = TILE_PLAIN;
-    if (game::config.gameMode == 1) {
+    if (game::config.mode == game::Mode::CITY) {
         for (int i = 1; i <= game::playerCount; ++i)
             mapTypeAt(game::generalPositions[i]) = TILE_CITY, mapArmyAt(game::generalPositions[i]) = 1;
-    } else if (game::config.gameMode == 2) {
+    } else if (game::config.mode == game::Mode::LAND) {
         for (int i = 1; i <= game::playerCount; ++i)
             mapTypeAt(game::generalPositions[i]) = TILE_PLAIN, mapArmyAt(game::generalPositions[i]) = 1;
     }
@@ -205,7 +205,8 @@ void game::initGenerals(Coord generalCoordinates[]) {
 void game::updateMap() {
     ++game::curTurn;
     const auto& config = game::config;
-    const int plainRate = config.plainRate[config.gameMode];
+    const int plainRate =
+        config.plainRate[static_cast<std::size_t>(config.mode)];
     const bool productionTurn = game::curTurn % plainRate == 0;
     const bool neutralProductionTurn =
         game::curTurn % (2 * plainRate) == 0;
@@ -300,12 +301,12 @@ void game::statistics() {
 }
 
 /**
- * @brief Apply the gameMode elimination rules.
+ * @brief Apply the elimination rules for the configured mode.
  *
  * @pre statistics() has run for the current turn.
  */
 void game::applyElimination() {
-    if (game::config.gameMode == 1) {
+    if (game::config.mode == game::Mode::CITY) {
         for (int id = 1; id <= game::playerCount; ++id) {
             if (game::gameStatistics[id].back().city <= 0) {
                 game::isAlive[id] = 0;
@@ -314,7 +315,7 @@ void game::applyElimination() {
                         if (mapPlayerAt(i, j) == id) mapPlayerAt(i, j) = 0;
             }
         }
-    } else if (game::config.gameMode == 2) {
+    } else if (game::config.mode == game::Mode::LAND) {
         for (int id = 1; id <= game::playerCount; ++id)
             if (game::gameStatistics[id].back().totalLand() <= 0)
                 game::isAlive[id] = 0;
@@ -422,9 +423,10 @@ int runLocalGame() {
         // game::robotId[i] = mtrd() % 200 + 300;
         // game::robotId[i] = mtrd() % 100 + 400;
         // game::robotId[i] = mtrd() % 100 + 300;
-        while (((game::config.gameMode == 1 || game::config.gameMode == 2) &&
+        while (((game::config.mode == game::Mode::CITY ||
+                 game::config.mode == game::Mode::LAND) &&
                 (200 <= game::robotId[i] && game::robotId[i] < 300)) ||
-               (game::config.gameMode != 0 &&
+               (game::config.mode != game::Mode::NORMAL &&
                 (700 <= game::robotId[i] && game::robotId[i] < 800)))
             game::robotId[i] = botid_dis(mtrd);
         // game::robotId[i] = mtrd() % 100 + 400 + (i % 3) * 100;

@@ -146,7 +146,9 @@ class Bot {
     void init(int botId) {
         id = botId;
         tileValueWeight = {
-            31 - game::config.plainRate[game::config.gameMode], -1000, -INF, 6, 35, 25};
+            31 - game::config.plainRate
+                     [static_cast<std::size_t>(game::config.mode)],
+            -1000, -INF, 6, 35, 25};
         memset(knownTileType, 0, sizeof(knownTileType));
         for (auto& gen : seenGeneral) gen = Coord(-1, -1);
     }

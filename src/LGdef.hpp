@@ -535,7 +535,7 @@ namespace replay {
 const string replayFileName = "replay";
 char toBase64Char(int x);
 int fromBase64Char(char x);
-string encodeBase64Number(int x, int len = -1);
+string encodeBase64Number(std::uint64_t x, int len = -1);
 int decodeBase64Number(std::span<const char> digits);
 string encodeTile(const Tile& B);
 struct Movement {

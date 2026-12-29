@@ -20,6 +20,8 @@
 #include <optional>
 
 namespace replay {
+constexpr army_t REPLAY_ARMY_LIMIT = (army_t{1} << 24) - 1;
+
 char toBase64Char(int x) {
     if (x >= 0 && x <= 25) return x + 65;
     if (x >= 26 && x <= 51) return x + 71;
@@ -36,16 +38,19 @@ int fromBase64Char(char x) {
     if (x == '/') return 63;
     return 0;
 }
-string encodeBase64Number(int x, int len) {
+string encodeBase64Number(std::uint64_t x, int len) {
     string res = "";
     while (x) {
-        res += toBase64Char(x & 63);
+        res += toBase64Char(static_cast<int>(x & 63u));
         x >>= 6;
     }
-    if (len != -1)
-        while (res.size() < len) res += 'A';
-    len = res.size();
-    for (int i = 0; i < len / 2; ++i) std::swap(res[i], res[len - i - 1]);
+    if (len >= 0) {
+        if (res.size() > static_cast<std::size_t>(len)) return {};
+        res.append(static_cast<std::size_t>(len) - res.size(), 'A');
+    }
+    const int size = static_cast<int>(res.size());
+    for (int i = 0; i < size / 2; ++i)
+        std::swap(res[i], res[size - i - 1]);
     return res;
 }
 int decodeBase64Number(std::span<const char> digits) {
@@ -54,10 +59,15 @@ int decodeBase64Number(std::span<const char> digits) {
     return res;
 }
 string encodeTile(const Tile& B) {
+    if (B.army < -REPLAY_ARMY_LIMIT || B.army > REPLAY_ARMY_LIMIT) return {};
     string res = "";
     res += toBase64Char(B.lit << 3 | B.type);
     res += toBase64Char(B.player << 1 | (B.army < 0));
-    res += encodeBase64Number(std::abs(B.army), 4);
+    const std::uint64_t army =
+        static_cast<std::uint64_t>(B.army < 0 ? -B.army : B.army);
+    const string digits = encodeBase64Number(army, 4);
+    if (digits.empty()) return {};
+    res += digits;
     return res;
 }
 
@@ -132,12 +142,6 @@ void ReplayRecorder::initReplay(string Fname) {
         recording = false;
         return;
     }
-    Filename = Fname + "_" + *timestamp + config::replayFileExt;
-    file.open(Filename, std::ios::binary | std::ios::trunc);
-    if (!file.is_open()) {
-        recording = false;
-        return;
-    }
     string info = "";
     info += toBase64Char(REPLAY_VERSION);
     info += toBase64Char(game::playerCount);
@@ -145,9 +149,28 @@ void ReplayRecorder::initReplay(string Fname) {
     info += encodeBase64Number(mapW, 2);
     info += encodeBase64Number(modifierBits(), 2);
     for (int i = 1; i <= mapH; ++i)
-        for (int j = 1; j <= mapW; ++j) info += encodeTile(gameMap[i][j]);
+        for (int j = 1; j <= mapW; ++j) {
+            const string tile = encodeTile(gameMap[i][j]);
+            if (tile.empty()) {
+                recording = false;
+                return;
+            }
+            info += tile;
+        }
+    Filename = Fname + "_" + *timestamp + config::replayFileExt;
+    file.open(Filename, std::ios::binary | std::ios::trunc);
+    if (!file.is_open()) {
+        recording = false;
+        return;
+    }
     file.write(info.data(), static_cast<std::streamsize>(info.size()));
     file.flush();
+    if (!file) {
+        recording = false;
+        file.close();
+        std::error_code error;
+        std::filesystem::remove(Filename, error);
+    }
 }
 void ReplayRecorder::newTurn() {
     if (recording) {
@@ -283,7 +306,7 @@ bool ReplayEngine::initReplay(string Fname) {
             Tile B = decodeTile(tileBuf);
             if (B.type < TILE_PLAIN || B.type > TILE_OBSERVATORY ||
                 B.player < 0 || B.player > game::playerCount ||
-                B.army < -(1 << 24) || B.army > (1 << 24) - 1)
+                B.army < -REPLAY_ARMY_LIMIT || B.army > REPLAY_ARMY_LIMIT)
                 return fail(L"Corrupted replay file!");
             startMap[i][j] = gameMap[i][j] = B;
             if (B.type == TILE_GENERAL) {

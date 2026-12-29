@@ -158,8 +158,10 @@ inline void save(const app::Config& appConfig,
         raw[i * 2] = static_cast<std::uint8_t>(buf[i] & 0xFFu);
         raw[i * 2 + 1] = static_cast<std::uint8_t>(buf[i] >> 8);
     }
-    std::ofstream file(std::filesystem::path(configFile),
-                       std::ios::binary | std::ios::trunc);
+    const auto path = std::filesystem::path(configFile);
+    auto tempPath = path;
+    tempPath += L".tmp";
+    std::ofstream file(tempPath, std::ios::binary | std::ios::trunc);
     if (!file) {
         ui::notice::toast(
             L"SETTINGS",
@@ -173,9 +175,23 @@ inline void save(const app::Config& appConfig,
         ui::notice::toast(
             L"SETTINGS",
             L"Writing setting file failed", 3);
+        std::error_code error;
+        std::filesystem::remove(tempPath, error);
         return;
     }
     file.close();
+    std::error_code error;
+    std::filesystem::rename(tempPath, path, error);
+    if (error) {
+        ui::notice::toast(
+            L"SETTINGS",
+            L"Writing setting file failed", 3);
+        std::filesystem::remove(tempPath, error);
+        return;
+    }
+    const auto attributes = GetFileAttributesW(path.c_str());
+    if (attributes != INVALID_FILE_ATTRIBUTES)
+        SetFileAttributesW(path.c_str(), attributes | FILE_ATTRIBUTE_HIDDEN);
 }
 }  // namespace config
 

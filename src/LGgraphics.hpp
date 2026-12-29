@@ -15,6 +15,7 @@
 #define LGGRAPHICS_HPP_
 
 #include "LGdef.hpp"
+#include "LGencoding.hpp"
 #include "glib/GLIB_HEAD.hpp"
 
 #include <charconv>
@@ -241,16 +242,17 @@ void WelcomePage() {
     // printf("before pages.");
     initPages();
     {
-        std::wifstream pnfin("_players.ini");
+        std::ifstream pnfin("_players.ini");
         if (!pnfin.fail()) {
             for (int i = 1; i <= 16; ++i) {
-                wstring name, col;
-                getline(pnfin, name);
+                string nameLine, colorLine;
+                getline(pnfin, nameLine);
                 if (pnfin.fail()) break;
-                name = decodeUtf8Text(name);
-                playerInfo[i].name = name;
-                getline(pnfin, col);
-                color_t c = std::stoul(col, nullptr, 0);
+                playerInfo[i].name =
+                    decodeUtf8Text(widenBytes(nameLine));
+                getline(pnfin, colorLine);
+                const wstring colorText = widenBytes(colorLine);
+                color_t c = std::stoul(colorText, nullptr, 0);
                 playerInfo[i].color = c;
                 if (pnfin.fail()) break;
             }
@@ -641,16 +643,7 @@ void testPage() {
     }
 }
 
-void localOptions() {
-    // testPage();
-    cleardevice();
-    setbkmode(TRANSPARENT);
-    setbkcolor(bgColor);
-    setbkcolor_f(bgColor);
-
-/** Select a map **/
-
-    button::Rect mapbut[505];
+void selectMapFromLibrary(button::Rect* mapbut, const char* subtitle) {
     int shiftval = 0;
     const double z = min(windowData.zoomX, windowData.zoomY);
     const int top = 100;
@@ -764,8 +757,7 @@ void localOptions() {
         draw::formattedText(int(66 * zx), int(23 * zy), "Map library");
         setcolor(theme::textMuted);
         setfont(-int(16 * zy), 0, app::config.mainFontName.c_str());
-        draw::formattedText(int(67 * zx), int(66 * zy),
-                 "Choose a map to start a local game");
+        draw::formattedText(int(67 * zx), int(66 * zy), "{}", subtitle);
         settextjustify(RIGHT_TEXT, TOP_TEXT);
         draw::formattedText(int(1550 * zx), int(38 * zy),
                  L"Scroll to browse  ·  Click to play");
@@ -777,6 +769,17 @@ void localOptions() {
     }
     flushmouse();
     flushkey();
+}
+
+void localOptions() {
+    // testPage();
+    cleardevice();
+    setbkmode(TRANSPARENT);
+    setbkcolor(bgColor);
+    setbkcolor_f(bgColor);
+
+    button::Rect mapbut[505];
+    selectMapFromLibrary(mapbut, "Choose a map to start a local game");
 
     /** game options **/
 
@@ -795,7 +798,6 @@ void webOptions() {
     button::Rect serverBox;
     button::Rect clientBox;
     button::Rect mapbut[505];
-    int shiftval = 0;
     const double zx = windowData.zoomX, zy = windowData.zoomY;
     const double z = min(zx, zy);
 
@@ -865,128 +867,8 @@ void webOptions() {
     }
     if (action != 1) return;
 
-    const int top = 100;
-    const int rowHeight = 158, cardH = 142, colW = 300, cardW = 282;
-    const int maxShift = max(0, ((mapCount + 4) / 5) * rowHeight - (900 - top));
-    auto cardX = [](int i) { return ((i - 1) % 5 * 300 + 50); };
-    auto cardY = [](int i) { return ((i - 1) / 5 * 158 + 100); };
-    for (int i = 1; i <= mapCount; ++i) {
-        mapbut[i]
-            .size(int(cardW * zx), int(cardH * zy))
-            .bgcolor(theme::panel)
-            .textcolor(theme::text)
-            .radius(int(14 * z))
-            .frame(1);
-    }
+    selectMapFromLibrary(mapbut, "Choose a map to host a game");
 
-    delay_ms(50);
-    flushmouse();
-    flushkey();
-    mapSelected = 0;
-    for (; is_run(); delay_fps(120)) {
-        cleardevice();
-        while (mousemsg()) {
-            mouse_msg msg = getmouse();
-            if (msg.is_wheel()) {
-                shiftval += msg.wheel;
-                if (shiftval > 0) shiftval = 0;
-                if (shiftval < -maxShift) shiftval = -maxShift;
-                continue;
-            }
-            for (int i = 1; i <= mapCount; ++i) mapbut[i].status = 0;
-            if (msg.x < 50 * windowData.zoomX ||
-                msg.x > 1550 * windowData.zoomX ||
-                msg.y < top * windowData.zoomY ||
-                msg.y > 900 * windowData.zoomY)
-                continue;
-            int id =
-                int((msg.y / windowData.zoomY - top - shiftval) / rowHeight) * 5 +
-                int((msg.x / windowData.zoomX - 50) / colW) + 1;
-            if (id < 1 || id > mapCount) continue;
-            if (msg.is_left() && msg.is_down()) {
-                mapbut[id].status = 2;
-                mapSelected = id;
-                break;
-            }
-            mapbut[id].status = 1;
-        }
-        if (mapSelected) break;
-
-        for (int i = 1; i <= mapCount; ++i) {
-            const int x = int(cardX(i) * windowData.zoomX);
-            const int y = int((cardY(i) + shiftval) * windowData.zoomY);
-            const int w = int(cardW * windowData.zoomX);
-            mapbut[i].move(x, y).display();
-
-            const MapInfoS& mi = mapInfo[i];
-            const int cx = x + w / 2;
-            settextjustify(CENTER_TEXT, TOP_TEXT);
-            setcolor(theme::text);
-            int titleH = int(21 * windowData.zoomY);
-            setfont(-titleH, 0, app::config.mainFontName.c_str());
-            if (textwidth(mi.chineseName.c_str()) > w - 18) {
-                titleH = titleH * 3 / 4;
-                setfont(-titleH, 0, app::config.mainFontName.c_str());
-            }
-            draw::formattedText(cx, y + int(11 * windowData.zoomY), L"{}",
-                     mi.chineseName.c_str());
-            setcolor(theme::textMuted);
-            setfont(-int(13 * windowData.zoomY), 0,
-                    app::config.mainFontName.c_str());
-            draw::formattedText(cx, y + int(40 * windowData.zoomY), L"{}",
-                     mi.englishName.c_str());
-            setcolor(theme::border);
-            setlinewidth(1);
-            line(x + int(16 * windowData.zoomX), y + int(63 * windowData.zoomY),
-                 x + w - int(16 * windowData.zoomX),
-                 y + int(63 * windowData.zoomY));
-            setcolor(theme::textMuted);
-            const wstring gen =
-                ~mi.generalCount ? std::format(L"{}", mi.generalCount) : L"2~12"s;
-            const wstring plain =
-                ~mi.plainCount ? std::format(L"{}", mi.plainCount) : L"?"s;
-            const wstring city =
-                ~mi.cityCount ? std::format(L"{}", mi.cityCount) : L"?"s;
-            const wstring mount =
-                ~mi.mountainCount ? std::format(L"{}", mi.mountainCount) : L"?"s;
-            const wstring swamp =
-                ~mi.swampCount ? std::format(L"{}", mi.swampCount) : L"?"s;
-            const wstring heightText =
-                ~mi.height ? std::format(L"{}", mi.height) : L"?"s;
-            const wstring widthText =
-                ~mi.width ? std::format(L"{}", mi.width) : L"?"s;
-            const int sy = y + int(72 * windowData.zoomY);
-            draw::formattedText(cx, sy, L"GEN {}  ·  PLAIN {}", gen, plain);
-            draw::formattedText(cx, sy + int(21 * windowData.zoomY),
-                     L"CITY {}  ·  MTN {}", city, mount);
-            draw::formattedText(cx, sy + int(42 * windowData.zoomY),
-                     L"SWAMP {}  ·  SIZE {}×{}", swamp, heightText, widthText);
-            settextjustify(LEFT_TEXT, TOP_TEXT);
-        }
-
-        // Redraw the header over cards that scroll underneath it.
-        setfillcolor(bgColor);
-        bar(0, 0, int(1600 * windowData.zoomX), int(top * windowData.zoomY));
-        draw::accentBar(int(50 * zx), int(29 * zy), int(5 * zx), int(38 * zy),
-                        theme::primary);
-        setcolor(theme::text);
-        setfont(-int(35 * zy), 0, app::config.mainFontName.c_str());
-        settextjustify(LEFT_TEXT, TOP_TEXT);
-        draw::formattedText(int(66 * zx), int(23 * zy), "Map library");
-        setcolor(theme::textMuted);
-        setfont(-int(16 * zy), 0, app::config.mainFontName.c_str());
-        draw::formattedText(int(67 * zx), int(66 * zy), "Choose a map to host a game");
-        settextjustify(RIGHT_TEXT, TOP_TEXT);
-        draw::formattedText(int(1550 * zx), int(38 * zy),
-                 L"Scroll to browse  ·  Click to play");
-        setcolor(theme::border);
-        setlinewidth(max(1, int(1 * zy)));
-        line(int(50 * zx), int(97 * zy), int(1550 * zx), int(97 * zy));
-        settextjustify(LEFT_TEXT, TOP_TEXT);
-        ui::notice::paint();
-    }
-    flushmouse();
-    flushkey();
     if (!mapSelected) return;
 
     doMapSelect();
@@ -1355,57 +1237,18 @@ void createMapPage() {
                                 (msg.x + tileWidth + ui::zoomY(2) - 1 -
                                  ui::windowData.mapOffsetX) /
                                 int(tileWidth + ui::zoomY(2));
-                            switch (type) {
-                                case 0:
-                                    gameMap[lin][col].player = 0;
-                                    gameMap[lin][col].type = 2;
-                                    gameMap[lin][col].army = 0;
-                                    break;
-                                case 1:
-                                    gameMap[lin][col].player = 0;
-                                    gameMap[lin][col].type = 1;
-                                    gameMap[lin][col].army = 0;
-                                    break;
-                                case 2:
-                                    gameMap[lin][col].player = 0;
-                                    gameMap[lin][col].type = 3;
-                                    gameMap[lin][col].army = 0;
-                                    break;
-                                case 3:
-                                    gameMap[lin][col].player = 0;
-                                    gameMap[lin][col].type = 4;
-                                    gameMap[lin][col].army = citynum;
-                                    break;
-                                case 4:
-                                    gameMap[lin][col].player = 0;
-                                    gameMap[lin][col].type = 0;
-                                    gameMap[lin][col].army = plainnum;
-                                    break;
-                                case 5:
-                                    gameMap[lin][col].lit =
-                                        !gameMap[lin][col].lit;
-                                    break;
-                                case 6:
-                                    gameMap[lin][col].player = 0;
-                                    gameMap[lin][col].type = 0;
-                                    gameMap[lin][col].army = 0;
-                                    break;
-                                case 7:
-                                    gameMap[lin][col].player = 0;
-                                    gameMap[lin][col].type = 5;
-                                    gameMap[lin][col].army = 0;
-                                    break;
-                                case 8:
-                                    gameMap[lin][col].player = 0;
-                                    gameMap[lin][col].type = 6;
-                                    gameMap[lin][col].army = 0;
-                                    break;
-                                case 9:
-                                    gameMap[lin][col].player = 0;
-                                    gameMap[lin][col].type = 7;
-                                    gameMap[lin][col].army = 0;
-                                    break;
-                                default: break;
+                            if (type == 5) {
+                                gameMap[lin][col].lit =
+                                    !gameMap[lin][col].lit;
+                            } else if (type >= 0 && type <= 9) {
+                                static constexpr std::array<int, 10>
+                                    brushType = {2, 1, 3, 4, 0, 0, 0, 5, 6, 7};
+                                gameMap[lin][col].player = 0;
+                                gameMap[lin][col].type = brushType[type];
+                                gameMap[lin][col].army =
+                                    type == 3
+                                        ? citynum
+                                        : (type == 4 ? plainnum : 0);
                             }
                         }
                     }

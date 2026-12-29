@@ -15,6 +15,7 @@
 #define LGMAPS_HPP_
 
 #include "LGdef.hpp"
+#include "LGencoding.hpp"
 #include "glib/GLIB_HEAD.hpp"
 
 namespace {
@@ -509,25 +510,12 @@ void createRandomMap(pos_t height = -1, pos_t width = -1) {
             gameMap[i][j].lit = (mtrd() % 114514 == 1);
             if (x) {
                 f = mtrd() % 4;
-                if (f < 2) {
-                    gameMap[i][j].type = f;
-                    gameMap[i][j].army = mtrd() % 2;
-
-                    if (gameMap[i][j].army)
-                        gameMap[i][j].army = mtrd() % 100 + 1;
-                } else {
-                    gameMap[i][j].type = f + 1;
-                    gameMap[i][j].army = mtrd() % 2;
-
-                    if (gameMap[i][j].army)
-                        gameMap[i][j].army = mtrd() % 100 + 1;
-                }
+                gameMap[i][j].type = f < 2 ? f : f + 1;
             } else {
                 gameMap[i][j].type = mtrd() % 5;
-                gameMap[i][j].army = mtrd() % 2;
-
-                if (gameMap[i][j].army) gameMap[i][j].army = mtrd() % 100 + 1;
             }
+            gameMap[i][j].army = mtrd() % 2;
+            if (gameMap[i][j].army) gameMap[i][j].army = mtrd() % 100 + 1;
         }
 }
 void createStandardMap(pos_t height = -1, pos_t width = -1) {
@@ -697,15 +685,27 @@ void createFullPlainMap(pos_t height, pos_t width) {
     }
 }
 
-void getAllFiles(string path, std::vector<string>& files, string fileExt) {
-    intptr_t hFile = 0;
-    struct _finddata_t fileinfo;
-    string p;
-    if ((hFile = _findfirst(p.assign(path).append("\\*" + fileExt).c_str(),
-                            &fileinfo)) != -1) {
-        do files.push_back(p.assign(path).append("\\").append(fileinfo.name));
-        while (_findnext(hFile, &fileinfo) == 0);
-        _findclose(hFile);
+void getAllFiles(const std::filesystem::path& path,
+                 std::vector<std::filesystem::path>& files,
+                 std::string_view fileExt) {
+    auto asciiLower = [](unsigned char c) {
+        return c >= 'A' && c <= 'Z'
+                   ? static_cast<unsigned char>(c + ('a' - 'A'))
+                   : c;
+    };
+    auto matchesExtension = [&](const std::filesystem::path& entry) {
+        const std::string name = entry.filename().string();
+        if (name.size() < fileExt.size()) return false;
+        return std::ranges::equal(
+            std::string_view(name).substr(name.size() - fileExt.size()), fileExt,
+            [&](unsigned char lhs, unsigned char rhs) {
+                return asciiLower(lhs) == asciiLower(rhs);
+            });
+    };
+    std::error_code error;
+    for (std::filesystem::directory_iterator it(path, error), end;
+         !error && it != end; it.increment(error)) {
+        if (matchesExtension(it->path())) files.push_back(it->path());
     }
 }
 
@@ -719,10 +719,10 @@ void initMaps() {
     mapCount = 8;
     mapInfo[1] =
         MapInfoS{1,    L"随机", L"Random", L"LocalGen", 50,   50,
-                 2500, 2500,    2500,      2500,        2500, string()};
+                 2500, 2500,    2500,      2500,        2500, {}};
     mapInfo[2] =
         MapInfoS{2,    L"标准", L"Standard", L"LocalGen", 50,   50,
-                 2500, 2500,    2500,        2500,        2500, string()};
+                 2500, 2500,    2500,        2500,        2500, {}};
     mapInfo[3] = MapInfoS{3,
                           L"单路（无环）迷宫",
                           L"Single-Path Maze",
@@ -734,11 +734,11 @@ void initMaps() {
                           2500,
                           2500,
                           2500,
-                          string()};
+                          {}};
     mapInfo[4] = MapInfoS{4,           L"多环迷宫", L"Multi-Ring Maze",
                           L"LocalGen", 50,          50,
                           2500,        2500,        2500,
-                          2500,        2500,        string()};
+                          2500,        2500,        {}};
     mapInfo[5] = MapInfoS{5,
                           L"单路（无环）沼泽迷宫",
                           L"Single-Path Swamp Maze",
@@ -750,7 +750,7 @@ void initMaps() {
                           2500,
                           2500,
                           2500,
-                          string()};
+                          {}};
     mapInfo[6] = MapInfoS{6,
                           L"多环沼泽迷宫",
                           L"Multi-Ring Swamp Maze",
@@ -762,31 +762,35 @@ void initMaps() {
                           2500,
                           2500,
                           2500,
-                          string()};
+                          {}};
     mapInfo[7] = MapInfoS{
         7, L"全塔", L"Full Tower/City", L"LocalGen", 50, 50, 2500, 0, 2500, 0,
-        0, string()};
+        0, {}};
     mapInfo[8] =
         MapInfoS{8, L"大平原", L"Great Plains", L"LocalGen", 50, 50, 2500, 0, 0,
-                 0, 2500,      string()};
-    std::vector<string> files;
+                 0, 2500,      {}};
+    std::vector<std::filesystem::path> files;
     getAllFiles("maps", files, ".ini");
     for (const auto& iniFile : files) {
-        string s = iniFile.substr(0, iniFile.size() - 4);
         wstring chineseName;
         wstring englishName, author;
-        std::wifstream iniFS(iniFile);
-        std::getline(iniFS, chineseName);
-        chineseName = decodeUtf8Text(chineseName);
-        std::getline(iniFS, englishName);
-        std::getline(iniFS, author);
+        std::ifstream iniFS(iniFile);
+        std::string chineseLine, englishLine, authorLine;
+        std::getline(iniFS, chineseLine);
+        std::getline(iniFS, englishLine);
+        std::getline(iniFS, authorLine);
+        chineseName = decodeUtf8Text(widenBytes(chineseLine));
+        englishName = widenBytes(englishLine);
+        author = widenBytes(authorLine);
         iniFS.close();
         ++mapCount;
         mapInfo[mapCount].id = mapCount;
         mapInfo[mapCount].chineseName = chineseName;
         mapInfo[mapCount].englishName = englishName;
-        mapInfo[mapCount].mapFile = s + ".lg";
         mapInfo[mapCount].author = author;
+        auto mapFile = iniFile;
+        mapFile.replace_extension(".lg");
+        mapInfo[mapCount].mapFile = mapFile;
         std::ifstream lgFS(mapInfo[mapCount].mapFile);
         std::string encoded;
         std::getline(lgFS, encoded);

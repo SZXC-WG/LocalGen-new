@@ -224,8 +224,8 @@ inline Rect& Rect::move(int _X, int _Y) {
     return *this;
 }
 inline Rect& Rect::textalign(int _walign, int _halign) {
-    if (~_walign) walign = _walign;
-    if (~_halign) halign = _halign;
+    if (_walign != -1) walign = _walign;
+    if (_halign != -1) halign = _halign;
     return *this;
 }
 inline Rect& Rect::event(std::function<void()> event) {

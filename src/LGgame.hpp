@@ -19,9 +19,18 @@
 #include "LGreplay.hpp"
 #include "LGview.hpp"
 
+#include <bit>
+
 inline bool game::impassable(int tileType) {
     return tileType == TILE_MOUNTAIN || tileType == TILE_LOOKOUT ||
            tileType == TILE_OBSERVATORY;
+}
+
+unsigned game::alivePlayerMask() {
+    unsigned mask = 0;
+    for (int i = 1; i <= game::playerCount; ++i)
+        mask |= static_cast<unsigned>(game::isAlive[i]) << i;
+    return mask;
 }
 
 void game::capture(index_t capturer, index_t capturedPlayer) {
@@ -64,34 +73,28 @@ void game::capture(index_t capturer, index_t capturedPlayer) {
  * @return 0 applied, 1 out of bounds or impassable, -1 unknown key code
  */
 int game::analyzeMove(index_t playerId, int moveCode, Coord& focusPosition) {
-    switch (moveCode) {
-        case -1: break;
-        case 0:
-            focusPosition = game::generalPositions[playerId];
-            lastTurnPositions[playerId] = focusPosition;
-            break;
-        case 1 ... 4: {
-            Coord targetPosition{focusPosition.x + dx[moveCode], focusPosition.y + dy[moveCode]};
-            if (targetPosition.x < 1 || targetPosition.x > mapH || targetPosition.y < 1 ||
-                targetPosition.y > mapW || impassable(gameMap[targetPosition.x][targetPosition.y].type))
-                return 1;
-            Move queuedMove{playerId, focusPosition, targetPosition};
-            game::pendingMoves.push_back(queuedMove);
-            focusPosition = targetPosition;
-            lastTurnPositions[playerId] = focusPosition;
-            break;
-        }
-        case 5 ... 8: {
-            Coord targetPosition{focusPosition.x + dx[moveCode - 4], focusPosition.y + dy[moveCode - 4]};
-            if (targetPosition.x < 1 || targetPosition.x > mapH || targetPosition.y < 1 ||
-                targetPosition.y > mapW)
-                return 1;
-            focusPosition = targetPosition;
-            lastTurnPositions[playerId] = focusPosition;
-            break;
-        }
-        default: return -1;
+    if (moveCode == -1) return 0;
+    if (moveCode == 0) {
+        focusPosition = game::generalPositions[playerId];
+        lastTurnPositions[playerId] = focusPosition;
+        return 0;
     }
+    if (moveCode < 1 || moveCode > 8) return -1;
+
+    const int direction = moveCode <= 4 ? moveCode : moveCode - 4;
+    const Coord targetPosition{focusPosition.x + dx[direction],
+                               focusPosition.y + dy[direction]};
+    if (targetPosition.x < 1 || targetPosition.x > mapH ||
+        targetPosition.y < 1 || targetPosition.y > mapW)
+        return 1;
+    if (moveCode <= 4) {
+        if (impassable(gameMap[targetPosition.x][targetPosition.y].type))
+            return 1;
+        game::pendingMoves.push_back(
+            Move{playerId, focusPosition, targetPosition});
+    }
+    focusPosition = targetPosition;
+    lastTurnPositions[playerId] = focusPosition;
     return 0;
 }
 /**
@@ -720,10 +723,8 @@ int runLocalGame() {
             }
         }
         if (!gameEnd) {
-            int aliveMask = 0;
-            for (int i = 1; i <= game::playerCount; ++i)
-                aliveMask |= (game::isAlive[i] << i);
-            if (__builtin_popcount(aliveMask) == 1) {
+            const unsigned aliveMask = game::alivePlayerMask();
+            if (std::popcount(aliveMask) == 1) {
                 std::chrono::nanoseconds bg =
                     std::chrono::steady_clock::now().time_since_epoch();
                 ui::notice::alert(
@@ -731,7 +732,7 @@ int runLocalGame() {
                     std::format(
                         L"PLAYER {} WON!\nTHE GAME WILL CONTINUE.\n"
                         L"YOU CAN PRESS [ESC] TO EXIT.",
-                        playerInfo[std::__lg(aliveMask)].name));
+                        playerInfo[std::countr_zero(aliveMask)].name));
                 std::chrono::nanoseconds eed =
                     std::chrono::steady_clock::now().time_since_epoch();
                 game::gameStartTime += eed - bg;
@@ -739,41 +740,39 @@ int runLocalGame() {
                 game::cheatCode = 1048575;
             }
         }
-        if (1) {
-            toNextTurn = true;
-            std::chrono::nanoseconds timePassed =
+        toNextTurn = true;
+        std::chrono::nanoseconds timePassed =
+            std::chrono::steady_clock::now().time_since_epoch() -
+            game::gameStartTime;
+        int needFlushToTurn = ceill(timePassed.count() / 1'000'000'000.0L *
+                                    game::gameSpeed);
+        int lackTurn =
+            needFlushToTurn - static_cast<int>(game::curTurn);
+        if (lackTurn <= 0 || gamePaused) {
+            cleardevice();
+            printMap(game::cheatCode, game::playerFocus[1],
+                     takingHalfArmy);
+        }
+        game::ranklist(lackTurn <= 0 || gamePaused);
+        if (lackTurn <= 0 || gamePaused) {
+            speedUpBut.display();
+            speedDownBut.display();
+            if (app::config.enableAnalysisInGame) game::printAnalysis();
+            ui::view::drawHudBar(
+                {(game::curTurn + 1) >> 1,
+                 (game::curTurn & 1 ? '\0' : '.'), true, true,
+                 game::curTurn * 1.0L /
+                     (timePassed.count() / 1'000'000'000.0L) / 2.0L,
+                 game::curTurn * 1.0L /
+                     (timePassed.count() / 1'000'000'000.0L)});
+            timePassed =
                 std::chrono::steady_clock::now().time_since_epoch() -
                 game::gameStartTime;
-            int needFlushToTurn = ceill(timePassed.count() / 1'000'000'000.0L *
-                                        game::gameSpeed);
-            int lackTurn =
-                needFlushToTurn - static_cast<int>(game::curTurn);
-            if (lackTurn <= 0 || gamePaused) {
-                cleardevice();
-                printMap(game::cheatCode, game::playerFocus[1],
-                         takingHalfArmy);
-            }
-            game::ranklist(lackTurn <= 0 || gamePaused);
-            if (lackTurn <= 0 || gamePaused) {
-                speedUpBut.display();
-                speedDownBut.display();
-                if (app::config.enableAnalysisInGame) game::printAnalysis();
-                ui::view::drawHudBar(
-                    {(game::curTurn + 1) >> 1,
-                     (game::curTurn & 1 ? '\0' : '.'), true, true,
-                     game::curTurn * 1.0L /
-                         (timePassed.count() / 1'000'000'000.0L) / 2.0L,
-                     game::curTurn * 1.0L /
-                         (timePassed.count() / 1'000'000'000.0L)});
-                timePassed =
-                    std::chrono::steady_clock::now().time_since_epoch() -
-                    game::gameStartTime;
-                needFlushToTurn = ceil(timePassed.count() / 1'000'000'000.0L *
-                                       game::gameSpeed);
-                lackTurn =
-                    static_cast<int>(game::curTurn) - needFlushToTurn;
-                if (lackTurn <= 0 || gamePaused) toNextTurn = false;
-            }
+            needFlushToTurn = ceil(timePassed.count() / 1'000'000'000.0L *
+                                   game::gameSpeed);
+            lackTurn =
+                static_cast<int>(game::curTurn) - needFlushToTurn;
+            if (lackTurn <= 0 || gamePaused) toNextTurn = false;
         }
         ui::notice::paint();
         // EGE 25.11 no longer refreshes the window from mousemsg()/kbmsg().

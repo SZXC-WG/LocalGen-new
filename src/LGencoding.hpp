@@ -18,6 +18,14 @@
 
 #include <string_view>
 
+inline std::wstring widenBytes(std::string_view bytes) {
+    std::wstring result;
+    result.reserve(bytes.size());
+    for (unsigned char c : bytes)
+        result.push_back(static_cast<wchar_t>(c));
+    return result;
+}
+
 std::wstring decodeUtf8Text(std::wstring_view text) {
     std::wstring res;
     for (int i = 0; i < text.size(); ++i) {

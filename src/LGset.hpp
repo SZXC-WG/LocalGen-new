@@ -95,10 +95,13 @@ inline void load(app::Config& appConfig, game::Config& gameConfig) {
     int i = 0, storedBuild = 0;
     storedBuild = (static_cast<int>(buf[0]) << 16) | buf[1];
     i = 2;
-    appConfig.userName.clear();
-    while (i < n && buf[i++] != L'\n')
-        appConfig.userName.push_back(static_cast<wchar_t>(buf[i - 1]));
-    appConfig.userName.resize(16);
+    auto readText = [&](wstring& text, std::size_t width) {
+        text.clear();
+        while (i < n && buf[i++] != L'\n')
+            text.push_back(static_cast<wchar_t>(buf[i - 1]));
+        text.resize(width);
+    };
+    readText(appConfig.userName, 16);
     gameConfig.enableGodPower = buf[i++];
     appConfig.defaultPlayerNum = buf[i++];
     appConfig.defaultSpeed = static_cast<std::uint16_t>(
@@ -106,18 +109,11 @@ inline void load(app::Config& appConfig, game::Config& gameConfig) {
     appConfig.defaultUserId = buf[i++];
     appConfig.enableGongSound = buf[i++];
     ++i;  // L'\n'
-    appConfig.replayFileName.clear();
-    while (i < n && buf[i++] != L'\n')
-        appConfig.replayFileName.push_back(
-            static_cast<wchar_t>(buf[i - 1]));
-    appConfig.replayFileName.resize(50);
+    readText(appConfig.replayFileName, 50);
     appConfig.enableBetaTag = buf[i++];
     appConfig.socketPort = buf[i++];
     ++i;  // L'\n'
-    appConfig.mainFontName.clear();
-    while (i < n && buf[i++] != L'\n')
-        appConfig.mainFontName.push_back(static_cast<wchar_t>(buf[i - 1]));
-    appConfig.mainFontName.resize(30);
+    readText(appConfig.mainFontName, 30);
     if (storedBuild <= 2365) return;  // build 2365+ settings
     appConfig.tileMinFontSize = buf[i++];
     appConfig.tileMaxFontSize = buf[i++];

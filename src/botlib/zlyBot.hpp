@@ -85,13 +85,7 @@ inline void calcData(int id, Coord coo) {
 }
 
 inline void findRoute(int id, Coord coo, Coord desti) {
-    int cnt = 0;
-    for (int i = 1; i <= mapH; ++i)
-        for (int j = 1; j <= mapW; ++j)
-            if (gameMap[i][j].player == id) ++cnt;
-    cnt = sqrt(cnt) + 1;
-    if ((dist[id][desti.x][desti.y] - cnt) & 1) --cnt;
-    cnt = 1;
+    int cnt = 1;
     vector<vector<vector<ll>>> dp;
     vector<vector<vector<Coord>>> pr;
     auto gv = [&](int x, int y) -> ll {

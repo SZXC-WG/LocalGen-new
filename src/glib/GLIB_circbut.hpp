@@ -214,8 +214,8 @@ inline Circ& Circ::move(int _X, int _Y) {
     return *this;
 }
 inline Circ& Circ::textalign(int _walign, int _halign) {
-    if (~_walign) walign = _walign;
-    if (~_halign) halign = _halign;
+    if (_walign != -1) walign = _walign;
+    if (_halign != -1) halign = _halign;
     return *this;
 }
 inline Circ& Circ::event(std::function<void()> event) {

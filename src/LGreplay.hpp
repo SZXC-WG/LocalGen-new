@@ -21,24 +21,20 @@
 
 namespace replay {
 char toBase64Char(int x) {
-    switch (x) {
-        case 0 ... 25:  return x + 65;
-        case 26 ... 51: return x + 71;
-        case 52 ... 61: return x - 4;
-        case 62:        return '+';
-        case 63:        return '/';
-        default:        return '_';
-    }
+    if (x >= 0 && x <= 25) return x + 65;
+    if (x >= 26 && x <= 51) return x + 71;
+    if (x >= 52 && x <= 61) return x - 4;
+    if (x == 62) return '+';
+    if (x == 63) return '/';
+    return '_';
 }
 int fromBase64Char(char x) {
-    switch (x) {
-        case 65 ... 90:  return x - 65;
-        case 97 ... 122: return x - 71;
-        case 48 ... 57:  return x + 4;
-        case '+':        return 62;
-        case '/':        return 63;
-        default:         return 0;
-    }
+    if (x >= 65 && x <= 90) return x - 65;
+    if (x >= 97 && x <= 122) return x - 71;
+    if (x >= 48 && x <= 57) return x + 4;
+    if (x == '+') return 62;
+    if (x == '/') return 63;
+    return 0;
 }
 string encodeBase64Number(int x, int len) {
     string res = "";
@@ -302,8 +298,7 @@ bool ReplayEngine::initReplay(string Fname) {
         if (!hasGen[i]) return fail(L"Corrupted replay file!");
 
     const long long mapEnd = 8 + 6LL * mapH * mapW;
-    if (static_cast<long long>(data.size()) < mapEnd ||
-        data.size() > 0x7fffffff)
+    if (static_cast<long long>(data.size()) < mapEnd)
         return fail(L"Corrupted replay file!");
     replaySize = static_cast<index_t>(data.size());
     turnOffsets.clear();

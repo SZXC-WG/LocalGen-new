@@ -24,6 +24,7 @@
 
 /** C/C++ file operations **/
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 /** C/C++ string operations **/
 #include <cstring>
@@ -56,7 +57,6 @@
 /** web operations (of Windows) **/
 #include <winsock2.h>
 /** Win32 library **/
-#include <io.h>
 #include <windows.h>
 
 // <deprecated> macros
@@ -146,7 +146,7 @@ struct MapInfoS {
     int cityCount;      // count of cities of map
     int mountainCount;  // count of mountains of map
     int plainCount;     // count of plains of map
-    string mapFile;   // map file name (stored in 'maps' folder)
+    std::filesystem::path mapFile;  // map file name (stored in 'maps' folder)
 };
 
 /**
@@ -278,13 +278,11 @@ std::wstring decodeUtf8Text(std::wstring_view text);
  * @return true
  * @return false
  */
-bool checkValidUsername(string username) {
-    if (username.size() < 3 || username.size() > 16) return 0;
-    for (int i = 0; i < username.size(); ++i) {
-        int x = username[i];
-        if (x < 32 || x > 126) return 0;
-    }
-    return 1;
+bool checkValidUsername(std::string_view username) {
+    if (username.size() < 3 || username.size() > 16) return false;
+    return std::ranges::all_of(username, [](unsigned char c) {
+        return c >= 32 && c <= 126;
+    });
 }
 
 /**
@@ -325,7 +323,6 @@ void createFullCityMap(pos_t height, pos_t width, army_t armyMN,
                        army_t armyMX, index_t playerCount);
 void createFullPlainMap(pos_t height, pos_t width);
 
-void getAllFiles(string path, std::vector<string>& files, string fileExt);
 void initMaps();
 void readMap(int mid);                // read map and copy to gameMap
 void printMap(int visibilityMask, Coord focusPosition,
@@ -437,10 +434,10 @@ struct WindowData {
     double zoomX, zoomY;   // window size zoom (relative to 1600x900)
     int mapOffsetX, mapOffsetY;  // location of map in printing
 } windowData;              // storing variable
-inline __attribute__((always_inline)) double zoomX(double X) {
+inline double zoomX(double X) {
     return X * windowData.zoomX;
 }
-inline __attribute__((always_inline)) double zoomY(double Y) {
+inline double zoomY(double Y) {
     return Y * windowData.zoomY;
 }
 /**
@@ -518,6 +515,7 @@ vector<turnStatS> gameStatistics[64];
 
 void init(int initialCheatCode, index_t playerCountValue, int gameSpeedValue);
 bool impassable(int tileType);
+unsigned alivePlayerMask();
 void capture(index_t capturer, index_t capturedPlayer);
 SZXC_DEPRECATED_S("Will be deleted in ver.5.")
 int analyzeMove(index_t playerId, int moveCode, Coord& focusPosition);
@@ -602,8 +600,6 @@ void paint();
  * @brief Main Page Function. This page occurs when entering the program.
  */
 void MainPage() {
-    std::mt19937 mtrd(
-        std::chrono::system_clock::now().time_since_epoch().count());
     ui::iconImg = newimage();
     getimage(ui::iconImg, "PNG", "IMAGE_FAVICON");
     ui::WelcomePage();

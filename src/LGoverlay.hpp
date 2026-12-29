@@ -63,7 +63,6 @@ inline vector<wstring> splitLines(const wstring& text) {
         lines.push_back(text.substr(start, end - start));
         start = end + 1;
     }
-    if (lines.empty()) lines.push_back(L"");
     return lines;
 }
 

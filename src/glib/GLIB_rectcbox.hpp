@@ -51,8 +51,6 @@ inline Rect& Rect::draw() {
     if (pressed) {
         draw::fillRoundRect(0, 0, boxWidth, boxHeight, r, fillColor, boxImage);
         if (status == 1) {
-            ege::setcolor(theme::primaryHi, boxImage);
-            ege::setlinewidth(1, boxImage);
             draw::strokeRoundRect(0, 0, boxWidth, boxHeight, r, theme::primaryHi,
                                   1, boxImage);
         }

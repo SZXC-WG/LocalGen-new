@@ -39,7 +39,7 @@
 #include <vector>
 
 /* quick function for window visibility */
-inline __attribute__((always_inline)) bool windowIsVisible() {
+inline bool windowIsVisible() {
     return (::GetWindowLong(ege::getHWnd(), GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
@@ -730,7 +730,7 @@ class Page {
     // get a specific page item (its iterator)
     inline ctn_t::iterator getItemIt(int _pos);
 
-    inline __attribute__((always_inline)) void run();  // todo)) how to run?
+    inline void run();  // todo)) how to run?
 };
 
 }  // namespace page

@@ -469,11 +469,6 @@ int runHostGame() {
             if (peers[i].sock != INVALID_SOCKET) closePeer(peers, i);
         return 0;
     }
-    // Any seat that connected but did not complete the handshake is now closed.
-    for (int i = 1; i <= game::playerCount; ++i)
-        if (peers[i].sock != INVALID_SOCKET && !peers[i].handshakeComplete)
-            closePeer(peers, i);
-
     game::cheatCode = 1048575;
     std::mt19937 mtrd(
         std::chrono::system_clock::now().time_since_epoch().count());
@@ -508,6 +503,10 @@ int runHostGame() {
     flushmouse();
     game::gameStartTime = std::chrono::steady_clock::now().time_since_epoch();
     game::inServer = true;
+    auto dropInGamePeer = [&](int seat) {
+        closePeer(peers, seat);
+        game::isAlive[seat] = 0;
+    };
 
     // Initial snapshot must be sent after the first statistics() has run:
     // several bots read gameStatistics[].back() on their first move.
@@ -515,8 +514,7 @@ int runHostGame() {
         if (peers[seat].sock == INVALID_SOCKET) continue;
         if (!web::wire::sendFrame(peers[seat].sock, web::wire::STATE,
                                 buildStateSnapshot(seat))) {
-            closePeer(peers, seat);
-            game::isAlive[seat] = 0;
+            dropInGamePeer(seat);
         }
     }
 
@@ -542,8 +540,7 @@ int runHostGame() {
         for (int seat = 1; seat <= game::playerCount; ++seat) {
             if (peers[seat].sock == INVALID_SOCKET) continue;
             if (!web::wire::drainSocket(peers[seat].sock, peers[seat].incoming)) {
-                closePeer(peers, seat);
-                game::isAlive[seat] = 0;
+                dropInGamePeer(seat);
                 continue;
             }
             for (;;) {
@@ -552,13 +549,11 @@ int runHostGame() {
                 int frameResult = web::wire::takeFrame(peers[seat].incoming, type, payload);
                 if (frameResult == 0) break;
                 if (frameResult < 0) {
-                    closePeer(peers, seat);
-                    game::isAlive[seat] = 0;
+                    dropInGamePeer(seat);
                     break;
                 }
                 if (type == web::wire::LEAVE) {
-                    closePeer(peers, seat);
-                    game::isAlive[seat] = 0;
+                    dropInGamePeer(seat);
                     break;
                 }
                 if (type != web::wire::MOVE) continue;
@@ -590,8 +585,7 @@ int runHostGame() {
             if (peers[seat].sock == INVALID_SOCKET) continue;
             if (!web::wire::sendFrame(peers[seat].sock, web::wire::STATE,
                                     buildStateSnapshot(seat))) {
-                closePeer(peers, seat);
-                game::isAlive[seat] = 0;
+                dropInGamePeer(seat);
             }
         }
 
@@ -1004,16 +998,14 @@ int runClientGame() {
         }
 
         if (!gameEnd) {
-            int aliveMask = 0;
-            for (int i = 1; i <= game::playerCount; ++i)
-                aliveMask |= (game::isAlive[i] << i);
-            if (__builtin_popcount(aliveMask) == 1) {
+            const unsigned aliveMask = game::alivePlayerMask();
+            if (std::popcount(aliveMask) == 1) {
                 ui::notice::alert(
                     L"GAME END",
                     std::format(
                         L"PLAYER {} WON!\nTHE GAME WILL CONTINUE.\n"
                         L"YOU CAN PRESS [ESC] TO EXIT.",
-                        playerInfo[std::__lg(aliveMask)].name));
+                        playerInfo[std::countr_zero(aliveMask)].name));
                 gameEnd = 1;
                 game::cheatCode = 1048575;
             }

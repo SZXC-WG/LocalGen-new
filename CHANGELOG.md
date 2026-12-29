@@ -11,6 +11,25 @@ Notes:
 
 ## [Unreleased]
 
+### Added
+
+- Half-army moves in local games, toggled with `Z`; the focused tile shows a `50%` preview.
+
+### Changed
+
+- Map setup inputs for dimensions, army limits, and game speed now update live; the separate speed Apply button was removed, and edit-box fonts size to fit.
+- Replay recordings now use the `.lgr4` extension and local date/time timestamp suffixes.
+- Improved rendering and game-update performance, including cached scaled tile images.
+- Updated application icon and favicon assets.
+- The project now builds as standard C++20 with GNU language extensions disabled.
+
+### Fixed
+
+- Map dimensions are capped at 100×100 and game speed at 1000 across local, settings, and network paths.
+- Fixed saving settings when the settings file is hidden; writes now replace the file atomically.
+- Fixed Game Analysis graph redraws after repeated updates or replay seeks.
+- Replay recording is now disabled for maps whose initial armies exceed the 24-bit replay range, preventing hangs and corrupt recordings.
+
 ## [4.4.0-beta.1] (2026-12-20)
 
 ### Added

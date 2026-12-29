@@ -101,7 +101,7 @@ inline void load(app::Config& appConfig, game::Config& gameConfig) {
     appConfig.userName.resize(16);
     gameConfig.enableGodPower = buf[i++];
     appConfig.defaultPlayerNum = buf[i++];
-    appConfig.defaultSpeed = static_cast<unsigned short>(
+    appConfig.defaultSpeed = static_cast<std::uint16_t>(
         min(static_cast<int>(buf[i++]), MAX_GAME_SPEED));
     appConfig.defaultUserId = buf[i++];
     appConfig.enableGongSound = buf[i++];

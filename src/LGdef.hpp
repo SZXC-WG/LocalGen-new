@@ -94,8 +94,8 @@ using turn_t = std::uint32_t;
 
 /**** constants ****/
 
-inline constexpr int dx[5] = {0, -1, 0, 1, 0};
-inline constexpr int dy[5] = {0, 0, -1, 0, 1};
+inline constexpr pos_t dx[5] = {0, -1, 0, 1, 0};
+inline constexpr pos_t dy[5] = {0, 0, -1, 0, 1};
 constexpr int LEN_ZIP = 100005, CHAR_AD = 48;
 constexpr int SKPORT = 14514;
 constexpr index_t MAX_PLAYERS = 16;
@@ -363,7 +363,7 @@ class Config {
      * LAND: 社稷江山，只要 TOT > 0 即可为国
      */
     Mode mode = Mode::NORMAL;
-    std::array<short, 3> plainRate = {25, 25, 2};
+    std::array<std::int16_t, 3> plainRate = {25, 25, 2};
     Modifiers modifier;
 };
 
@@ -375,16 +375,16 @@ namespace app {
 class Config {
    public:
     wstring userName{(L"Anonymous"s + wstring(16, 0)).c_str(), 16};
-    unsigned short defaultPlayerNum = 2;
-    unsigned short defaultSpeed = 1;
-    unsigned short defaultUserId = 1;  // for player color
+    std::uint16_t defaultPlayerNum = 2;
+    std::uint16_t defaultSpeed = 1;
+    std::uint16_t defaultUserId = 1;  // for player color
     bool enableGongSound = true;
     wstring replayFileName{(L"replay"s + wstring(50, 0)).c_str(), 50};
     bool enableBetaTag = true;          // currently no change allowed
-    unsigned short socketPort = 14514;  // no change allowed
+    std::uint16_t socketPort = 14514;  // no change allowed
     wstring mainFontName{(L"Quicksand"s + wstring(30, 0)).c_str(), 30};
-    unsigned short tileMinFontSize = 8;
-    unsigned short tileMaxFontSize = 18;
+    std::uint16_t tileMinFontSize = 8;
+    std::uint16_t tileMaxFontSize = 18;
     bool enableAnalysisInGame = true;
 };
 
@@ -497,7 +497,7 @@ int isAlive[64];
 index_t robotId[64];
 int gameSpeed;
 string playerNames[64];
-std::vector<int> team[64];
+std::vector<index_t> team[64];
 Coord generalPositions[64];
 std::deque<Move> pendingMoves;
 Coord playerPositions[64];
@@ -561,8 +561,8 @@ struct ReplayEngine {
     string Filename;
     vector<char> replayData;
     turn_t totalTurns = 0, curTurn = 0;
-    int replaySize = 0;
-    vector<int> turnOffsets;  ///< file offset of each turn's leading '_' marker
+    index_t replaySize = 0;
+    vector<index_t> turnOffsets;  ///< file offset of each turn's leading '_' marker
     Tile startMap[MAX_MAP_SIZE + 5][MAX_MAP_SIZE + 5];
     Coord startGenCoo[64];
     ReplayEngine(string Fname = replayFileName);

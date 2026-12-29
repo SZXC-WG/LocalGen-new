@@ -208,11 +208,12 @@ bool ReplayEngine::stepForward() {
     curTurn = game::curTurn;
     if (curTurn < 1 || curTurn > totalTurns) return false;
 
-    const int begin = turnOffsets[curTurn - 1] + 1;
-    const int end = curTurn < totalTurns ? turnOffsets[curTurn] : replaySize;
+    const index_t begin = turnOffsets[curTurn - 1] + 1;
+    const index_t end =
+        curTurn < totalTurns ? turnOffsets[curTurn] : replaySize;
     if ((end - begin) % 9 != 0) return false;
     const std::span<const char> bytes = replayData;
-    for (int pos = begin; pos < end; pos += 9) {
+    for (index_t pos = begin; pos < end; pos += 9) {
         queueReplayMove(decodeMove(bytes.subspan(pos, 9)));
     }
     game::resolveMoves();
@@ -304,15 +305,15 @@ bool ReplayEngine::initReplay(string Fname) {
     if (static_cast<long long>(data.size()) < mapEnd ||
         data.size() > 0x7fffffff)
         return fail(L"Corrupted replay file!");
-    replaySize = static_cast<int>(data.size());
+    replaySize = static_cast<index_t>(data.size());
     turnOffsets.clear();
     size_t pos = static_cast<size_t>(mapEnd);
     while (pos < replaySize) {
-        if (static_cast<int>(turnOffsets.size()) >= MAX_REPLAY_TURNS)
+        if (static_cast<turn_t>(turnOffsets.size()) >= MAX_REPLAY_TURNS)
             return fail(L"Replay has too many turns!");
         const char c = data[pos];
         if (c != '_') return fail(L"Corrupted replay file!");
-        turnOffsets.push_back(static_cast<int>(pos));
+        turnOffsets.push_back(static_cast<index_t>(pos));
         ++pos;
         while (pos < replaySize) {
             const char c2 = data[pos];
@@ -336,7 +337,7 @@ bool ReplayEngine::initReplay(string Fname) {
             pos += 9;
         }
     }
-    totalTurns = static_cast<int>(turnOffsets.size());
+    totalTurns = static_cast<turn_t>(turnOffsets.size());
     setModifierBits(decodeBase64Number(readBuf.subspan(6, 2)));
     // Local games are only recorded in the normal mode; restore that rule
     // when the replay is opened from a different settings selection.

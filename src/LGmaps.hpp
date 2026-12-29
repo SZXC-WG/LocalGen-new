@@ -91,9 +91,10 @@ inline bool inMap(pos_t x, pos_t y) {
 }
 
 /// Player controlling the lookout at (x, y): the strongest 4-adjacent owner.
-int lookoutController(pos_t x, pos_t y) {
+index_t lookoutController(pos_t x, pos_t y) {
     if (gameMap[x][y].type != TILE_LOOKOUT) return -1;
-    int ret = 0, troop = 0;
+    index_t ret = 0;
+    army_t troop = 0;
     for (int i = -1; i <= 1; ++i) {
         for (int j = -1; j <= 1; ++j) {
             if (i * j == 0 && inMap(x + i, y + j)) {

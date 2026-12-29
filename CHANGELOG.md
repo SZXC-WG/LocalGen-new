@@ -30,7 +30,7 @@ Notes:
 - Fixed Game Analysis graph redraws after repeated updates or replay seeks.
 - Replay recording is now disabled for maps whose initial armies exceed the 24-bit replay range, preventing hangs and corrupt recordings.
 
-## [4.4.0-beta.1] (2026-12-20)
+## [v4.4.0-beta.1] (2026-12-20)
 
 ### Added
 
@@ -53,7 +53,7 @@ Notes:
 
 > Beta release: the networking system has changed substantially and may be unstable. Replays produced by this release may not be compatible with older versions; recording is currently available only in game mode 0. Legacy `.lg` maps can be converted to `.lgmp` with the v6 Map Creator.
 
-## [4.3.3] (2026-06-30)
+## [v4.3.3D] (2026-06-30)
 
 ### Added
 
@@ -72,7 +72,7 @@ Notes:
 
 - All tiles now increase their armies properly every 25 turns.
 
-## [4.3.2] (2025-06-29)
+## [v4.3.2D] (2025-06-29)
 
 ### Added
 
@@ -92,13 +92,13 @@ Notes:
 
 > Replay files with timestamp suffixes must still be renamed to `replay.lgr` to be opened in the application.
 
-## [4.3.1] (2025-05-13)
+## [v4.3.1D] (2025-05-13)
 
 ### Fixed
 
 - Corrected Lookout vision range from 2 (v4.3.0) to 3.
 
-## [4.3.0] (2025-05-11)
+## [v4.3.0D] (2025-05-11)
 
 ### Added
 
@@ -114,7 +114,7 @@ Notes:
 
 > Initial release assets targeted the wrong branch; they were replaced on 2025-05-13 to include the required font files.
 
-## [4.2.5] (2024-08-31)
+## [v4.2.5D] (2024-08-31)
 
 ### Added
 
@@ -130,7 +130,7 @@ Notes:
 
 - `zlyBot` is now compatible with all game modes.
 
-## [4.2.4] (2023-12-23)
+## [v4.2.4D] (2023-12-23)
 
 ### Added
 
@@ -144,7 +144,7 @@ Notes:
 - Improved `smartRandomBot`.
 - Log-scaled and refined X/Y axes in Game Analysis for readability and speed.
 
-## [4.2.3] (2023-10-15)
+## [v4.2.3D] (2023-10-15)
 
 ### Added
 
@@ -156,7 +156,7 @@ Notes:
 
 > Web functions remain buggy due to the v4.2 move storage changes.
 
-## [4.2.2] (2023-10-05)
+## [v4.2.2D] (2023-10-05)
 
 ### Added
 
@@ -164,7 +164,7 @@ Notes:
 
 > Web functions remain buggy due to the v4.2.0 move storage changes.
 
-## [4.2.1] (2023-09-30)
+## [v4.2.1] (2023-09-30)
 
 ### Fixed
 
@@ -177,7 +177,7 @@ Notes:
 
 > Web functions are buggy due to the v4.2.0 changes.
 
-## [4.2.0] (2023-09-02)
+## [v4.2.0] (2023-09-02)
 
 ### Changed
 
@@ -185,20 +185,20 @@ Notes:
 
 > Released as a pre-release due to buggy speed control and web functions.
 
-## [4.1.0] (2023-08-10)
+## [v4.1.0] (2023-08-10)
 
 ### Changed
 
 - Renamed `Army In Hand` to `AIH` in the ranklist.
 - Switched overall encoding to UTF-8, including map config files; legacy non-UTF-8 config files must be converted to UTF-8.
 
-## [4.0.1] (2023-08-02)
+## [v4.0.1] (2023-08-02)
 
 ### Fixed
 
 - Issues #23, #27, and #28.
 
-## [4.0.0] (2023-07-19)
+## [v4.0.0] (2023-07-19)
 
 ### Added
 
@@ -210,7 +210,7 @@ Notes:
 - New UI layout.
 - Unlocked local-game rendering flush rate; the display now refreshes as fast as possible even at low game speed.
 
-## [3.1.0] (2023-05-03)
+## [v3.1.0] (2023-05-03)
 
 ### Added
 
@@ -219,7 +219,7 @@ Notes:
 
 > Create Map saves maps into `maps/` but does not create the matching `.ini` file; it must be created manually.
 
-## [3.0.2] (2023-04-05)
+## [v3.0.2] (2023-04-05)
 
 ### Added
 
@@ -233,13 +233,13 @@ Notes:
 - Issue #15: all information is now displayed.
 - Issue #11: resolved with the new UI.
 
-## [3.0.1] (2023-03-15)
+## [v3.0.1] (2023-03-15)
 
 ### Fixed
 
 - Bug in speed setting.
 
-## [3.0.0] (2023-03-15)
+## [v3.0.0] (2023-03-15)
 
 ### Added
 
@@ -250,7 +250,7 @@ Notes:
 
 > Pre-release. Requires the Quicksand font bundled in `font/`. Old maps may not fit; some buttons remain unavailable until the next standard release.
 
-## [2.1.0] (2023-02-18)
+## [v2.1.0] (2023-02-18)
 
 ### Added
 
@@ -269,7 +269,7 @@ Notes:
 - Centered army numbers in blocks.
 - Added 0.5 to the FPS setting for accuracy.
 
-## [2.0.2] (2023-02-18)
+## [v2.0.2] (2023-02-18)
 
 ### Added
 
@@ -284,7 +284,7 @@ Notes:
 
 - Duplicate player color name `Purple`; renamed one to `Indigo`.
 
-## [2.0.1] (2023-02-13)
+## [v2.0.1] (2023-02-13)
 
 ### Added
 
@@ -294,7 +294,7 @@ Notes:
 
 - Improved `smartRandomBot`.
 
-## [2.0.0] (2023-02-04)
+## [v2.0.0] (2023-02-04)
 
 ### Added
 
@@ -302,7 +302,7 @@ Notes:
 - Window size selection with an `auto fit` (full screen) option.
 - Click-to-select blocks.
 
-## [1.0.2] (2023-01-27)
+## [v1.0.2] (2023-01-27)
 
 ### Added
 
@@ -314,7 +314,7 @@ Notes:
 
 - Rewrote the game message display for a cleaner, more standard look.
 
-## [1.0.1] (2023-01-22)
+## [v1.0.1] (2023-01-22)
 
 ### Added
 
@@ -328,7 +328,7 @@ Notes:
 
 > Running without the required DLL files in the same directory prevents selecting default or special maps.
 
-## [1.0.0] (2023-01-21)
+## [v1.0.0] (2023-01-21)
 
 ### Added
 
@@ -348,28 +348,28 @@ Notes:
 > Initial release; Windows only.
 
 [Unreleased]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.4.0-beta.1...HEAD
-[4.4.0-beta.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.3.3D...v4.4.0-beta.1
-[4.3.3]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.3.2D...v4.3.3D
-[4.3.2]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.3.1D...v4.3.2D
-[4.3.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.3.0D...v4.3.1D
-[4.3.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.2.5D...v4.3.0D
-[4.2.5]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.2.4D...v4.2.5D
-[4.2.4]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.2.3D...v4.2.4D
-[4.2.3]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.2.2D...v4.2.3D
-[4.2.2]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.2.1...v4.2.2D
-[4.2.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.2.0...v4.2.1
-[4.2.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.1.0...v4.2.0
-[4.1.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.0.1...v4.1.0
-[4.0.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.0.0...v4.0.1
-[4.0.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v3.1.0...v4.0.0
-[3.1.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v3.0.2...v3.1.0
-[3.0.2]: https://github.com/SZXC-WG/LocalGen-new/compare/v3.0.1...v3.0.2
-[3.0.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v3.0.0...v3.0.1
-[3.0.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v2.1.0...v3.0.0
-[2.1.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v2.0.2...v2.1.0
-[2.0.2]: https://github.com/SZXC-WG/LocalGen-new/compare/v2.0.1...v2.0.2
-[2.0.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v2.0.0...v2.0.1
-[2.0.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v1.0.2...v2.0.0
-[1.0.2]: https://github.com/SZXC-WG/LocalGen-new/compare/v1.0.1...v1.0.2
-[1.0.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v1.0.0...v1.0.1
-[1.0.0]: https://github.com/SZXC-WG/LocalGen-new/releases/tag/v1.0.0
+[v4.4.0-beta.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.3.3D...v4.4.0-beta.1
+[v4.3.3D]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.3.2D...v4.3.3D
+[v4.3.2D]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.3.1D...v4.3.2D
+[v4.3.1D]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.3.0D...v4.3.1D
+[v4.3.0D]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.2.5D...v4.3.0D
+[v4.2.5D]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.2.4D...v4.2.5D
+[v4.2.4D]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.2.3D...v4.2.4D
+[v4.2.3D]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.2.2D...v4.2.3D
+[v4.2.2D]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.2.1...v4.2.2D
+[v4.2.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.2.0...v4.2.1
+[v4.2.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.1.0...v4.2.0
+[v4.1.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.0.1...v4.1.0
+[v4.0.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v4.0.0...v4.0.1
+[v4.0.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v3.1.0...v4.0.0
+[v3.1.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v3.0.2...v3.1.0
+[v3.0.2]: https://github.com/SZXC-WG/LocalGen-new/compare/v3.0.1...v3.0.2
+[v3.0.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v3.0.0...v3.0.1
+[v3.0.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v2.1.0...v3.0.0
+[v2.1.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v2.0.2...v2.1.0
+[v2.0.2]: https://github.com/SZXC-WG/LocalGen-new/compare/v2.0.1...v2.0.2
+[v2.0.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v2.0.0...v2.0.1
+[v2.0.0]: https://github.com/SZXC-WG/LocalGen-new/compare/v1.0.2...v2.0.0
+[v1.0.2]: https://github.com/SZXC-WG/LocalGen-new/compare/v1.0.1...v1.0.2
+[v1.0.1]: https://github.com/SZXC-WG/LocalGen-new/compare/v1.0.0...v1.0.1
+[v1.0.0]: https://github.com/SZXC-WG/LocalGen-new/releases/tag/v1.0.0

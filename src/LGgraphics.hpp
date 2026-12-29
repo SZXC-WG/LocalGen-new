@@ -1587,35 +1587,43 @@ void doMapSelect() {
         flushmouse();
         flushkey();
         for (; is_run(); delay_fps(60)) {
+            const auto nh = parseInteger(readEditText(heiinput, 64));
+            const auto nw = parseInteger(readEditText(widinput, 64));
+            std::optional<int> nmin, nmax;
+            if (mapSelected == MAP_CITY_ID) {
+                nmin = parseInteger(readEditText(amninput, 64));
+                nmax = parseInteger(readEditText(amxinput, 64));
+            }
+            const bool hParsed = nh.has_value();
+            const bool wParsed = nw.has_value();
+            if (hParsed)
+                height = std::clamp(*nh, 1, static_cast<int>(MAX_MAP_SIZE));
+            if (wParsed)
+                width = std::clamp(*nw, 1, static_cast<int>(MAX_MAP_SIZE));
+            bool armyOK = false;
+            if (mapSelected == MAP_CITY_ID) {
+                armyOK = nmin && nmax && *nmin <= *nmax;
+                if (armyOK) {
+                    armymin = *nmin;
+                    armymax = *nmax;
+                }
+            }
             while (mousemsg()) {
                 mouse_msg msg = getmouse();
                 nextButton.detect(msg);
                 if (nextButton.status != 2) continue;
 
-                const std::string hs = readEditText(heiinput, 64);
-                const std::string ws = readEditText(widinput, 64);
-                const auto nh = parseInteger(hs);
-                const auto nw = parseInteger(ws);
-                const bool hOK = nh && *nh >= 1 && *nh <= MAX_MAP_SIZE;
-                const bool wOK = nw && *nw >= 1 && *nw <= MAX_MAP_SIZE;
-                if (!hOK || !wOK) {
-                    error = L"Height and width must be between 1 and 100.";
+                if (!hParsed || !wParsed) {
+                    error = L"Height and width must be whole numbers.";
                 } else if (mapSelected == MAP_CITY_ID) {
-                    const std::string ns = readEditText(amninput, 64);
-                    const std::string xs = readEditText(amxinput, 64);
-                    const auto nmin = parseInteger(ns);
-                    const auto nmax = parseInteger(xs);
                     if (!nmin || !nmax) {
                         error = L"Army limits must be whole numbers.";
                     } else if (*nmin > *nmax) {
                         error = L"Minimum army cannot exceed maximum army.";
                     } else {
-                        height = *nh, width = *nw;
-                        armymin = *nmin, armymax = *nmax;
                         done = true;
                     }
                 } else {
-                    height = *nh, width = *nw;
                     done = true;
                 }
                 nextButton.status = 1;
@@ -1699,6 +1707,20 @@ void doMapSelect() {
                 setfont(-int(19 * zy), 0, app::config.mainFontName.c_str());
                 xyprintf(int(770 * zx), int(498 * zy), L"%ls", error.c_str());
             }
+            auto drawPreview = [&](int value, bool recognized, int y) {
+                settextjustify(RIGHT_TEXT, CENTER_TEXT);
+                setcolor(recognized ? theme::primary : theme::warning);
+                setfont(-int(28 * zy), 0, app::config.mainFontName.c_str());
+                xyprintf(fieldX - int(16 * zx), int((y + 25) * zy),
+                         L"%d", value);
+            };
+            drawPreview(height, hParsed, 170);
+            drawPreview(width, wParsed, 240);
+            if (mapSelected == MAP_CITY_ID) {
+                drawPreview(armymin, armyOK, 310);
+                drawPreview(armymax, armyOK, 380);
+            }
+            settextjustify(LEFT_TEXT, TOP_TEXT);
             nextButton.display();
             heiinput.drawThemeBorder();
             widinput.drawThemeBorder();
@@ -1802,13 +1824,13 @@ void paintMapPreview(PIMAGE img, int width, int height,
 
 void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
     ThemedEdit speedBox;
-    button::Rect speedSubmit;
     button::Rect plCntBox[20]; /* 2~16 */
     button::Rect checkBox[20]; /* 1~16 */
     button::Rect checkOA;
     button::Rect gameBox;
     optionPlayerCount = app::config.defaultPlayerNum;
-    optionGameSpeed = app::config.defaultSpeed;
+    optionGameSpeed = std::clamp(static_cast<int>(app::config.defaultSpeed),
+                                 1, MAX_GAME_SPEED);
     cheatCode = 0b00000000000000010;
 
     const double zx = windowData.zoomX, zy = windowData.zoomY;
@@ -1859,18 +1881,6 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
         plCntBox[i].enableButtonShadow = false;
         plCntBox[i].enableTextShadow = false;
     }
-    speedSubmit.size(int(118 * zx), int(48 * zy))
-        .move(int(338 * zx), int(386 * zy))
-        .textalign(CENTER_TEXT, CENTER_TEXT)
-        .fontname(app::config.mainFontName.c_str())
-        .fontsize(int(23 * zy), 0)
-        .bgcolor(theme::primary)
-        .textcolor(theme::bg)
-        .radius(int(10 * z))
-        .frame(1)
-        .addtext(L"Apply");
-    speedSubmit.enableButtonShadow = false;
-    speedSubmit.enableTextShadow = false;
     speedBox.create();
     speedBox.move(int(62 * zx), int(386 * zy));
     speedBox.size(int(258 * zx), int(48 * zy));
@@ -1921,14 +1931,16 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
     setbkcolor_f(bgColor);
     delay_ms(0);
     for (; is_run(); delay_fps(120)) {
+        const auto speed = parseInteger(readEditText(speedBox, 105));
+        const bool speedParsed = speed.has_value();
+        if (speedParsed)
+            optionGameSpeed = std::clamp(*speed, 1, MAX_GAME_SPEED);
         while (mousemsg()) {
             mouse_msg msg = getmouse();
             for (int i = 2; i <= 16; ++i) plCntBox[i].detect(msg);
             for (int i = 1; i <= 16; ++i) checkBox[i].detect(msg);
             checkOA.detect(msg);
             gameBox.detect(msg);
-            speedSubmit.detect(msg);
-
             for (int i = 2; i <= 16; ++i) {
                 if (plCntBox[i].status == 2) {
                     optionPlayerCount = i;
@@ -1949,18 +1961,6 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
                 else
                     cheatCode = 0b0000000000010;
                 checkOA.status = 1;
-            }
-            if (speedSubmit.status == 2) {
-                const std::string input = readEditText(speedBox, 105);
-                int t = optionGameSpeed;
-                const auto speed = parseInteger(input);
-                if (speed)
-                    optionGameSpeed = *speed;
-                else
-                    optionGameSpeed = t;
-                if (optionGameSpeed <= 0 || optionGameSpeed > MAX_GAME_SPEED)
-                    optionGameSpeed = t;
-                speedSubmit.status = 1;
             }
             if (gameBox.status == 2) return;
         }
@@ -2063,7 +2063,7 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
         setfont(-int(16 * zy), 0, app::config.mainFontName.c_str());
         xyprintf(int(62 * zx), int(358 * zy),
                  "Higher is faster. Valid range: 1 - 1000.");
-        setcolor(theme::text);
+        setcolor(speedParsed ? theme::text : theme::warning);
         setfont(-int(21 * zy), 0, app::config.mainFontName.c_str());
         xyprintf(int(62 * zx), int(456 * zy), "Current Speed: %d", optionGameSpeed);
 
@@ -2091,7 +2091,6 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
                 .framecolor(false, selected ? theme::primaryHi : theme::border);
             plCntBox[i].display();
         }
-        speedSubmit.display();
         for (int i = 1; i <= optionPlayerCount; ++i) {
             const bool on = (cheatCode >> i) & 1;
             const color_t pc = playerInfo[i].color;

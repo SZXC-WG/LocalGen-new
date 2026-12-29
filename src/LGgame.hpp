@@ -24,7 +24,7 @@ inline bool game::impassable(int tileType) {
            tileType == TILE_OBSERVATORY;
 }
 
-void game::capture(int capturer, int capturedPlayer) {
+void game::capture(index_t capturer, index_t capturedPlayer) {
     if (capturedPlayer == 1) {
         if ((!inReplay) && (!inServer)) {
             wstring msg = L"YOU ARE KILLED BY PLAYER " +
@@ -63,7 +63,7 @@ void game::capture(int capturer, int capturedPlayer) {
  *
  * @return 0 applied, 1 out of bounds or impassable, -1 unknown key code
  */
-int game::analyzeMove(int playerId, int moveCode, Coord& focusPosition) {
+int game::analyzeMove(index_t playerId, int moveCode, Coord& focusPosition) {
     switch (moveCode) {
         case -1: break;
         case 0:
@@ -140,7 +140,7 @@ void game::resolveMoves() {
             continue;
         Tile& from = gameMap[currentMove.from.x][currentMove.from.y];
         Tile& to = gameMap[currentMove.to.x][currentMove.to.y];
-        const long long armyToMove =
+        const army_t armyToMove =
             currentMove.takeHalf ? (from.army >> 1) : (from.army - 1);
         from.army -= armyToMove;
         if (to.player == currentMove.id) {
@@ -350,7 +350,7 @@ void game::ranklist(bool print) { ui::view::ranklist(print); }
 void game::printAnalysis() { ui::view::printAnalysis(); }
 
 namespace game {
-void init(int initialCheatCode, int playerCountValue, int gameSpeedValue) {
+void init(int initialCheatCode, index_t playerCountValue, int gameSpeedValue) {
     cheatCode = initialCheatCode;
     playerCount = playerCountValue;
     gameSpeed = min(max(gameSpeedValue, 1), MAX_GAME_SPEED);
@@ -745,7 +745,8 @@ int runLocalGame() {
                 game::gameStartTime;
             int needFlushToTurn = ceill(timePassed.count() / 1'000'000'000.0L *
                                         game::gameSpeed);
-            int lackTurn = needFlushToTurn - game::curTurn;
+            int lackTurn =
+                needFlushToTurn - static_cast<int>(game::curTurn);
             if (lackTurn <= 0 || gamePaused) {
                 cleardevice();
                 printMap(game::cheatCode, game::playerFocus[1],
@@ -768,7 +769,8 @@ int runLocalGame() {
                     game::gameStartTime;
                 needFlushToTurn = ceil(timePassed.count() / 1'000'000'000.0L *
                                        game::gameSpeed);
-                lackTurn = game::curTurn - needFlushToTurn;
+                lackTurn =
+                    static_cast<int>(game::curTurn) - needFlushToTurn;
                 if (lackTurn <= 0 || gamePaused) toNextTurn = false;
             }
         }

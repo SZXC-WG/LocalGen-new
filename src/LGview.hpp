@@ -32,10 +32,10 @@ namespace ui::view {
  * @brief One row of the ranking table.
  */
 struct RankRow {
-    int id;
-    long long army;
+    index_t id;
+    army_t army;
     int plain, city, landTotal, income;
-    long long armyInHand;
+    army_t armyInHand;
 };
 
 /**
@@ -245,7 +245,7 @@ inline void ranklist(bool print) {
  * @brief Parameters of the status bar.
  */
 struct HudBar {
-    int turn;                ///< turn number in the turn box
+    turn_t turn;             ///< turn number in the turn box
     char turnSuffix;         ///< printed after the turn, '.' or '\0'
     bool wide;               ///< wide strings instead of narrow ones
     bool showSpeed;          ///< draw the real-speed box
@@ -345,7 +345,8 @@ inline void printAnalysis() {
               graphRDY = 200 * ui::windowData.zoomY;
     static int trackedPlayers = 0;
     static std::array<size_t, 64> processedStats{};
-    static long long maxLand = 0, maxArmy = 0, maxCity = 0;
+    static long long maxLand = 0, maxCity = 0;
+    static army_t maxArmy = 0;
     bool resetTotals = trackedPlayers != game::playerCount;
     for (int i = 1; i <= game::playerCount; ++i)
         resetTotals |=
@@ -353,7 +354,8 @@ inline void printAnalysis() {
     if (resetTotals) {
         trackedPlayers = game::playerCount;
         processedStats.fill(0);
-        maxLand = maxArmy = maxCity = 0;
+        maxLand = maxCity = 0;
+        maxArmy = 0;
     }
     const int plainRate =
         game::config.plainRate[static_cast<std::size_t>(game::config.mode)];
@@ -404,7 +406,7 @@ inline void printAnalysis() {
             double cx = 0, cy = 0;
             for (int j = 0; j <= game::curTurn; ++j) {
                 int ct = j;
-                long long a;
+                army_t a;
                 a = game::gameStatistics[i][j].army;
                 double nx =
                     logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
@@ -487,7 +489,7 @@ inline void printAnalysis() {
             setcolor(playerInfo[i].color, armyI);
             double cx = 0, cy = 0;
             int ct = game::curTurn;
-            long long a;
+            army_t a;
             a = game::gameStatistics[i].back().army;
             cx = logCoordinate(lB, ct) * (graphRDX - 0) * 1.0 / logCoordinate(lB, XTurn);
             cy = logCoordinate(lB, a) * (graphRDY - 0) * 1.0 / logCoordinate(lB, YMaxArmy);

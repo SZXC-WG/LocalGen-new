@@ -24,7 +24,7 @@ Move calcNextMove(int ind, Coord player) {
     if (gameMap[player.x][player.y].army == 0 ||
         gameMap[player.x][player.y].player != id) {
         memset(visitTime[id], 0, sizeof(visitTime[id]));
-        long long mxArmy = 0;
+        army_t mxArmy = 0;
         Coord mxCoo = game::generalPositions[id];
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {

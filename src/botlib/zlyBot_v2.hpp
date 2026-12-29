@@ -283,7 +283,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
 #endif
     if (gameMap[currentPos.x][currentPos.y].player != playerId ||
         gameMap[currentPos.x][currentPos.y].army == 0) {
-        long long maxArmy = 0;
+        army_t maxArmy = 0;
         Coord maxCoo = game::generalPositions[playerId];
         for (int row = 1; row <= mapH; ++row) {
             for (int col = 1; col <= mapW; ++col) {

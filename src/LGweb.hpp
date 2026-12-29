@@ -164,7 +164,7 @@ static web::wire::Bytes buildStateSnapshot(int viewer) {
     Bytes b;
     writeValue<uint16_t>(b, static_cast<uint16_t>(mapH));
     writeValue<uint16_t>(b, static_cast<uint16_t>(mapW));
-    writeValue<uint32_t>(b, static_cast<uint32_t>(game::curTurn));
+    writeValue<turn_t>(b, game::curTurn);
     writeValue<uint16_t>(b, static_cast<uint16_t>(game::gameSpeed));
     writeValue<uint8_t>(b, static_cast<uint8_t>(game::playerCount));
 
@@ -181,7 +181,7 @@ static web::wire::Bytes buildStateSnapshot(int viewer) {
         writeValue<uint32_t>(b, static_cast<uint32_t>(st.mount));
         writeValue<uint32_t>(b, static_cast<uint32_t>(st.swamp));
         writeValue<uint32_t>(b, static_cast<uint32_t>(st.desert));
-        writeValue<long long>(b, st.army);
+        writeValue<army_t>(b, st.army);
     }
 
     for (int i = 1; i <= mapH; ++i) {
@@ -190,7 +190,7 @@ static web::wire::Bytes buildStateSnapshot(int viewer) {
             writeValue<uint8_t>(b, seen ? 1 : 0);
             writeValue<uint8_t>(b, static_cast<uint8_t>(seen ? gameMap[i][j].player : 0));
             writeValue<uint8_t>(b, static_cast<uint8_t>(seen ? gameMap[i][j].type : 0));
-            writeValue<long long>(b, seen ? gameMap[i][j].army : 0ll);
+            writeValue<army_t>(b, seen ? gameMap[i][j].army : army_t{0});
         }
     }
     return b;
@@ -201,7 +201,7 @@ static bool applyStateSnapshot(const web::wire::Bytes& payload) {
     using namespace web::wire;
     Reader r(payload);
     uint16_t h, w, speed;
-    uint32_t turn;
+    turn_t turn;
     uint8_t playerCountValue;
     if (!r.readValue(h) || !r.readValue(w) || !r.readValue(turn) || !r.readValue(speed) || !r.readValue(playerCountValue))
         return false;
@@ -222,7 +222,7 @@ static bool applyStateSnapshot(const web::wire::Bytes& payload) {
     }
     for (int i = 1; i <= playerCountValue; ++i) {
         uint32_t plain, city, mount, swamp, desert;
-        long long army;
+        army_t army;
         if (!r.readValue(plain) || !r.readValue(city) || !r.readValue(mount) ||
             !r.readValue(swamp) || !r.readValue(desert) || !r.readValue(army))
             return false;
@@ -240,7 +240,7 @@ static bool applyStateSnapshot(const web::wire::Bytes& payload) {
     for (int i = 1; i <= h; ++i) {
         for (int j = 1; j <= w; ++j) {
             uint8_t seen, owner, type;
-            long long army;
+            army_t army;
             if (!r.readValue(seen) || !r.readValue(owner) || !r.readValue(type) || !r.readValue(army))
                 return false;
             gameMap[i][j].player = owner;
@@ -601,7 +601,8 @@ int runHostGame() {
                 game::gameStartTime;
             int needFlushToTurn =
                 ceil(timePassed.count() / 1000000000.0L * game::gameSpeed);
-            int lackTurn = game::curTurn - needFlushToTurn;
+            int lackTurn =
+                static_cast<int>(game::curTurn) - needFlushToTurn;
             if (lackTurn >= 0) {
                 while (lackTurn > 0) {
                     timePassed =
@@ -609,7 +610,8 @@ int runHostGame() {
                         game::gameStartTime;
                     needFlushToTurn = ceil(timePassed.count() / 1000000000.0L *
                                            game::gameSpeed);
-                    lackTurn = game::curTurn - needFlushToTurn;
+                    lackTurn =
+                        static_cast<int>(game::curTurn) - needFlushToTurn;
                 }
                 cleardevice();
                 printMap(game::cheatCode, game::playerPositions[1]);
@@ -1022,7 +1024,8 @@ int runClientGame() {
                 game::gameStartTime;
             int needFlushToTurn =
                 ceil(timePassed.count() / 1000000000.0L * game::gameSpeed);
-            int lackTurn = game::curTurn - needFlushToTurn;
+            int lackTurn =
+                static_cast<int>(game::curTurn) - needFlushToTurn;
             if (lackTurn >= 0) {
                 while (lackTurn > 0) {
                     timePassed =
@@ -1030,7 +1033,8 @@ int runClientGame() {
                         game::gameStartTime;
                     needFlushToTurn = ceil(timePassed.count() / 1000000000.0L *
                                            game::gameSpeed);
-                    lackTurn = game::curTurn - needFlushToTurn;
+                    lackTurn =
+                        static_cast<int>(game::curTurn) - needFlushToTurn;
                 }
                 cleardevice();
                 printMap(0, game::playerPositions[playerNumber]);

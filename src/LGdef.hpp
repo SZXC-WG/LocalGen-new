@@ -87,35 +87,10 @@ using std::vector;
 using std::wstring;
 using namespace std::literals;
 
-/** BASIC TYPE SPECIFICATIONS **/
-
-/* integer types  */
-using i8 = int8_t;
-using i16 = int16_t;
-using i32 = int32_t;
-using i64 = int64_t;
-using u8 = uint8_t;
-using u16 = uint16_t;
-using u32 = uint32_t;
-using u64 = uint64_t;
-/* GCC and Clang only provide __int128 on targets wide enough for it (x86_64,
- * aarch64, ...), never on i686. No code currently uses these two aliases, so
- * they are simply not defined where the type does not exist. */
-#if defined(__SIZEOF_INT128__)
-using i128 = __int128_t;
-using u128 = __uint128_t;
-#endif
-/* floatint-point types */
-#if __cplusplus < 202302L
-using f32 = double;  // float is rubbish
-using f64 = double;
-using f80 = long double;
-#else
-using f16 = float16_t;
-using f32 = float32_t;
-using f64 = float64_t;
-using f128 = float128_t;
-#endif
+using index_t = std::int32_t;
+using army_t = std::int64_t;
+using pos_t = std::int32_t;
+using turn_t = std::uint32_t;
 
 /**** constants ****/
 
@@ -123,12 +98,12 @@ inline constexpr int dx[5] = {0, -1, 0, 1, 0};
 inline constexpr int dy[5] = {0, 0, -1, 0, 1};
 constexpr int LEN_ZIP = 100005, CHAR_AD = 48;
 constexpr int SKPORT = 14514;
-constexpr int MAX_PLAYERS = 16;
+constexpr index_t MAX_PLAYERS = 16;
 /// Maximum map width and height.
-constexpr int MAX_MAP_SIZE = 100;
+constexpr pos_t MAX_MAP_SIZE = 100;
 /// Upper bound for the in-game speed control and received speed settings.
 constexpr int MAX_GAME_SPEED = 1000;
-constexpr int MAX_REPLAY_TURNS = 1000000;
+constexpr turn_t MAX_REPLAY_TURNS = 1000000;
 
 enum tile_type_e {
     TILE_PLAIN = 0,
@@ -160,12 +135,12 @@ enum special_map_id_e {
  * @brief Struct storing the general information of a map.
  */
 struct MapInfoS {
-    int id;           // map id in storage
+    index_t id;       // map id in storage
     wstring chineseName;  // chinese(or other languages) name of map
     wstring englishName;  // english name of map (generic)
     wstring author;     // author of the map
-    int height;       // map height
-    int width;        // map width
+    pos_t height;     // map height
+    pos_t width;      // map width
     int generalCount;   // count of generals of map
     int swampCount;     // count of swamps of map
     int cityCount;      // count of cities of map
@@ -178,8 +153,9 @@ struct MapInfoS {
  * @brief Struct saving a player move (in replay).
  */
 struct movementS {
-    int id, op;      // id: player ID; op: player move type.
-    long long turn;  // turn number when the move occurs
+    index_t id;
+    int op;          // player move type
+    turn_t turn;     // turn number when the move occurs
     void clear() {   // move clearance; construct a void move.
         id = turn = op = 0;
     }
@@ -189,9 +165,9 @@ struct movementS {
  * @brief Struct saving the coordinate of a player's focused tile.
  */
 struct Coord {
-    int x, y;
+    pos_t x, y;
     Coord() = default;
-    Coord(int x, int y) : x(x), y(y) {};
+    Coord(pos_t x, pos_t y) : x(x), y(y) {};
 };
 bool operator==(Coord a, Coord b) { return a.x == b.x && a.y == b.y; }
 bool operator!=(Coord a, Coord b) { return a.x != b.x || a.y != b.y; }
@@ -226,9 +202,9 @@ struct playerS {
  * @brief Struct saving the basic information of a tile.
  */
 struct Tile {
-    int player;     /* the player who holds this tile */
+    index_t player; /* the player who holds this tile */
     int type;       /* the tile's type */
-    long long army; /* count of army on this tile */
+    army_t army;    /* count of army on this tile */
     bool lit;       /* whether the tile is lighted(lit) */
 };
 
@@ -237,20 +213,20 @@ struct Tile {
  */
 struct TileView {
     bool visible;   /* whether the tile is visible */
-    int player;     /* the player who holds this tile; -1 for not seen */
+    index_t player; /* the player who holds this tile; -1 for not seen */
     int type;       /* the tile's type; -1 for obstacle */
-    long long army; /* count of army on this tile; if not seen, set to 0 */
+    army_t army;    /* count of army on this tile; if not seen, set to 0 */
                     // no lit field 'cause it's useless
 };
 
-inline TileView view(int visibilityMask, int x, int y);
+inline TileView view(int visibilityMask, pos_t x, pos_t y);
 inline TileView view(int visibilityMask, Coord position);
 
 /**
  * @brief Struct saving a player move (in game).
  */
 struct Move {
-    int id;         // player id of move
+    index_t id;     // player id of move
     Coord from;    // coordinate from
     Coord to;      // coordinate to
     bool takeHalf = false;  // send floor(army / 2) instead of army - 1
@@ -275,22 +251,22 @@ playerS playerInfo[64] = {
     {L"LightBrown", 0xffB49971},
 };
 
-int mapH, mapW;               // height and width of map
+pos_t mapH, mapW;             // height and width of map
 int tileWidth, tileHeight;  // tile height and width when printing
-int mapCount;                   // count of imported maps
+index_t mapCount;               // count of imported maps
 
 Coord lastTurnPositions[20];  // every player's last turn coordinate (in game)
 
 /**** ALL functions ****/
 
 // quick game map functions
-inline int& mapPlayerAt(int x, int y) { return gameMap[x][y].player; }
-inline int& mapTypeAt(int x, int y) { return gameMap[x][y].type; }
-inline long long& mapArmyAt(int x, int y) { return gameMap[x][y].army; }
-inline bool& mapLitAt(int x, int y) { return gameMap[x][y].lit; }
-inline int& mapPlayerAt(Coord c) { return gameMap[c.x][c.y].player; }
+inline index_t& mapPlayerAt(pos_t x, pos_t y) { return gameMap[x][y].player; }
+inline int& mapTypeAt(pos_t x, pos_t y) { return gameMap[x][y].type; }
+inline army_t& mapArmyAt(pos_t x, pos_t y) { return gameMap[x][y].army; }
+inline bool& mapLitAt(pos_t x, pos_t y) { return gameMap[x][y].lit; }
+inline index_t& mapPlayerAt(Coord c) { return gameMap[c.x][c.y].player; }
 inline int& mapTypeAt(Coord c) { return gameMap[c.x][c.y].type; }
-inline long long& mapArmyAt(Coord c) { return gameMap[c.x][c.y].army; }
+inline army_t& mapArmyAt(Coord c) { return gameMap[c.x][c.y].army; }
 inline bool& mapLitAt(Coord c) { return gameMap[c.x][c.y].lit; }
 
 std::wstring decodeUtf8Text(std::wstring_view text);
@@ -325,7 +301,7 @@ inline void exitExe() {
  * @return true
  * @return false
  */
-bool isVisible(int x, int y, int visibilityMask);
+bool isVisible(pos_t x, pos_t y, int visibilityMask);
 /**
  * @brief Print a tile's army number.
  *
@@ -335,19 +311,19 @@ bool isVisible(int x, int y, int visibilityMask);
  * @param cellRow tile coordinate on x-axis
  * @param cellColumn tile coordinate on y-axis
  */
-void printTileNum(bool visible, long long army, int cellRow,
-                   int cellColumn, bool halfArmy = false);
+void printTileNum(bool visible, army_t army, pos_t cellRow,
+                   pos_t cellColumn, bool halfArmy = false);
 
-void createRandomMap(int height,
-                     int width);  // generate random map (special) with H and W
+void createRandomMap(pos_t height,
+                     pos_t width);  // generate random map (special) with H and W
 void createStandardMap(
-    int height, int width);  // generate standard map (special) with H and W
+    pos_t height, pos_t width);  // generate standard map (special) with H and W
 void createMazeMap(
-    int height, int width, int ringTYPE,
+    pos_t height, pos_t width, int ringTYPE,
     int routeTYPE);  // generate labyrinth map (special) with H and W
-void createFullCityMap(int height, int width, long long armyMN, long long armyMX,
-                       int playerCount);
-void createFullPlainMap(int height, int width);
+void createFullCityMap(pos_t height, pos_t width, army_t armyMN,
+                       army_t armyMX, index_t playerCount);
+void createFullPlainMap(pos_t height, pos_t width);
 
 void getAllFiles(string path, std::vector<string>& files, string fileExt);
 void initMaps();
@@ -514,11 +490,11 @@ bool inReplay;
 bool inCreate;
 bool inServer;
 bool inClient;
-int curTurn;
+turn_t curTurn;
 int cheatCode;
-int playerCount;
+index_t playerCount;
 int isAlive[64];
-int robotId[64];
+index_t robotId[64];
 int gameSpeed;
 string playerNames[64];
 std::vector<int> team[64];
@@ -528,23 +504,23 @@ Coord playerPositions[64];
 Coord playerFocus[64];
 std::chrono::nanoseconds gameStartTime;
 struct turnStatS {
-    int id;
+    index_t id;
     int plain, city, mount, swamp, desert;
-    long long army;
+    army_t army;
     Coord focus, position;
     inline int totalLand() const { return plain + city + mount + swamp + desert; }
-    inline long long armyInHand() const {
+    inline army_t armyInHand() const {
         if (mapPlayerAt(position) != id) return 0;
         return mapArmyAt(position);
     }
 };
 vector<turnStatS> gameStatistics[64];
 
-void init(int initialCheatCode, int playerCountValue, int gameSpeedValue);
+void init(int initialCheatCode, index_t playerCountValue, int gameSpeedValue);
 bool impassable(int tileType);
-void capture(int capturer, int capturedPlayer);
+void capture(index_t capturer, index_t capturedPlayer);
 SZXC_DEPRECATED_S("Will be deleted in ver.5.")
-int analyzeMove(int playerId, int moveCode, Coord& focusPosition);
+int analyzeMove(index_t playerId, int moveCode, Coord& focusPosition);
 int checkMove(Move move);
 void resolveMoves();
 void initGenerals(Coord generalCoordinates[]);
@@ -584,14 +560,15 @@ int queueReplayMove(Movement mov);
 struct ReplayEngine {
     string Filename;
     vector<char> replayData;
-    int totalTurns = 0, replaySize = 0, curTurn = 0;
+    turn_t totalTurns = 0, curTurn = 0;
+    int replaySize = 0;
     vector<int> turnOffsets;  ///< file offset of each turn's leading '_' marker
     Tile startMap[MAX_MAP_SIZE + 5][MAX_MAP_SIZE + 5];
     Coord startGenCoo[64];
     ReplayEngine(string Fname = replayFileName);
     void resetGame();
     bool stepForward();
-    bool seekTo(int turnid);
+    bool seekTo(turn_t turnid);
     bool stepBackward();
     bool initReplay(string Fname = replayFileName);
 } replayEngine;
@@ -606,7 +583,7 @@ int runHostGame();
 };  // namespace web::server
 
 namespace web::client {
-int playerNumber;
+index_t playerNumber;
 int runClientGame();
 };  // namespace web::client
 

@@ -367,7 +367,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
     if (gameMap[focus[playerId][0].x][focus[playerId][0].y].player !=
             playerId ||
         gameMap[focus[playerId][0].x][focus[playerId][0].y].army == 0) {
-        long long maxArmy = 0;
+        army_t maxArmy = 0;
         Coord maxCoo = game::generalPositions[playerId];
         for (int row = 1; row <= mapH; ++row) {
             for (int col = 1; col <= mapW; ++col) {
@@ -385,7 +385,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
     if (gameMap[focus[playerId][1].x][focus[playerId][1].y].player !=
             playerId ||
         gameMap[focus[playerId][1].x][focus[playerId][1].y].army == 0) {
-        long long maxArmy = 0;
+        army_t maxArmy = 0;
         Coord maxCoo = game::generalPositions[playerId];
         for (auto pos : homeZone[playerId]) {
             if (isVisible(pos.x, pos.y, 1 << playerId) &&
@@ -442,7 +442,7 @@ Move calcNextMove(int playerId, Coord currentPos) {
         (botModes[playerId] == BOT_MODE_EXPLORE && homeZoneDangerAver > 0) ||
         homeZoneThreat) {
         botModes[playerId] = BOT_MODE_DEFEND;
-        long long maxArmy = 0;
+        army_t maxArmy = 0;
         Coord maxCoo = game::generalPositions[playerId];
         for (auto pos : homeZone[playerId]) {
             if (isVisible(pos.x, pos.y, 1 << playerId) &&

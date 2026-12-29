@@ -61,7 +61,7 @@ ScaledMapImages& paletteImages() {
 
 }  // namespace
 
-inline TileView view(int visibilityMask, int x, int y) {
+inline TileView view(int visibilityMask, pos_t x, pos_t y) {
     if (isVisible(x, y, visibilityMask)) {
         return TileView{true, gameMap[x][y].player, gameMap[x][y].type,
                          gameMap[x][y].army};
@@ -86,10 +86,12 @@ inline TileView view(int visibilityMask, Coord position) {
 }
 
 /// Whether (x, y) is inside the playable area.
-inline bool inMap(int x, int y) { return x >= 1 && x <= mapH && y >= 1 && y <= mapW; }
+inline bool inMap(pos_t x, pos_t y) {
+    return x >= 1 && x <= mapH && y >= 1 && y <= mapW;
+}
 
 /// Player controlling the lookout at (x, y): the strongest 4-adjacent owner.
-int lookoutController(int x, int y) {
+int lookoutController(pos_t x, pos_t y) {
     if (gameMap[x][y].type != TILE_LOOKOUT) return -1;
     int ret = 0, troop = 0;
     for (int i = -1; i <= 1; ++i) {
@@ -107,7 +109,7 @@ int lookoutController(int x, int y) {
     return ret;
 }
 /// Whether the players in visibilityMask can see (x, y).
-bool isVisible(int x, int y, int visibilityMask) {
+bool isVisible(pos_t x, pos_t y, int visibilityMask) {
     if (gameMap[x][y].lit) return true;
     if (visibilityMask & (1 << gameMap[x][y].player)) return true;
     if (!game::config.modifier.MistyVeil ||
@@ -151,8 +153,8 @@ bool isVisible(int x, int y, int visibilityMask) {
     }
     return false;
 }
-void printTileNum(bool visible, long long army, int cellRow,
-                   int cellColumn, bool halfArmy) {
+void printTileNum(bool visible, army_t army, pos_t cellRow,
+                   pos_t cellColumn, bool halfArmy) {
     if (!visible) return;
     int luX = ui::windowData.mapOffsetX +
               int(tileWidth + ui::zoomX(2)) * (cellColumn - 1);
@@ -483,7 +485,7 @@ void drawMapTypeOptions(int selectedType, int top) {
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }
 
-void createRandomMap(int height = -1, int width = -1) {
+void createRandomMap(pos_t height = -1, pos_t width = -1) {
     std::mt19937 mtrd(
         std::chrono::system_clock::now().time_since_epoch().count());
     int i, j;
@@ -530,7 +532,7 @@ void createRandomMap(int height = -1, int width = -1) {
             }
         }
 }
-void createStandardMap(int height = -1, int width = -1) {
+void createStandardMap(pos_t height = -1, pos_t width = -1) {
     // 7/8 mountain 1/2 swamp 9 plain 1 city 1 general
     // 1/2 swamp 16/17 plain 1 city 1 general
     std::mt19937 mtrd(
@@ -585,7 +587,7 @@ void createStandardMap(int height = -1, int width = -1) {
             }
         }
 }
-void createMazeMap(int height, int width, int ringTYPE, int routeTYPE = 0) {
+void createMazeMap(pos_t height, pos_t width, int ringTYPE, int routeTYPE = 0) {
     mapH = height, mapW = width;
     for (int i = 1; i <= height; ++i)
         for (int j = 1; j <= width; ++j) gameMap[i][j].army = 0;
@@ -663,11 +665,11 @@ void createMazeMap(int height, int width, int ringTYPE, int routeTYPE = 0) {
         if (ec[i] == 1) gameMap[p[i].x][p[i].y].type = 3;
     }
 }
-void createFullCityMap(int height, int width, long long armyMN, long long armyMX,
-                       int playerCount) {
+void createFullCityMap(pos_t height, pos_t width, army_t armyMN, army_t armyMX,
+                       index_t playerCount) {
     std::mt19937 mtrd(
         std::chrono::system_clock::now().time_since_epoch().count());
-    std::uniform_int_distribution<long long> rd(armyMN, armyMX);
+    std::uniform_int_distribution<army_t> rd(armyMN, armyMX);
     mapH = height, mapW = width;
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {
@@ -685,7 +687,7 @@ void createFullCityMap(int height, int width, long long armyMN, long long armyMX
         gameMap[x][y].army = 0;
     }
 }
-void createFullPlainMap(int height, int width) {
+void createFullPlainMap(pos_t height, pos_t width) {
     mapH = height, mapW = width;
     for (int i = 1; i <= mapH; ++i) {
         for (int j = 1; j <= mapW; ++j) {

@@ -21,6 +21,22 @@ automatically on save via `.vscode/settings.json`). Key settings:
 Format only the files you change. Do not reformat unrelated code in a behavior
 or refactor commit.
 
+## Shared Global Type Aliases
+
+Use the shared aliases instead of repeating their underlying primitive types
+for rule state, coordinates, player indices, and turn counters:
+
+| Alias | Underlying type | Use |
+| --- | --- | --- |
+| `index_t` | `std::int32_t` | Player IDs, indices, and other index-like values |
+| `army_t` | `std::int64_t` | Army counts and tile-view army values |
+| `pos_t` | `std::int32_t` | Board coordinates and map dimensions |
+| `turn_t` | `std::uint32_t` | Turn counters and replay turn positions |
+
+These four aliases are shared globally in `src/LGdef.hpp`. `speed_t` is not
+adopted on v5 because its integer speed controls and UI values do not match
+v6's floating-point speed representation.
+
 ## Naming Rules
 
 | Entity | Convention | Examples |
@@ -35,10 +51,6 @@ or refactor commit.
 | **Variables & Parameters** | `camelCase` (private members may use a trailing `_`) | `playerCount`, `halfTurnPhase`, `takingHalfArmy` |
 | **Constants** | `UPPER_SNAKE_CASE` (public/header) or `kPascalCase` (local/internal `constexpr`) | `MAX_MAP_SIZE`, `CHAR_AD`, `kDefaultRate` |
 | **Global Macros** | `UPPER_SNAKE_CASE` (prefer `constexpr` over macros where possible) | `SZXC_DEPRECATED` |
-
-Existing names such as `i8`/`i16`/`i32`/`i64`, `u8`/`u16`/`u32`/`u64`, and
-legacy v5 symbols are kept for compatibility with the current single-TU
-codebase. New aliases should use the `_t` convention.
 
 ### Additional Guidelines
 

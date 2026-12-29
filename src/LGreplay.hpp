@@ -220,8 +220,8 @@ bool ReplayEngine::stepForward() {
     game::applyElimination();
     return true;
 }
-bool ReplayEngine::seekTo(int turnid) {
-    if (turnid < 0 || turnid > totalTurns) return false;
+bool ReplayEngine::seekTo(turn_t turnid) {
+    if (turnid > totalTurns) return false;
     resetGame();
     while (curTurn < turnid)
         if (!stepForward()) return false;

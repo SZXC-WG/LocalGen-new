@@ -165,7 +165,7 @@ Move calcNextMove(int id, Coord coo) {
     // std::ofstream
     // db("player_"s+to_string(id)+"_debug.txt"s,std::ios::app);
     if (gameMap[coo.x][coo.y].player != id || gameMap[coo.x][coo.y].army == 0) {
-        long long mxArmy = 0;
+        army_t mxArmy = 0;
         Coord mxCoo = game::generalPositions[id];
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {

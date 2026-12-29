@@ -12,7 +12,7 @@ Move calcNextMove(int id, Coord coo) {
         std::chrono::system_clock::now().time_since_epoch().count());
     static deque<Coord> lastCoord[20];
     if (gameMap[coo.x][coo.y].player != id || gameMap[coo.x][coo.y].army == 0) {
-        long long mxArmy = 0;
+        army_t mxArmy = 0;
         Coord mxCoo = game::generalPositions[id];
         for (int i = 1; i <= mapH; ++i) {
             for (int j = 1; j <= mapW; ++j) {
@@ -29,7 +29,7 @@ Move calcNextMove(int id, Coord coo) {
     }
     struct node {
         int type, team;
-        long long army;
+        army_t army;
         int dir;
         std::ptrdiff_t lastCount;
     };

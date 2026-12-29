@@ -202,7 +202,7 @@ void initname() {
     nameBox.create();
     nameBox.size(220, 40);
     nameBox.move(screenWidth / 2 - 110, screenHeight / 2 - 40);
-    nameBox.setfont(30, 0, app::config.mainFontName.c_str());
+    nameBox.setfont(36, 0, app::config.mainFontName.c_str());
     nameBox.setcolor(mainColor);
     nameBox.settext("Anonymous");
     nameBox.visible(true);
@@ -1025,7 +1025,7 @@ void replayPage() {
     jumpbox.create(false);
     jumpbox.size(int(70 * zx), int(26 * zy));
     jumpbox.move(int(158 * zx), int(4 * zy));
-    jumpbox.setfont(int(20 * zy), 0, app::config.mainFontName.c_str());
+    jumpbox.setfont(int(26 * zy * 0.9), 0, app::config.mainFontName.c_str());
     jumpbox.setbgcolor(theme::panelHi);
     jumpbox.setcolor(theme::text);
     jumpbox.visible(true);
@@ -1153,7 +1153,7 @@ void createMapPage() {
     citynumBox.create();
     citynumBox.size(zoomX(80), zoomY(30));
     citynumBox.move(screenWidth / 2 + zoomX(30), screenHeight - zoomY(110));
-    citynumBox.setfont(zoomY(20), 0, app::config.mainFontName.c_str());
+    citynumBox.setfont(zoomY(27), 0, app::config.mainFontName.c_str());
     citynumBox.setbgcolor(theme::panelHi);
     citynumBox.setcolor(theme::text);
     citynumBox.settext("40");
@@ -1161,7 +1161,7 @@ void createMapPage() {
     plainnumBox.create();
     plainnumBox.size(zoomX(80), zoomY(30));
     plainnumBox.move(screenWidth / 2 + zoomX(60), screenHeight - zoomY(110));
-    plainnumBox.setfont(zoomY(20), 0, app::config.mainFontName.c_str());
+    plainnumBox.setfont(zoomY(27), 0, app::config.mainFontName.c_str());
     plainnumBox.setbgcolor(theme::panelHi);
     plainnumBox.setcolor(theme::text);
     plainnumBox.settext("40");
@@ -1169,7 +1169,7 @@ void createMapPage() {
     savenameBox.create();
     savenameBox.size(zoomX(100), zoomY(40));
     savenameBox.move(screenWidth / 2 + zoomX(20), screenHeight / 2 - zoomY(20));
-    savenameBox.setfont(zoomY(30), 0, app::config.mainFontName.c_str());
+    savenameBox.setfont(zoomY(36), 0, app::config.mainFontName.c_str());
     savenameBox.setbgcolor(theme::panelHi);
     savenameBox.setcolor(theme::text);
     savenameBox.settext("map");
@@ -1554,7 +1554,8 @@ void doMapSelect() {
             box.size(fieldW, fieldH);
             box.setbgcolor(theme::panelHi);
             box.setcolor(theme::text);
-            box.setfont(int(30 * zy), 0, app::config.mainFontName.c_str());
+            box.setfont(int(fieldH * 0.9), 0,
+                        app::config.mainFontName.c_str());
             box.visible(true);
             box.useThemeBorder(int(8 * z));
         };
@@ -1886,7 +1887,8 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
     speedBox.size(int(258 * zx), int(48 * zy));
     speedBox.setbgcolor(theme::panelHi);
     speedBox.setcolor(theme::text);
-    speedBox.setfont(int(30 * zy), 0, app::config.mainFontName.c_str());
+    speedBox.setfont(int(48 * zy * 0.9), 0,
+                     app::config.mainFontName.c_str());
     speedBox.visible(true);
     speedBox.settext(to_string(optionGameSpeed).c_str());
     speedBox.useThemeBorder(int(8 * z));

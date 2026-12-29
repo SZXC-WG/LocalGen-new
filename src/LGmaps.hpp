@@ -182,9 +182,6 @@ void printMap(int visibilityMask, Coord focusPosition, bool halfArmy) {
                           static_cast<int>(app::config.tileMinFontSize)),
                  static_cast<int>(app::config.tileMaxFontSize));
     // setfont(20, 0, app::config.mainFontName.c_str());
-    // xyprintf(5 * ui::windowData.zoomX, 800 *
-    // ui::windowData.zoomY,
-    //          "tile font size: %d px\n", tileFontSize);
     setfont(-tileFontSize, 0, app::config.mainFontName.c_str());
     settextjustify(CENTER_TEXT, CENTER_TEXT);
     auto& imageCache = mapImages();
@@ -482,7 +479,7 @@ void drawMapTypeOptions(int selectedType, int top) {
     putimage_withalpha(nullptr, npimg[11], 0, top + ui::zoomY(280));
     putimage_withalpha(nullptr, npimg[12], 0, top + ui::zoomY(320));
     putimage_withalpha(nullptr, npimg[13], 0, top + ui::zoomY(360));
-    xyprintf(ui::zoomX(20), top + ui::zoomY(180), "40");
+    draw::formattedText(ui::zoomX(20), top + ui::zoomY(180), "40");
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }
 

@@ -101,25 +101,25 @@ void initWindowSize() {
     settextjustify(CENTER_TEXT, CENTER_TEXT);
     setfont(-80, 0, app::config.mainFontName.c_str(), 0, 0, FW_BOLD, 0, 0, 0);
     setcolor(mainColor);
-    xyprintf(252, 82, L"Local");
+    draw::formattedText(252, 82, L"Local");
     setcolor(WHITE);
-    xyprintf(250, 80, L"Local");
+    draw::formattedText(250, 80, L"Local");
     setcolor(mainColor);
-    xyprintf(252, 152, L"generals.io");
+    draw::formattedText(252, 152, L"generals.io");
     setcolor(WHITE);
-    xyprintf(250, 150, L"generals.io");
+    draw::formattedText(250, 150, L"generals.io");
     images::zoom(iconImg, logoIconSize, logoIconSize);
     putimage_withalpha(nullptr, iconImg, 500, 10, 0, 0, getwidth(iconImg),
                        getheight(iconImg));
     setfont(20, 0, "Lucida Fax");
-    xyprintf(500 + getwidth(iconImg) / 2, 10 + getheight(iconImg) + 20 / 2 + 10,
-             L"version %ls (%d)", version.wstr().c_str(), VER_BUILD);
+    draw::formattedText(500 + getwidth(iconImg) / 2, 10 + getheight(iconImg) + 20 / 2 + 10,
+             L"version {} ({})", version.wstr().c_str(), VER_BUILD);
     delimage(iconImg);
     setfont(50, 0, app::config.mainFontName.c_str());
     setcolor(mainColor);
-    xyprintf(251, 251, L"Please Select Window Size:");
+    draw::formattedText(251, 251, L"Please Select Window Size:");
     setcolor(WHITE);
-    xyprintf(250, 250, L"Please Select Window Size:");
+    draw::formattedText(250, 250, L"Please Select Window Size:");
     settextjustify(LEFT_TEXT, TOP_TEXT);
     std::array<button::Rect, 13> windowSizeButtons;
     constexpr std::array<int, 12> windowWidths = {
@@ -198,7 +198,7 @@ void initname() {
     setcolor(BLACK);
     setfont(30, 0, app::config.mainFontName.c_str());
     settextjustify(CENTER_TEXT, CENTER_TEXT);
-    xyprintf(screenWidth / 2, screenHeight / 2 - 60, "Enter your username:");
+    draw::formattedText(screenWidth / 2, screenHeight / 2 - 60, "Enter your username:");
     nameBox.create();
     nameBox.size(220, 40);
     nameBox.move(screenWidth / 2 - 110, screenHeight / 2 - 40);
@@ -226,7 +226,7 @@ void initname() {
                     screenHeight / 2 + 25);
                 setcolor(BLACK);
                 setfont(15, 0, app::config.mainFontName.c_str());
-                xyprintf(screenWidth / 2, screenHeight / 2 + 15,
+                draw::formattedText(screenWidth / 2, screenHeight / 2 + 15,
                          "Username must be between 3 and 16 letters.");
             }
         }
@@ -273,16 +273,16 @@ WelcomePageStartLabel:;
     setfont(150 * windowData.zoomY, 0, app::config.mainFontName.c_str(), 0, 0,
             FW_BOLD, 0, 0, 0);
     setcolor(theme::text);
-    xyprintf(330 * windowData.zoomX, 500 * windowData.zoomY, "Local");
+    draw::formattedText(330 * windowData.zoomX, 500 * windowData.zoomY, "Local");
     setcolor(theme::primary);
-    xyprintf(330 * windowData.zoomX, 600 * windowData.zoomY, "generals.io");
+    draw::formattedText(330 * windowData.zoomX, 600 * windowData.zoomY, "generals.io");
     setcolor(theme::textMuted);
     setfont(zoomY(26), 0, app::config.mainFontName.c_str());
-    xyprintf(330 * windowData.zoomX, 755 * windowData.zoomY,
+    draw::formattedText(330 * windowData.zoomX, 755 * windowData.zoomY,
              "a local & online board game");
     setfont(zoomY(22), 0, "Lucida Fax");
-    xyprintf(330 * windowData.zoomX, 820 * windowData.zoomY, "version %ls (%d)",
-             version.wstr().c_str(), VER_BUILD);
+    draw::formattedText(330 * windowData.zoomX, 820 * windowData.zoomY,
+                        L"version {} ({})", version.wstr(), VER_BUILD);
     button::Rect local, web, replay, createmap;
     button::Circ configButton, repo;
     const double z = min(windowData.zoomX, windowData.zoomY);
@@ -616,9 +616,10 @@ void testPage() {
             setcolor(WHITE);
             setfont(25, 0, app::config.mainFontName.c_str());
             settextjustify(CENTER_TEXT, CENTER_TEXT);
-            xyprintf(rowWidth[irow[i]] - (width[i] + 25) / 2 + begWid[irow[i]],
-                     rowHeight[irow[i] - 1] + 12 + 110,
-                     ("Team " + to_string(i)).c_str());
+            ege::outtextxy(
+                rowWidth[irow[i]] - (width[i] + 25) / 2 + begWid[irow[i]],
+                rowHeight[irow[i] - 1] + 12 + 110,
+                ("Team " + to_string(i)).c_str());
             setfont(15, 0, app::config.mainFontName.c_str());
             settextjustify(LEFT_TEXT, TOP_TEXT);
             for (int j = 0; j < game::team[i].size(); ++j) {
@@ -628,7 +629,7 @@ void testPage() {
                     rowWidth[irow[i]] - width[i] - 25 + 5 + 13 +
                         begWid[irow[i]],
                     rowHeight[irow[i] - 1] + 5 + 20 + j * 15 + 13 + 110);
-                xyprintf(
+                ege::outtextxy(
                     rowWidth[irow[i]] - width[i] - 25 + 20 + begWid[irow[i]],
                     rowHeight[irow[i] - 1] + 5 + 20 + j * 15 + 110,
                     game::playerNames[game::team[i][j]].c_str());
@@ -713,12 +714,12 @@ void localOptions() {
                 titleH = titleH * 3 / 4;
                 setfont(-titleH, 0, app::config.mainFontName.c_str());
             }
-            xyprintf(cx, y + int(11 * windowData.zoomY), L"%ls",
+            draw::formattedText(cx, y + int(11 * windowData.zoomY), L"{}",
                      mi.chineseName.c_str());
             setcolor(theme::textMuted);
             setfont(-int(13 * windowData.zoomY), 0,
                     app::config.mainFontName.c_str());
-            xyprintf(cx, y + int(40 * windowData.zoomY), L"%ls",
+            draw::formattedText(cx, y + int(40 * windowData.zoomY), L"{}",
                      mi.englishName.c_str());
             setcolor(theme::border);
             setlinewidth(1);
@@ -741,12 +742,12 @@ void localOptions() {
             const wstring widthText =
                 ~mi.width ? to_wstring(mi.width) : wstring(L"?");
             const int sy = y + int(72 * windowData.zoomY);
-            xyprintf(cx, sy, L"GEN %ls  ·  PLAIN %ls", gen.c_str(),
+            draw::formattedText(cx, sy, L"GEN {}  ·  PLAIN {}", gen.c_str(),
                      plain.c_str());
-            xyprintf(cx, sy + int(21 * windowData.zoomY),
-                     L"CITY %ls  ·  MTN %ls", city.c_str(), mount.c_str());
-            xyprintf(cx, sy + int(42 * windowData.zoomY),
-                     L"SWAMP %ls  ·  SIZE %ls×%ls", swamp.c_str(), heightText.c_str(),
+            draw::formattedText(cx, sy + int(21 * windowData.zoomY),
+                     L"CITY {}  ·  MTN {}", city.c_str(), mount.c_str());
+            draw::formattedText(cx, sy + int(42 * windowData.zoomY),
+                     L"SWAMP {}  ·  SIZE {}×{}", swamp.c_str(), heightText.c_str(),
                      widthText.c_str());
             settextjustify(LEFT_TEXT, TOP_TEXT);
         }
@@ -760,13 +761,13 @@ void localOptions() {
         setcolor(theme::text);
         setfont(-int(35 * zy), 0, app::config.mainFontName.c_str());
         settextjustify(LEFT_TEXT, TOP_TEXT);
-        xyprintf(int(66 * zx), int(23 * zy), "Map library");
+        draw::formattedText(int(66 * zx), int(23 * zy), "Map library");
         setcolor(theme::textMuted);
         setfont(-int(16 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(67 * zx), int(66 * zy),
+        draw::formattedText(int(67 * zx), int(66 * zy),
                  "Choose a map to start a local game");
         settextjustify(RIGHT_TEXT, TOP_TEXT);
-        xyprintf(int(1550 * zx), int(38 * zy),
+        draw::formattedText(int(1550 * zx), int(38 * zy),
                  L"Scroll to browse  ·  Click to play");
         setcolor(theme::border);
         setlinewidth(max(1, int(1 * zy)));
@@ -842,15 +843,15 @@ void webOptions() {
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
         setfont(-int(37 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(80 * zx), int(24 * zy), "Web game");
+        draw::formattedText(int(80 * zx), int(24 * zy), "Web game");
         setcolor(theme::textMuted);
         setfont(-int(17 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(81 * zx), int(68 * zy),
+        draw::formattedText(int(81 * zx), int(68 * zy),
                  "Host a match for friends on your network, or join one.");
         setcolor(theme::textMuted);
-        xyprintf(int(360 * zx), int(300 * zy),
+        draw::formattedText(int(360 * zx), int(300 * zy),
                  "HOST  -  players connect to this computer");
-        xyprintf(int(880 * zx), int(300 * zy),
+        draw::formattedText(int(880 * zx), int(300 * zy),
                  "JOIN  -  connect to a host's server");
         serverBox.display();
         clientBox.display();
@@ -927,12 +928,12 @@ void webOptions() {
                 titleH = titleH * 3 / 4;
                 setfont(-titleH, 0, app::config.mainFontName.c_str());
             }
-            xyprintf(cx, y + int(11 * windowData.zoomY), L"%ls",
+            draw::formattedText(cx, y + int(11 * windowData.zoomY), L"{}",
                      mi.chineseName.c_str());
             setcolor(theme::textMuted);
             setfont(-int(13 * windowData.zoomY), 0,
                     app::config.mainFontName.c_str());
-            xyprintf(cx, y + int(40 * windowData.zoomY), L"%ls",
+            draw::formattedText(cx, y + int(40 * windowData.zoomY), L"{}",
                      mi.englishName.c_str());
             setcolor(theme::border);
             setlinewidth(1);
@@ -955,12 +956,12 @@ void webOptions() {
             const wstring widthText =
                 ~mi.width ? to_wstring(mi.width) : wstring(L"?");
             const int sy = y + int(72 * windowData.zoomY);
-            xyprintf(cx, sy, L"GEN %ls  ·  PLAIN %ls", gen.c_str(),
+            draw::formattedText(cx, sy, L"GEN {}  ·  PLAIN {}", gen.c_str(),
                      plain.c_str());
-            xyprintf(cx, sy + int(21 * windowData.zoomY),
-                     L"CITY %ls  ·  MTN %ls", city.c_str(), mount.c_str());
-            xyprintf(cx, sy + int(42 * windowData.zoomY),
-                     L"SWAMP %ls  ·  SIZE %ls×%ls", swamp.c_str(), heightText.c_str(),
+            draw::formattedText(cx, sy + int(21 * windowData.zoomY),
+                     L"CITY {}  ·  MTN {}", city.c_str(), mount.c_str());
+            draw::formattedText(cx, sy + int(42 * windowData.zoomY),
+                     L"SWAMP {}  ·  SIZE {}×{}", swamp.c_str(), heightText.c_str(),
                      widthText.c_str());
             settextjustify(LEFT_TEXT, TOP_TEXT);
         }
@@ -973,12 +974,12 @@ void webOptions() {
         setcolor(theme::text);
         setfont(-int(35 * zy), 0, app::config.mainFontName.c_str());
         settextjustify(LEFT_TEXT, TOP_TEXT);
-        xyprintf(int(66 * zx), int(23 * zy), "Map library");
+        draw::formattedText(int(66 * zx), int(23 * zy), "Map library");
         setcolor(theme::textMuted);
         setfont(-int(16 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(67 * zx), int(66 * zy), "Choose a map to host a game");
+        draw::formattedText(int(67 * zx), int(66 * zy), "Choose a map to host a game");
         settextjustify(RIGHT_TEXT, TOP_TEXT);
-        xyprintf(int(1550 * zx), int(38 * zy),
+        draw::formattedText(int(1550 * zx), int(38 * zy),
                  L"Scroll to browse  ·  Click to play");
         setcolor(theme::border);
         setlinewidth(max(1, int(1 * zy)));
@@ -1246,9 +1247,9 @@ void createMapPage() {
                             bar(screenWidth / 2 - zoomX(130), screenHeight / 2 - zoomY(80),
                                 screenWidth / 2 + zoomX(130), screenHeight / 2 + zoomY(80));
                             setfont(zoomY(40), 0, app::config.mainFontName.c_str());
-                            xyprintf(screenWidth / 2, screenHeight / 2 - zoomY(50),
+                            draw::formattedText(screenWidth / 2, screenHeight / 2 - zoomY(50),
                                      "Save map");
-                            xyprintf(screenWidth / 2 - zoomX(55), screenHeight / 2,
+                            draw::formattedText(screenWidth / 2 - zoomX(55), screenHeight / 2,
                                      "Map name:");
                             savenameBox.visible(true);
                             savenameBox.drawThemeBorder();
@@ -1282,9 +1283,9 @@ void createMapPage() {
                             bar(screenWidth / 2 - zoomX(130), screenHeight / 2 - zoomY(80),
                                 screenWidth / 2 + zoomX(130), screenHeight / 2 + zoomY(80));
                             setfont(zoomY(40), 0, app::config.mainFontName.c_str());
-                            xyprintf(screenWidth / 2, screenHeight / 2 - zoomY(50),
+                            draw::formattedText(screenWidth / 2, screenHeight / 2 - zoomY(50),
                                      "Load map");
-                            xyprintf(screenWidth / 2 - zoomX(55), screenHeight / 2,
+                            draw::formattedText(screenWidth / 2 - zoomX(55), screenHeight / 2,
                                      "Map name:");
                             savenameBox.visible(true);
                             savenameBox.drawThemeBorder();
@@ -1442,33 +1443,33 @@ void createMapPage() {
         if (type == 0) {
             bar(screenWidth / 2 - zoomX(105), screenHeight - zoomY(110), screenWidth / 2 + zoomX(105),
                 screenHeight - zoomY(80));
-            xyprintf(screenWidth / 2, screenHeight - zoomY(95),
+            draw::formattedText(screenWidth / 2, screenHeight - zoomY(95),
                      "Click a tile to place a mountain.");
         }
         if (type == 1) {
             bar(screenWidth / 2 - zoomX(105), screenHeight - zoomY(130), screenWidth / 2 + zoomX(105),
                 screenHeight - zoomY(80));
-            xyprintf(screenWidth / 2, screenHeight - zoomY(115),
+            draw::formattedText(screenWidth / 2, screenHeight - zoomY(115),
                      "Click a tile to place a swamp.");
-            xyprintf(screenWidth / 2, screenHeight - zoomY(95),
+            draw::formattedText(screenWidth / 2, screenHeight - zoomY(95),
                      "Swamps drain 1 army per turn.");
         }
         if (type == 5) {
             bar(screenWidth / 2 - zoomX(95), screenHeight - zoomY(110), screenWidth / 2 + zoomX(95),
                 screenHeight - zoomY(80));
-            xyprintf(screenWidth / 2, screenHeight - zoomY(95),
+            draw::formattedText(screenWidth / 2, screenHeight - zoomY(95),
                      "Click a tile to toggle light tile.");
         }
         if (type == 6) {
             bar(screenWidth / 2 - zoomX(80), screenHeight - zoomY(110), screenWidth / 2 + zoomX(80),
                 screenHeight - zoomY(80));
-            xyprintf(screenWidth / 2, screenHeight - zoomY(95), "Click a tile to remove it.");
+            draw::formattedText(screenWidth / 2, screenHeight - zoomY(95), "Click a tile to remove it.");
         }
         if (type == 3) {
             citynumBox.visible(true);
             bar(screenWidth / 2 - zoomX(85), screenHeight - zoomY(110), screenWidth / 2 + zoomX(5),
                 screenHeight - zoomY(80));
-            xyprintf(screenWidth / 2 - zoomX(40), screenHeight - zoomY(95), "City Strength:");
+            draw::formattedText(screenWidth / 2 - zoomX(40), screenHeight - zoomY(95), "City Strength:");
             if (const auto value =
                     parseInteger(readEditText(citynumBox, 10)))
                 citynum = *value;
@@ -1478,7 +1479,7 @@ void createMapPage() {
             plainnumBox.visible(true);
             bar(screenWidth / 2 - zoomX(115), screenHeight - zoomY(110), screenWidth / 2 + zoomX(35),
                 screenHeight - zoomY(80));
-            xyprintf(screenWidth / 2 - zoomX(40), screenHeight - zoomY(95),
+            draw::formattedText(screenWidth / 2 - zoomX(40), screenHeight - zoomY(95),
                      "Neutral Army Strength:");
             if (const auto value =
                     parseInteger(readEditText(plainnumBox, 10)))
@@ -1495,16 +1496,16 @@ void createMapPage() {
         draw::fillRoundRect(hx, hy, hw, hh, mcRadius, theme::panel);
         draw::strokeRoundRect(hx, hy, hw, hh, mcRadius, theme::border, 1);
         setcolor(theme::text);
-        xyprintf(screenWidth / 2 - zoomX(110), zoomY(25), "Height: %d", mapH);
-        xyprintf(screenWidth / 2 - zoomX(185), zoomY(25), "-");
-        xyprintf(screenWidth / 2 - zoomX(35), zoomY(25), "+");
+        draw::formattedText(screenWidth / 2 - zoomX(110), zoomY(25), "Height: {}", mapH);
+        draw::formattedText(screenWidth / 2 - zoomX(185), zoomY(25), "-");
+        draw::formattedText(screenWidth / 2 - zoomX(35), zoomY(25), "+");
         const int wx = screenWidth / 2 + int(zoomX(20));
         draw::fillRoundRect(wx, hy, hw, hh, mcRadius, theme::panel);
         draw::strokeRoundRect(wx, hy, hw, hh, mcRadius, theme::border, 1);
         setcolor(theme::text);
-        xyprintf(screenWidth / 2 + zoomX(110), zoomY(25), "Width: %d", mapW);
-        xyprintf(screenWidth / 2 + zoomX(35), zoomY(25), "-");
-        xyprintf(screenWidth / 2 + zoomX(185), zoomY(25), "+");
+        draw::formattedText(screenWidth / 2 + zoomX(110), zoomY(25), "Width: {}", mapW);
+        draw::formattedText(screenWidth / 2 + zoomX(35), zoomY(25), "-");
+        draw::formattedText(screenWidth / 2 + zoomX(185), zoomY(25), "+");
         const int footerX = screenWidth / 2 - int(zoomX(155));
         const int footerY = screenHeight - int(zoomY(70));
         draw::fillRoundRect(footerX, footerY, int(zoomX(310)), int(zoomY(60)),
@@ -1520,14 +1521,14 @@ void createMapPage() {
         draw::strokeRoundRect(saveX, buttonY, int(zoomX(140)), int(zoomY(40)),
                               mcRadius, theme::border, 1);
         setcolor(theme::bg);
-        xyprintf(screenWidth / 2 - zoomX(75), screenHeight - zoomY(40), "Save map");
+        draw::formattedText(screenWidth / 2 - zoomX(75), screenHeight - zoomY(40), "Save map");
         const int loadX = screenWidth / 2 + int(zoomX(5));
         draw::fillRoundRect(loadX, buttonY, int(zoomX(140)), int(zoomY(40)),
                             mcRadius, theme::primary);
         draw::strokeRoundRect(loadX, buttonY, int(zoomX(140)), int(zoomY(40)),
                               mcRadius, theme::border, 1);
         setcolor(theme::bg);
-        xyprintf(screenWidth / 2 + zoomX(75), screenHeight - zoomY(40), "Load map");
+        draw::formattedText(screenWidth / 2 + zoomX(75), screenHeight - zoomY(40), "Load map");
         settextjustify(LEFT_TEXT, TOP_TEXT);
         ui::notice::paint();
     }
@@ -1638,10 +1639,10 @@ void doMapSelect() {
             settextjustify(LEFT_TEXT, TOP_TEXT);
             setcolor(theme::text);
             setfont(-int(37 * zy), 0, app::config.mainFontName.c_str());
-            xyprintf(int(80 * zx), int(24 * zy), "Map setup");
+            draw::formattedText(int(80 * zx), int(24 * zy), "Map setup");
             setcolor(theme::textMuted);
             setfont(-int(17 * zy), 0, app::config.mainFontName.c_str());
-            xyprintf(int(81 * zx), int(68 * zy),
+            draw::formattedText(int(81 * zx), int(68 * zy),
                      "Review the map and adjust its generation parameters.");
 
             draw::strokeRoundRect(int(40 * zx), int(112 * zy), int(680 * zx),
@@ -1652,68 +1653,68 @@ void doMapSelect() {
             const MapInfoS& mi = mapInfo[mapSelected];
             setcolor(theme::primary);
             setfont(-int(18 * zy), 0, app::config.mainFontName.c_str());
-            xyprintf(int(70 * zx), int(132 * zy), "MAP DETAILS");
+            draw::formattedText(int(70 * zx), int(132 * zy), "MAP DETAILS");
 
             setcolor(theme::text);
             setfont(-int(34 * zy), 0, app::config.mainFontName.c_str());
             if (textwidth(mi.chineseName.c_str()) > int(610 * zx))
                 setfont(-int(26 * zy), 0, app::config.mainFontName.c_str());
-            xyprintf(int(70 * zx), int(162 * zy), L"%ls", mi.chineseName.c_str());
+            draw::formattedText(int(70 * zx), int(162 * zy), L"{}", mi.chineseName.c_str());
             setcolor(theme::textMuted);
             setfont(-int(20 * zy), 0, app::config.mainFontName.c_str());
-            xyprintf(int(70 * zx), int(210 * zy), L"%ls", mi.englishName.c_str());
+            draw::formattedText(int(70 * zx), int(210 * zy), L"{}", mi.englishName.c_str());
             setcolor(theme::border);
             setlinewidth(1);
             line(int(70 * zx), int(244 * zy), int(690 * zx), int(244 * zy));
 
             setcolor(theme::textMuted);
             setfont(-int(21 * zy), 0, app::config.mainFontName.c_str());
-            xyprintf(int(70 * zx), int(262 * zy), L"Author: %ls",
+            draw::formattedText(int(70 * zx), int(262 * zy), L"Author: {}",
                      mi.author.c_str());
-            xyprintf(int(70 * zx), int(296 * zy), L"Size: %d × %d", mi.height,
+            draw::formattedText(int(70 * zx), int(296 * zy), L"Size: {} × {}", mi.height,
                      mi.width);
-            xyprintf(int(70 * zx), int(330 * zy), L"General Count: %d",
+            draw::formattedText(int(70 * zx), int(330 * zy), L"General Count: {}",
                      mi.generalCount);
-            xyprintf(int(70 * zx), int(364 * zy), L"Plain Count: %d",
+            draw::formattedText(int(70 * zx), int(364 * zy), L"Plain Count: {}",
                      mi.plainCount);
-            xyprintf(int(70 * zx), int(398 * zy), L"City Count: %d",
+            draw::formattedText(int(70 * zx), int(398 * zy), L"City Count: {}",
                      mi.cityCount);
-            xyprintf(int(70 * zx), int(432 * zy), L"Mountain Count: %d",
+            draw::formattedText(int(70 * zx), int(432 * zy), L"Mountain Count: {}",
                      mi.mountainCount);
-            xyprintf(int(70 * zx), int(466 * zy), L"Swamp Count: %d",
+            draw::formattedText(int(70 * zx), int(466 * zy), L"Swamp Count: {}",
                      mi.swampCount);
 
             setcolor(theme::primary);
             setfont(-int(18 * zy), 0, app::config.mainFontName.c_str());
-            xyprintf(int(770 * zx), int(132 * zy), "GENERATION PARAMETERS");
+            draw::formattedText(int(770 * zx), int(132 * zy), "GENERATION PARAMETERS");
 
             setcolor(theme::text);
             setfont(-int(25 * zy), 0, app::config.mainFontName.c_str());
-            xyprintf(int(770 * zx), int(181 * zy), L"Height   (1 - 100)");
-            xyprintf(int(770 * zx), int(251 * zy), L"Width    (1 - 100)");
+            draw::formattedText(int(770 * zx), int(181 * zy), L"Height   (1 - 100)");
+            draw::formattedText(int(770 * zx), int(251 * zy), L"Width    (1 - 100)");
             if (mapSelected == MAP_CITY_ID) {
-                xyprintf(int(770 * zx), int(321 * zy), L"Minimum army");
-                xyprintf(int(770 * zx), int(391 * zy), L"Maximum army");
+                draw::formattedText(int(770 * zx), int(321 * zy), L"Minimum army");
+                draw::formattedText(int(770 * zx), int(391 * zy), L"Maximum army");
             }
             setcolor(theme::textMuted);
             setfont(-int(16 * zy), 0, app::config.mainFontName.c_str());
             if (mapSelected == MAP_CITY_ID)
-                xyprintf(int(770 * zx), int(455 * zy),
+                draw::formattedText(int(770 * zx), int(455 * zy),
                          "Army values are used for every city on this map.");
             else
-                xyprintf(int(770 * zx), int(455 * zy),
+                draw::formattedText(int(770 * zx), int(455 * zy),
                          "This map will be generated from your settings.");
             if (!error.empty()) {
                 setcolor(theme::danger);
                 setfont(-int(19 * zy), 0, app::config.mainFontName.c_str());
-                xyprintf(int(770 * zx), int(498 * zy), L"%ls", error.c_str());
+                draw::formattedText(int(770 * zx), int(498 * zy), L"{}", error.c_str());
             }
             auto drawPreview = [&](int value, bool recognized, int y) {
                 settextjustify(RIGHT_TEXT, CENTER_TEXT);
                 setcolor(recognized ? theme::primary : theme::warning);
                 setfont(-int(28 * zy), 0, app::config.mainFontName.c_str());
-                xyprintf(fieldX - int(16 * zx), int((y + 25) * zy),
-                         L"%d", value);
+                draw::formattedText(fieldX - int(16 * zx), int((y + 25) * zy),
+                         L"{}", value);
             };
             drawPreview(height, hParsed, 170);
             drawPreview(width, wParsed, 240);
@@ -1990,7 +1991,7 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
         const int thumbX = int(62 * zx), thumbY = int(632 * zy);
         setcolor(theme::primary);
         setfont(-int(18 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(62 * zx), int(602 * zy), "MAP");
+        draw::formattedText(int(62 * zx), int(602 * zy), "MAP");
         if (previewImg) {
             draw::fillRoundRect(thumbX - int(4 * zx), thumbY - int(4 * zy),
                                 thumbW + int(8 * zx), thumbH + int(8 * zy),
@@ -2005,7 +2006,7 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
             settextjustify(CENTER_TEXT, CENTER_TEXT);
             setcolor(theme::textMuted);
             setfont(-int(16 * zy), 0, app::config.mainFontName.c_str());
-            xyprintf(thumbX + thumbW / 2, thumbY + thumbH / 2,
+            draw::formattedText(thumbX + thumbW / 2, thumbY + thumbH / 2,
                      "No preview available");
             settextjustify(LEFT_TEXT, TOP_TEXT);
         }
@@ -2013,26 +2014,26 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
         setfont(-int(30 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(216 * zx), int(597 * zy), L"%ls", mapName.c_str());
+        draw::formattedText(int(216 * zx), int(597 * zy), L"{}", mapName.c_str());
         wstring subline = mapEng;
         if (!mapAuth.empty()) subline += L"  ·  " + mapAuth;
         setcolor(theme::textMuted);
         setfont(-int(18 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(217 * zx), int(638 * zy), L"%ls", subline.c_str());
+        draw::formattedText(int(217 * zx), int(638 * zy), L"{}", subline.c_str());
         setcolor(theme::text);
         setfont(-int(20 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(217 * zx), int(683 * zy),
-                 L"General %d   Plain %d   City %d   Mountain %d", tileCount[3],
+        draw::formattedText(int(217 * zx), int(683 * zy),
+                 L"General {}   Plain {}   City {}   Mountain {}", tileCount[3],
                  tileCount[0], tileCount[4], tileCount[2]);
-        xyprintf(int(217 * zx), int(717 * zy),
-                 L"Swamp %d   Desert %d   Lookout %d   Observatory %d   Size "
-                 L"%d × %d",
+        draw::formattedText(int(217 * zx), int(717 * zy),
+                 L"Swamp {}   Desert {}   Lookout {}   Observatory {}   Size "
+                 L"{} × {}",
                  tileCount[1], tileCount[5], tileCount[6], tileCount[7], shownH,
                  shownW);
         setcolor(theme::textMuted);
         setfont(-int(15 * zy), 0, app::config.mainFontName.c_str());
         if (mapSelected > 0 && mapSelected < 9)
-            xyprintf(int(217 * zx), int(748 * zy),
+            draw::formattedText(int(217 * zx), int(748 * zy),
                      "Procedural map preview, generated from your settings.");
 
         draw::accentBar(int(62 * zx), int(36 * zy), int(5 * zx), int(36 * zy),
@@ -2040,48 +2041,48 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
         setfont(-int(37 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(80 * zx), int(24 * zy), "Match setup");
+        draw::formattedText(int(80 * zx), int(24 * zy), "Match setup");
         setcolor(theme::textMuted);
         setfont(-int(17 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(
+        draw::formattedText(
             int(81 * zx), int(68 * zy),
             "Choose players, speed and visibility before the game starts.");
 
         setcolor(theme::primary);
         setfont(-int(18 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(62 * zx), int(130 * zy), "PLAYERS");
+        draw::formattedText(int(62 * zx), int(130 * zy), "PLAYERS");
         setcolor(theme::textMuted);
         setfont(-int(16 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(62 * zx), int(153 * zy),
+        draw::formattedText(int(62 * zx), int(153 * zy),
                  "Choose how many players take part in this match.");
         setcolor(theme::text);
         setfont(-int(21 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(62 * zx), int(288 * zy), "Current Count: %d", optionPlayerCount);
+        draw::formattedText(int(62 * zx), int(288 * zy), "Current Count: {}", optionPlayerCount);
 
         setcolor(theme::primary);
         setfont(-int(18 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(62 * zx), int(334 * zy), "GAME SPEED");
+        draw::formattedText(int(62 * zx), int(334 * zy), "GAME SPEED");
         setcolor(theme::textMuted);
         setfont(-int(16 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(62 * zx), int(358 * zy),
+        draw::formattedText(int(62 * zx), int(358 * zy),
                  "Higher is faster. Valid range: 1 - 1000.");
         setcolor(speedParsed ? theme::text : theme::warning);
         setfont(-int(21 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(62 * zx), int(456 * zy), "Current Speed: %d", optionGameSpeed);
+        draw::formattedText(int(62 * zx), int(456 * zy), "Current Speed: {}", optionGameSpeed);
 
         setcolor(theme::primary);
         setfont(-int(18 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(820 * zx), int(130 * zy), "VISIBLE PLAYERS");
+        draw::formattedText(int(820 * zx), int(130 * zy), "VISIBLE PLAYERS");
         setcolor(theme::textMuted);
         setfont(-int(16 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(820 * zx), int(153 * zy),
+        draw::formattedText(int(820 * zx), int(153 * zy),
                  "Click a player to toggle whether you can see them.");
         setcolor(theme::textMuted);
-        xyprintf(int(820 * zx), int(545 * zy),
+        draw::formattedText(int(820 * zx), int(545 * zy),
                  "Crystal Clear selects every player at once.");
         setcolor(theme::textMuted);
         setfont(-int(16 * zy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(62 * zx), int(816 * zy),
+        draw::formattedText(int(62 * zx), int(816 * zy),
                  "Select the number of players and the visibility, then press "
                  "Start game.");
 

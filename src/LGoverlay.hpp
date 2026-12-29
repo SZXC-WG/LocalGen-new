@@ -74,7 +74,7 @@ inline void drawLines(const vector<wstring>& lines, int x, int y, int lineH,
     setcolor(color);
     setfont(-fontHeight, 0, app::config.mainFontName.c_str());
     for (size_t i = 0; i < lines.size(); ++i)
-        xyprintf(x, y + static_cast<int>(i) * lineH, L"%ls",
+        draw::formattedText(x, y + static_cast<int>(i) * lineH, L"{}",
                  lines[i].c_str());
 }
 
@@ -149,7 +149,7 @@ inline void paint() {
             settextjustify(CENTER_TEXT, TOP_TEXT);
             setcolor(tone);
             setfont(-titleFont, 0, app::config.mainFontName.c_str());
-            xyprintf(x + tw / 2, ty, L"%ls", item.title.c_str());
+            draw::formattedText(x + tw / 2, ty, L"{}", item.title.c_str());
             ty += titleBlock;
         }
         detail::drawLines(lines, x + tw / 2, ty, lineH, theme::text,
@@ -325,7 +325,7 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
         settextjustify(CENTER_TEXT, TOP_TEXT);
         setcolor(theme::primary);
         setfont(-titleFont, 0, app::config.mainFontName.c_str());
-        xyprintf(dx + dw / 2, titleY, L"%ls", title.c_str());
+        draw::formattedText(dx + dw / 2, titleY, L"{}", title.c_str());
         detail::drawLines(lines, dx + dw / 2, bodyY, lineH, theme::text,
                           bodyFont, true);
 
@@ -339,7 +339,7 @@ inline bool showBlocking(const wstring& title, const wstring& body, bool ask) {
         settextjustify(CENTER_TEXT, TOP_TEXT);
         setcolor(theme::textMuted);
         setfont(-hintFont, 0, app::config.mainFontName.c_str());
-        xyprintf(dx + dw / 2, hintY, L"%ls", hint.c_str());
+        draw::formattedText(dx + dw / 2, hintY, L"{}", hint.c_str());
         settextjustify(LEFT_TEXT, TOP_TEXT);
 
         delay_fps(60);

@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <format>
 #include <functional>
 #include <numbers>
 #include <string>
@@ -190,6 +191,34 @@ inline void strokeCircle(int cx, int cy, int r, ege::color_t color,
 inline void accentBar(int x, int y, int w, int h, ege::color_t color,
                       ege::PIMAGE uiImages = nullptr) {
     fillRoundRect(x, y, w, h, std::min(w, h) / 2, color, uiImages);
+}
+
+template <class... Args>
+inline void formattedText(int x, int y, std::format_string<Args...> fmt,
+                          Args&&... args) {
+    const auto text = std::format(fmt, std::forward<Args>(args)...);
+    ege::outtextxy(x, y, text.c_str());
+}
+
+template <class... Args>
+inline void formattedText(int x, int y, std::wformat_string<Args...> fmt,
+                          Args&&... args) {
+    const auto text = std::format(fmt, std::forward<Args>(args)...);
+    ege::outtextxy(x, y, text.c_str());
+}
+
+template <class... Args>
+inline void formattedText(int x, int y, ege::PIMAGE target,
+                          std::format_string<Args...> fmt, Args&&... args) {
+    const auto text = std::format(fmt, std::forward<Args>(args)...);
+    ege::outtextxy(x, y, text.c_str(), target);
+}
+
+template <class... Args>
+inline void formattedText(int x, int y, ege::PIMAGE target,
+                          std::wformat_string<Args...> fmt, Args&&... args) {
+    const auto text = std::format(fmt, std::forward<Args>(args)...);
+    ege::outtextxy(x, y, text.c_str(), target);
 }
 }  // namespace draw
 

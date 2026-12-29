@@ -154,7 +154,7 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
     settextjustify(CENTER_TEXT, CENTER_TEXT);
     setcolor(theme::textMuted);
     for (int j = 0; j < columnCount; ++j)
-        xyprintf(cx[j], top + rowHeight / 2, L"%ls", titles[columnKinds[j]]);
+        draw::formattedText(cx[j], top + rowHeight / 2, L"{}", titles[columnKinds[j]]);
 
     for (int i = 1; i <= game::playerCount; ++i) {
         const int y = top + rowHeight * i;
@@ -173,40 +173,40 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
             const int centerY = y + rowHeight / 2;
             switch (columnKinds[j]) {
                 case NAME:
-                    xyprintf(cx[j], centerY, L"%ls", playerInfo[id].name.c_str());
+                    draw::formattedText(cx[j], centerY, L"{}", playerInfo[id].name.c_str());
                     break;
                 case ARMY: {
                     const string s = to_string(rklst[i].army);
-                    xyprintf(cx[j], centerY, "%s", s.c_str());
+                    draw::formattedText(cx[j], centerY, "{}", s.c_str());
                     break;
                 }
                 case PLAIN: {
                     const string s = to_string(rklst[i].plain);
-                    xyprintf(cx[j], centerY, "%s", s.c_str());
+                    draw::formattedText(cx[j], centerY, "{}", s.c_str());
                     break;
                 }
                 case CITY: {
                     const string s = to_string(rklst[i].city);
-                    xyprintf(cx[j], centerY, "%s", s.c_str());
+                    draw::formattedText(cx[j], centerY, "{}", s.c_str());
                     break;
                 }
                 case TOT: {
                     const string s = to_string(rklst[i].landTotal);
-                    xyprintf(cx[j], centerY, "%s", s.c_str());
+                    draw::formattedText(cx[j], centerY, "{}", s.c_str());
                     break;
                 }
                 case INC: {
                     const string s = to_string(rklst[i].income);
-                    xyprintf(cx[j], centerY, "%s", s.c_str());
+                    draw::formattedText(cx[j], centerY, "{}", s.c_str());
                     break;
                 }
                 case AIH: {
                     const string s = to_string(rklst[i].armyInHand);
-                    xyprintf(cx[j], centerY, "%s", s.c_str());
+                    draw::formattedText(cx[j], centerY, "{}", s.c_str());
                     break;
                 }
                 case BOT:
-                    xyprintf(cx[j], centerY, "%s",
+                    draw::formattedText(cx[j], centerY, "{}",
                              botName[game::robotId[id] / 100 + 1].c_str());
                     break;
             }
@@ -289,15 +289,15 @@ inline void drawHudBar(const HudBar& hud) {
     const int cy = h / 2;
     settextjustify(LEFT_TEXT, CENTER_TEXT);
     setcolor(theme::text);
-    xyprintf(x, cy, L"%ls", turnText.c_str());
+    draw::formattedText(x, cy, L"{}", turnText.c_str());
     x += wTurn + gap;
     setcolor(theme::textMuted);
-    xyprintf(x, cy, L"%ls", fpsText.c_str());
+    draw::formattedText(x, cy, L"{}", fpsText.c_str());
     x += wFps;
     if (hud.showSpeed) {
         x += gap;
         setcolor(theme::success);
-        xyprintf(x, cy, L"%ls", speedText.c_str());
+        draw::formattedText(x, cy, L"{}", speedText.c_str());
     }
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }
@@ -533,11 +533,11 @@ inline void printAnalysis() {
         setfont(-int(17 * ui::windowData.zoomY), 0,
                 app::config.mainFontName.c_str());
         setcolor(theme::textMuted);
-        xyprintf(gx + int(14 * ui::windowData.zoomX),
+        draw::formattedText(gx + int(14 * ui::windowData.zoomX),
                  int(308 * ui::windowData.zoomY), L"LAND");
-        xyprintf(gx + int(14 * ui::windowData.zoomX),
+        draw::formattedText(gx + int(14 * ui::windowData.zoomX),
                  int(508 * ui::windowData.zoomY), L"ARMY");
-        xyprintf(gx + int(14 * ui::windowData.zoomX),
+        draw::formattedText(gx + int(14 * ui::windowData.zoomX),
                  int(708 * ui::windowData.zoomY),
                  L"INCOME  (city + plain / rate)");
         setbkcolor(ui::bgColor);

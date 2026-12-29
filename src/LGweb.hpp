@@ -432,10 +432,10 @@ int runHostGame() {
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
         setfont(-int(37 * szy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(80 * szx), int(24 * szy), "Hosting a game");
+        draw::formattedText(int(80 * szx), int(24 * szy), "Hosting a game");
         setcolor(theme::textMuted);
         setfont(-int(17 * szy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(81 * szx), int(68 * szy),
+        draw::formattedText(int(81 * szx), int(68 * szy),
                  "Share this computer's address with the players, then start.");
         draw::strokeRoundRect(int(470 * szx), int(180 * szy),
                               int(660 * szx), int(370 * szy), int(22 * sz),
@@ -443,16 +443,16 @@ int runHostGame() {
         settextjustify(CENTER_TEXT, CENTER_TEXT);
         setcolor(theme::primary);
         setfont(-int(22 * szy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(800 * szx), int(230 * szy), "WAITING FOR PLAYERS");
+        draw::formattedText(int(800 * szx), int(230 * szy), "WAITING FOR PLAYERS");
         setcolor(theme::text);
         setfont(-int(58 * szy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(800 * szx), int(310 * szy), "%d / %d", connectedPlayerCount,
+        draw::formattedText(int(800 * szx), int(310 * szy), "{} / {}", connectedPlayerCount,
                  game::playerCount);
         setcolor(theme::textMuted);
         setfont(-int(18 * szy), 0, app::config.mainFontName.c_str());
-        xyprintf(int(800 * szx), int(390 * szy),
+        draw::formattedText(int(800 * szx), int(390 * szy),
                  "connected players / total seats");
-        xyprintf(int(800 * szx), int(420 * szy),
+        draw::formattedText(int(800 * szx), int(420 * szy),
                  "Empty seats are filled by bots when you start.");
         startBox.display();
         settextjustify(LEFT_TEXT, TOP_TEXT);
@@ -701,20 +701,20 @@ int runClientGame() {
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
         setfont(-int(37 * clientScaleY), 0, app::config.mainFontName.c_str());
-        xyprintf(int(80 * clientScaleX), int(24 * clientScaleY), "Join a game");
+        draw::formattedText(int(80 * clientScaleX), int(24 * clientScaleY), "Join a game");
         setcolor(theme::textMuted);
         setfont(-int(17 * clientScaleY), 0, app::config.mainFontName.c_str());
-        xyprintf(int(81 * clientScaleX), int(68 * clientScaleY),
+        draw::formattedText(int(81 * clientScaleX), int(68 * clientScaleY),
                  "Enter the host's address, then connect.");
         draw::strokeRoundRect(int(470 * clientScaleX), int(180 * clientScaleY),
                               int(700 * clientScaleX), int(330 * clientScaleY), int(22 * clientScale),
                               theme::border, 1);
         setcolor(theme::primary);
         setfont(-int(18 * clientScaleY), 0, app::config.mainFontName.c_str());
-        xyprintf(int(520 * clientScaleX), int(215 * clientScaleY), "HOST ADDRESS");
+        draw::formattedText(int(520 * clientScaleX), int(215 * clientScaleY), "HOST ADDRESS");
         setcolor(theme::textMuted);
         setfont(-int(16 * clientScaleY), 0, app::config.mainFontName.c_str());
-        xyprintf(int(520 * clientScaleX), int(333 * clientScaleY),
+        draw::formattedText(int(520 * clientScaleX), int(333 * clientScaleY),
                  "The host must be running a game on the same network.");
         connectButton.display();
         quitBox.display();
@@ -812,7 +812,7 @@ int runClientGame() {
             settextjustify(CENTER_TEXT, CENTER_TEXT);
             setcolor(theme::text);
             setfont(-int(32 * clientScaleY), 0, app::config.mainFontName.c_str());
-            xyprintf(int(800 * clientScaleX), int(400 * clientScaleY), "Connecting...");
+            draw::formattedText(int(800 * clientScaleX), int(400 * clientScaleY), "Connecting...");
             if (!pumpClient()) break;
             delay_fps(60);
         }
@@ -836,10 +836,10 @@ int runClientGame() {
         settextjustify(LEFT_TEXT, TOP_TEXT);
         setcolor(theme::text);
         setfont(-int(37 * clientScaleY), 0, app::config.mainFontName.c_str());
-        xyprintf(int(80 * clientScaleX), int(24 * clientScaleY), "Connected");
+        draw::formattedText(int(80 * clientScaleX), int(24 * clientScaleY), "Connected");
         setcolor(theme::textMuted);
         setfont(-int(17 * clientScaleY), 0, app::config.mainFontName.c_str());
-        xyprintf(int(81 * clientScaleX), int(68 * clientScaleY),
+        draw::formattedText(int(81 * clientScaleX), int(68 * clientScaleY),
                  "Waiting for the host to start the game.");
         draw::strokeRoundRect(int(470 * clientScaleX), int(180 * clientScaleY),
                               int(700 * clientScaleX), int(330 * clientScaleY),
@@ -847,14 +847,14 @@ int runClientGame() {
         settextjustify(CENTER_TEXT, CENTER_TEXT);
         setcolor(theme::textMuted);
         setfont(-int(20 * clientScaleY), 0, app::config.mainFontName.c_str());
-        xyprintf(int(820 * clientScaleX), int(245 * clientScaleY),
+        draw::formattedText(int(820 * clientScaleX), int(245 * clientScaleY),
                  "YOU HAVE JOINED THE MATCH");
         setcolor(theme::primary);
         setfont(-int(54 * clientScaleY), 0, app::config.mainFontName.c_str());
-        xyprintf(int(820 * clientScaleX), int(315 * clientScaleY), "Player %d", playerNumber);
+        draw::formattedText(int(820 * clientScaleX), int(315 * clientScaleY), "Player {}", playerNumber);
         setcolor(theme::textMuted);
         setfont(-int(16 * clientScaleY), 0, app::config.mainFontName.c_str());
-        xyprintf(int(820 * clientScaleX), int(370 * clientScaleY),
+        draw::formattedText(int(820 * clientScaleX), int(370 * clientScaleY),
                  "The game starts when the host presses Start.");
         settextjustify(LEFT_TEXT, TOP_TEXT);
         quitBox.display();

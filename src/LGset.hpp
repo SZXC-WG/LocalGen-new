@@ -16,92 +16,88 @@
 
 #include "LGdef.hpp"
 
+#include <filesystem>
+
 namespace config {
 
-inline vector<wchar_t> serialize(const app::Config& appConfig,
-                                 const game::Config& gameConfig) {
-    vector<wchar_t> buf;
-    buf.push_back(VER_BUILD >> 16);
-    buf.push_back(VER_BUILD & ((1u << 16) - 1u));
-    for (wchar_t wch : appConfig.userName) buf.push_back(wch);
-    buf.push_back(L'\n');
-    buf.push_back(gameConfig.enableGodPower);
-    buf.push_back(appConfig.defaultPlayerNum);
-    buf.push_back(appConfig.defaultSpeed);
-    buf.push_back(appConfig.defaultUserId);
-    buf.push_back(appConfig.enableGongSound);
-    buf.push_back(L'\n');
-    for (wchar_t wch : appConfig.replayFileName) buf.push_back(wch);
-    buf.push_back(L'\n');
-    buf.push_back(appConfig.enableBetaTag);
-    buf.push_back(appConfig.socketPort);
-    buf.push_back(L'\n');
-    for (wchar_t wch : appConfig.mainFontName) buf.push_back(wch);
-    buf.push_back(L'\n');
+inline SerializedConfig serialize(const app::Config& appConfig,
+                                  const game::Config& gameConfig) {
+    SerializedConfig buf{};
+    std::size_t cursor = 0;
+    auto put = [&](std::uint16_t value) { buf[cursor++] = value; };
+    auto putText = [&](const wstring& text, std::size_t width) {
+        for (std::size_t i = 0; i < width; ++i)
+            put(i < text.size() ? static_cast<std::uint16_t>(text[i])
+                                : std::uint16_t{0});
+        put(static_cast<std::uint16_t>(L'\n'));
+    };
+    put(static_cast<std::uint16_t>(
+        (static_cast<unsigned>(VER_BUILD) >> 16) & 0xFFFFu));
+    put(static_cast<std::uint16_t>(VER_BUILD & 0xFFFFu));
+    putText(appConfig.userName, 16);
+    put(static_cast<std::uint16_t>(gameConfig.enableGodPower));
+    put(static_cast<std::uint16_t>(appConfig.defaultPlayerNum));
+    put(static_cast<std::uint16_t>(appConfig.defaultSpeed));
+    put(static_cast<std::uint16_t>(appConfig.defaultUserId));
+    put(static_cast<std::uint16_t>(appConfig.enableGongSound));
+    put(static_cast<std::uint16_t>(L'\n'));
+    putText(appConfig.replayFileName, 50);
+    put(static_cast<std::uint16_t>(appConfig.enableBetaTag));
+    put(static_cast<std::uint16_t>(appConfig.socketPort));
+    put(static_cast<std::uint16_t>(L'\n'));
+    putText(appConfig.mainFontName, 30);
     // build 2365+ settings
-    buf.push_back(appConfig.tileMinFontSize);
-    buf.push_back(appConfig.tileMaxFontSize);
-    buf.push_back(L'\n');
-    buf.push_back(appConfig.enableAnalysisInGame);
-    buf.push_back(gameConfig.gameMode);
-    buf.push_back(L'\n');
-    buf.push_back(gameConfig.modifier.Leapfrog);
-    buf.push_back(gameConfig.modifier.CityState);
-    buf.push_back(gameConfig.modifier.MistyVeil);
-    buf.push_back(gameConfig.modifier.SilentWar);
-    buf.push_back(gameConfig.modifier.SuburbPlain);
-    buf.push_back(gameConfig.modifier.DeepSwamp);
-    buf.push_back(gameConfig.modifier.NeutralResist);
-    buf.push_back(gameConfig.modifier.Watchtower);
-    buf.push_back(L'\n');
+    put(static_cast<std::uint16_t>(appConfig.tileMinFontSize));
+    put(static_cast<std::uint16_t>(appConfig.tileMaxFontSize));
+    put(static_cast<std::uint16_t>(L'\n'));
+    put(static_cast<std::uint16_t>(appConfig.enableAnalysisInGame));
+    put(static_cast<std::uint16_t>(gameConfig.gameMode));
+    put(static_cast<std::uint16_t>(L'\n'));
+    put(static_cast<std::uint16_t>(gameConfig.modifier.Leapfrog));
+    put(static_cast<std::uint16_t>(gameConfig.modifier.CityState));
+    put(static_cast<std::uint16_t>(gameConfig.modifier.MistyVeil));
+    put(static_cast<std::uint16_t>(gameConfig.modifier.SilentWar));
+    put(static_cast<std::uint16_t>(gameConfig.modifier.SuburbPlain));
+    put(static_cast<std::uint16_t>(gameConfig.modifier.DeepSwamp));
+    put(static_cast<std::uint16_t>(gameConfig.modifier.NeutralResist));
+    put(static_cast<std::uint16_t>(gameConfig.modifier.Watchtower));
+    put(static_cast<std::uint16_t>(L'\n'));
     return buf;
 }
 inline bool createIfMissing() {
-    /* CHECK WHETHER THE SETTING FILE EXISTS */ {
-        WIN32_FIND_DATAW findData;
-        HANDLE findHandle = FindFirstFileW(configFile.c_str(), &findData);
-        if (findHandle == INVALID_HANDLE_VALUE &&
-            GetLastError() == ERROR_FILE_NOT_FOUND) {
-            HANDLE fileHandle =
-                CreateFileW(configFile.c_str(), 0, 0, nullptr, CREATE_ALWAYS,
-                            FILE_ATTRIBUTE_HIDDEN, nullptr);
-            CloseHandle(fileHandle);
-            return true;
-        } else
-            CloseHandle(findHandle);
-    }
-    return false;
+    const auto path = std::filesystem::path(configFile);
+    std::error_code error;
+    if (std::filesystem::exists(path, error) || error) return false;
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    return static_cast<bool>(file);
 }
 inline void load(app::Config& appConfig, game::Config& gameConfig) {
-    const size_t serializedLength =
-        serialize(appConfig, gameConfig).size();
     if (createIfMissing()) save(appConfig, gameConfig);
-    HANDLE fileHandle =
-        CreateFileW(configFile.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                    OPEN_EXISTING, FILE_ATTRIBUTE_HIDDEN, nullptr);
-    if (fileHandle == INVALID_HANDLE_VALUE)
-        ui::notice::toast(
-            L"SETTINGS",
-            L"Open File Failed: CODE " + to_wstring(GetLastError()), 3);
-    vector<wchar_t> buf(serializedLength * 2, 0);
-    DWORD bytesRead = 0;
-    bool f = ReadFile(fileHandle, buf.data(), serializedLength * sizeof(wchar_t),
-                      &bytesRead, nullptr);
-    CloseHandle(fileHandle);
-    if (!f || bytesRead < serializedLength * sizeof(wchar_t)) {
-        ui::notice::toast(
-            L"SETTINGS",
-            L"Reading setting file failed: CODE " + to_wstring(GetLastError()),
-            3);
+    std::array<std::uint8_t, SETTINGS_SERIALIZED_SIZE * sizeof(std::uint16_t)>
+        raw{};
+    std::ifstream file(std::filesystem::path(configFile), std::ios::binary);
+    if (!file) {
+        ui::notice::toast(L"SETTINGS", L"Open File Failed", 3);
         return;
     }
-    const int n = static_cast<int>(serializedLength);
+    file.read(reinterpret_cast<char*>(raw.data()),
+              static_cast<std::streamsize>(raw.size()));
+    if (!file ||
+        file.gcount() != static_cast<std::streamsize>(raw.size())) {
+        ui::notice::toast(L"SETTINGS", L"Reading setting file failed", 3);
+        return;
+    }
+    SerializedConfig buf{};
+    for (std::size_t i = 0; i < buf.size(); ++i)
+        buf[i] = static_cast<std::uint16_t>(
+            raw[i * 2] | (static_cast<std::uint16_t>(raw[i * 2 + 1]) << 8));
+    const int n = static_cast<int>(buf.size());
     int i = 0, storedBuild = 0;
-    storedBuild = (buf[0] << 16) | buf[1];
+    storedBuild = (static_cast<int>(buf[0]) << 16) | buf[1];
     i = 2;
     appConfig.userName.clear();
     while (i < n && buf[i++] != L'\n')
-        appConfig.userName.push_back(buf[i - 1]);
+        appConfig.userName.push_back(static_cast<wchar_t>(buf[i - 1]));
     appConfig.userName.resize(16);
     gameConfig.enableGodPower = buf[i++];
     appConfig.defaultPlayerNum = buf[i++];
@@ -112,14 +108,15 @@ inline void load(app::Config& appConfig, game::Config& gameConfig) {
     ++i;  // L'\n'
     appConfig.replayFileName.clear();
     while (i < n && buf[i++] != L'\n')
-        appConfig.replayFileName.push_back(buf[i - 1]);
+        appConfig.replayFileName.push_back(
+            static_cast<wchar_t>(buf[i - 1]));
     appConfig.replayFileName.resize(50);
     appConfig.enableBetaTag = buf[i++];
     appConfig.socketPort = buf[i++];
     ++i;  // L'\n'
     appConfig.mainFontName.clear();
     while (i < n && buf[i++] != L'\n')
-        appConfig.mainFontName.push_back(buf[i - 1]);
+        appConfig.mainFontName.push_back(static_cast<wchar_t>(buf[i - 1]));
     appConfig.mainFontName.resize(30);
     if (storedBuild <= 2365) return;  // build 2365+ settings
     appConfig.tileMinFontSize = buf[i++];
@@ -144,26 +141,31 @@ inline void load(app::Config& appConfig, game::Config& gameConfig) {
 }
 inline void save(const app::Config& appConfig,
                  const game::Config& gameConfig) {
-    vector<wchar_t> buf = serialize(appConfig, gameConfig);
-    HANDLE fileHandle =
-        CreateFileW(configFile.c_str(), GENERIC_WRITE, FILE_SHARE_WRITE, nullptr,
-                    OPEN_ALWAYS, FILE_ATTRIBUTE_HIDDEN, nullptr);
-    if (fileHandle == INVALID_HANDLE_VALUE)
-        ui::notice::toast(
-            L"SETTINGS",
-            L"Open File Failed: CODE " + to_wstring(GetLastError()), 3);
-    SetFilePointer(fileHandle, 0, 0, FILE_BEGIN);
-    DWORD bytesWritten;
-    bool f = WriteFile(fileHandle, buf.data(), buf.size() * sizeof(wchar_t),
-                       &bytesWritten, nullptr);
-    if (!f) {
-        ui::notice::toast(
-            L"SETTINGS",
-            L"Writing setting file failed: CODE " +
-                to_wstring(GetLastError()),
-            3);
+    const SerializedConfig buf = serialize(appConfig, gameConfig);
+    std::array<std::uint8_t, SETTINGS_SERIALIZED_SIZE * sizeof(std::uint16_t)>
+        raw{};
+    for (std::size_t i = 0; i < buf.size(); ++i) {
+        raw[i * 2] = static_cast<std::uint8_t>(buf[i] & 0xFFu);
+        raw[i * 2 + 1] = static_cast<std::uint8_t>(buf[i] >> 8);
     }
-    CloseHandle(fileHandle);
+    std::ofstream file(std::filesystem::path(configFile),
+                       std::ios::binary | std::ios::trunc);
+    if (!file) {
+        ui::notice::toast(
+            L"SETTINGS",
+            L"Open File Failed", 3);
+        return;
+    }
+    file.write(reinterpret_cast<const char*>(raw.data()),
+               static_cast<std::streamsize>(raw.size()));
+    file.flush();
+    if (!file) {
+        ui::notice::toast(
+            L"SETTINGS",
+            L"Writing setting file failed", 3);
+        return;
+    }
+    file.close();
 }
 }  // namespace config
 

@@ -419,8 +419,12 @@ inline const wstring configFileExt = L".lgsts";
 inline const wstring configFile = L"_settings" + configFileExt;
 inline const string replayFileExt = ".lgr4";
 
-inline vector<wchar_t> serialize(const app::Config& appConfig,
-                                 const game::Config& gameConfig);
+/// Settings wire format: 125 little-endian 16-bit units, 250 bytes on disk.
+inline constexpr std::size_t SETTINGS_SERIALIZED_SIZE = 125;
+using SerializedConfig =
+    std::array<std::uint16_t, SETTINGS_SERIALIZED_SIZE>;
+inline SerializedConfig serialize(const app::Config& appConfig,
+                                  const game::Config& gameConfig);
 inline bool createIfMissing();
 inline void load(app::Config& appConfig, game::Config& gameConfig);
 inline void save(const app::Config& appConfig,

@@ -17,11 +17,9 @@
 #include "LGbot.hpp"
 #include "LGdef.hpp"
 
-#include <iomanip>
 #include <cmath>
 #include <ranges>
 #include <span>
-#include <sstream>
 
 /**
  * @brief EGE rendering of the in-game overlays.
@@ -83,15 +81,23 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
     for (int i = 1; i <= game::playerCount; ++i) {
         nlen = max(nlen, textwidth(playerInfo[rklst[i].id].name.c_str()));
         if (stats) {
-            alen = max(alen, textwidth(to_string(rklst[i].army).c_str()));
-            plen = max(plen, textwidth(to_string(rklst[i].plain).c_str()));
-            clen = max(clen, textwidth(to_string(rklst[i].city).c_str()));
-            tlen = max(tlen, textwidth(to_string(rklst[i].landTotal).c_str()));
-            inclen = max(inclen, textwidth(to_string(rklst[i].income).c_str()));
+            alen = max(alen,
+                       textwidth(std::format("{}", rklst[i].army).c_str()));
+            plen = max(plen,
+                       textwidth(std::format("{}", rklst[i].plain).c_str()));
+            clen = max(clen,
+                       textwidth(std::format("{}", rklst[i].city).c_str()));
+            tlen = max(
+                tlen,
+                textwidth(std::format("{}", rklst[i].landTotal).c_str()));
+            inclen = max(
+                inclen,
+                textwidth(std::format("{}", rklst[i].income).c_str()));
             if (showArmyInHand)
                 aihlen = max(
                     aihlen,
-                    textwidth(to_string(rklst[i].armyInHand).c_str()));
+                    textwidth(
+                        std::format("{}", rklst[i].armyInHand).c_str()));
         }
         if (showBotNames)
             botlen = max(
@@ -175,36 +181,26 @@ inline void drawRanking(const RankRow* rklst, bool showBotNames, bool showArmyIn
                 case NAME:
                     draw::formattedText(cx[j], centerY, L"{}", playerInfo[id].name.c_str());
                     break;
-                case ARMY: {
-                    const string s = to_string(rklst[i].army);
-                    draw::formattedText(cx[j], centerY, "{}", s.c_str());
+                case ARMY:
+                    draw::formattedText(cx[j], centerY, "{}", rklst[i].army);
                     break;
-                }
-                case PLAIN: {
-                    const string s = to_string(rklst[i].plain);
-                    draw::formattedText(cx[j], centerY, "{}", s.c_str());
+                case PLAIN:
+                    draw::formattedText(cx[j], centerY, "{}", rklst[i].plain);
                     break;
-                }
-                case CITY: {
-                    const string s = to_string(rklst[i].city);
-                    draw::formattedText(cx[j], centerY, "{}", s.c_str());
+                case CITY:
+                    draw::formattedText(cx[j], centerY, "{}", rklst[i].city);
                     break;
-                }
-                case TOT: {
-                    const string s = to_string(rklst[i].landTotal);
-                    draw::formattedText(cx[j], centerY, "{}", s.c_str());
+                case TOT:
+                    draw::formattedText(cx[j], centerY, "{}",
+                                        rklst[i].landTotal);
                     break;
-                }
-                case INC: {
-                    const string s = to_string(rklst[i].income);
-                    draw::formattedText(cx[j], centerY, "{}", s.c_str());
+                case INC:
+                    draw::formattedText(cx[j], centerY, "{}", rklst[i].income);
                     break;
-                }
-                case AIH: {
-                    const string s = to_string(rklst[i].armyInHand);
-                    draw::formattedText(cx[j], centerY, "{}", s.c_str());
+                case AIH:
+                    draw::formattedText(cx[j], centerY, "{}",
+                                        rklst[i].armyInHand);
                     break;
-                }
                 case BOT:
                     draw::formattedText(cx[j], centerY, "{}",
                              botName[game::robotId[id] / 100 + 1].c_str());
@@ -265,15 +261,12 @@ inline void drawHudBar(const HudBar& hud) {
     const int pad = max(4, int(10 * zx));
 
     setfont(h, 0, app::config.mainFontName.c_str());
-    wstring turnText = L"Turn " + to_wstring(hud.turn);
+    wstring turnText = std::format(L"Turn {}", hud.turn);
     if (hud.turnSuffix) turnText += hud.turnSuffix;
-    wstring fpsText = L"FPS " + to_wstring(int(getfps() + 0.5f));
+    const wstring fpsText = std::format(L"FPS {}", int(getfps() + 0.5f));
     wstring speedText;
-    if (hud.showSpeed) {
-        std::wostringstream os;
-        os << std::fixed << std::setprecision(2) << L"Speed " << hud.speedShown;
-        speedText = os.str();
-    }
+    if (hud.showSpeed)
+        speedText = std::format(L"Speed {:.2f}", hud.speedShown);
 
     const int wTurn = textwidth(turnText.c_str());
     const int wFps = textwidth(fpsText.c_str());
@@ -289,15 +282,15 @@ inline void drawHudBar(const HudBar& hud) {
     const int cy = h / 2;
     settextjustify(LEFT_TEXT, CENTER_TEXT);
     setcolor(theme::text);
-    draw::formattedText(x, cy, L"{}", turnText.c_str());
+    ege::outtextxy(x, cy, turnText.c_str());
     x += wTurn + gap;
     setcolor(theme::textMuted);
-    draw::formattedText(x, cy, L"{}", fpsText.c_str());
+    ege::outtextxy(x, cy, fpsText.c_str());
     x += wFps;
     if (hud.showSpeed) {
         x += gap;
         setcolor(theme::success);
-        draw::formattedText(x, cy, L"{}", speedText.c_str());
+        ege::outtextxy(x, cy, speedText.c_str());
     }
     settextjustify(LEFT_TEXT, TOP_TEXT);
 }

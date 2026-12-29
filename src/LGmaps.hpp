@@ -161,7 +161,7 @@ void printTileNum(bool visible, army_t army, pos_t cellRow,
               int(tileWidth + ui::zoomX(2)) * (cellColumn - 1);
     int luY = ui::windowData.mapOffsetY +
               int(tileHeight + ui::zoomY(2)) * (cellRow - 1);
-    string out = halfArmy ? "50%" : to_string(army);
+    string out = halfArmy ? "50%"s : std::format("{}", army);
     if (textwidth(out.c_str()) <= tileWidth - 2)
         outtextxy(luX + tileWidth / 2, luY + tileHeight / 2, out.c_str());
     else {

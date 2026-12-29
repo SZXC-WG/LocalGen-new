@@ -1010,9 +1010,10 @@ int runClientGame() {
             if (__builtin_popcount(aliveMask) == 1) {
                 ui::notice::alert(
                     L"GAME END",
-                    L"PLAYER " + playerInfo[std::__lg(aliveMask)].name + L" WON!\n" +
-                        L"THE GAME WILL CONTINUE.\n" +
-                        L"YOU CAN PRESS [ESC] TO EXIT.");
+                    std::format(
+                        L"PLAYER {} WON!\nTHE GAME WILL CONTINUE.\n"
+                        L"YOU CAN PRESS [ESC] TO EXIT.",
+                        playerInfo[std::__lg(aliveMask)].name));
                 gameEnd = 1;
                 game::cheatCode = 1048575;
             }

@@ -370,18 +370,21 @@ struct VarInt {
 
     int width(ege::PIMAGE _pimg = nullptr) {
         setfont(fontHeight, fontWidth, font.c_str(), _pimg);
-        return textwidth(std::to_wstring(value()).c_str(), _pimg);
+        const std::wstring text = std::format(L"{}", value());
+        return textwidth(text.c_str(), _pimg);
     }
     int height(ege::PIMAGE _pimg = nullptr) {
         setfont(fontHeight, fontWidth, font.c_str(), _pimg);
-        return textheight(std::to_wstring(value()).c_str(), _pimg);
+        const std::wstring text = std::format(L"{}", value());
+        return textheight(text.c_str(), _pimg);
     }
 
     void print(int _X, int _Y, ege::PIMAGE _pimg = nullptr) {
         setcolor(color, _pimg);
         setfont(fontHeight, fontWidth, font.c_str(), _pimg);
         ege::setbkmode(TRANSPARENT, _pimg);
-        outtextxy(_X, _Y, (sbText + std::to_wstring(value())).c_str(), _pimg);
+        const std::wstring text = std::format(L"{}{}", sbText, value());
+        outtextxy(_X, _Y, text.c_str(), _pimg);
     }
 };
 

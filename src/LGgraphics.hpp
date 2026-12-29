@@ -133,8 +133,9 @@ void initWindowSize() {
         windowSizeButtons[i].fontname(app::config.mainFontName.c_str());
         windowSizeButtons[i].fontsize(20, 0);
         windowSizeButtons[i].move(50 + i % 3 * 400.0 / 3.0, 280 + i / 3 * 50);
-        windowSizeButtons[i].addtext(to_wstring(windowWidths[i]) + L" × " +
-                         to_wstring(windowWidths[i] * 9 / 16));
+        windowSizeButtons[i].addtext(
+            std::format(L"{} × {}", windowWidths[i],
+                        windowWidths[i] * 9 / 16));
         windowSizeButtons[i].clickEvent = [i]() -> void { selectedWindowSizeIndex = i; };
         windowSizeButtons[i].textalign(CENTER_TEXT, CENTER_TEXT);
         windowSizeButtons[i].display();
@@ -148,9 +149,10 @@ void initWindowSize() {
         windowSizeButtons[i].fontname(app::config.mainFontName.c_str());
         windowSizeButtons[i].fontsize(30, 0);
         windowSizeButtons[i].move(50, 280 + i / 3 * 50);
-        windowSizeButtons[i].addtext(L"Full Screen (" +
-                         to_wstring(GetSystemMetrics(SM_CXSCREEN)) + L" × " +
-                         to_wstring(GetSystemMetrics(SM_CYSCREEN)) + L")");
+        windowSizeButtons[i].addtext(
+            std::format(L"Full Screen ({} × {})",
+                        GetSystemMetrics(SM_CXSCREEN),
+                        GetSystemMetrics(SM_CYSCREEN)));
         windowSizeButtons[i].clickEvent = [i]() -> void { selectedWindowSizeIndex = i; };
         windowSizeButtons[i].textalign(CENTER_TEXT, CENTER_TEXT);
         windowSizeButtons[i].display();
@@ -538,7 +540,7 @@ void testPage() {
         teamButton[i]
             .size(50, 30)
             .move(screenWidth / 2 + (i - 7) * 50, 70)
-            .addtext(to_wstring(i))
+            .addtext(std::format(L"{}", i))
             .textalign(CENTER_TEXT, CENTER_TEXT)
             .bgcolor(WHITE)
             .textcolor(mainColor)
@@ -583,7 +585,7 @@ void testPage() {
             width[i] = 0;
             if (game::team[i].size() == 0) continue;
             setfont(25, 0, app::config.mainFontName.c_str());
-            width[i] = textwidth(("Team " + to_string(i)).c_str());
+            width[i] = textwidth(std::format("Team {}", i).c_str());
             setfont(15, 0, app::config.mainFontName.c_str());
             for (auto x : game::team[i])
                 width[i] =
@@ -616,10 +618,10 @@ void testPage() {
             setcolor(WHITE);
             setfont(25, 0, app::config.mainFontName.c_str());
             settextjustify(CENTER_TEXT, CENTER_TEXT);
-            ege::outtextxy(
+            draw::formattedText(
                 rowWidth[irow[i]] - (width[i] + 25) / 2 + begWid[irow[i]],
                 rowHeight[irow[i] - 1] + 12 + 110,
-                ("Team " + to_string(i)).c_str());
+                "Team {}", i);
             setfont(15, 0, app::config.mainFontName.c_str());
             settextjustify(LEFT_TEXT, TOP_TEXT);
             for (int j = 0; j < game::team[i].size(); ++j) {
@@ -728,27 +730,25 @@ void localOptions() {
                  y + int(63 * windowData.zoomY));
             setcolor(theme::textMuted);
             const wstring gen =
-                ~mi.generalCount ? to_wstring(mi.generalCount) : wstring(L"2~12");
+                ~mi.generalCount ? std::format(L"{}", mi.generalCount) : L"2~12"s;
             const wstring plain =
-                ~mi.plainCount ? to_wstring(mi.plainCount) : wstring(L"?");
+                ~mi.plainCount ? std::format(L"{}", mi.plainCount) : L"?"s;
             const wstring city =
-                ~mi.cityCount ? to_wstring(mi.cityCount) : wstring(L"?");
+                ~mi.cityCount ? std::format(L"{}", mi.cityCount) : L"?"s;
             const wstring mount =
-                ~mi.mountainCount ? to_wstring(mi.mountainCount) : wstring(L"?");
+                ~mi.mountainCount ? std::format(L"{}", mi.mountainCount) : L"?"s;
             const wstring swamp =
-                ~mi.swampCount ? to_wstring(mi.swampCount) : wstring(L"?");
+                ~mi.swampCount ? std::format(L"{}", mi.swampCount) : L"?"s;
             const wstring heightText =
-                ~mi.height ? to_wstring(mi.height) : wstring(L"?");
+                ~mi.height ? std::format(L"{}", mi.height) : L"?"s;
             const wstring widthText =
-                ~mi.width ? to_wstring(mi.width) : wstring(L"?");
+                ~mi.width ? std::format(L"{}", mi.width) : L"?"s;
             const int sy = y + int(72 * windowData.zoomY);
-            draw::formattedText(cx, sy, L"GEN {}  ·  PLAIN {}", gen.c_str(),
-                     plain.c_str());
+            draw::formattedText(cx, sy, L"GEN {}  ·  PLAIN {}", gen, plain);
             draw::formattedText(cx, sy + int(21 * windowData.zoomY),
-                     L"CITY {}  ·  MTN {}", city.c_str(), mount.c_str());
+                     L"CITY {}  ·  MTN {}", city, mount);
             draw::formattedText(cx, sy + int(42 * windowData.zoomY),
-                     L"SWAMP {}  ·  SIZE {}×{}", swamp.c_str(), heightText.c_str(),
-                     widthText.c_str());
+                     L"SWAMP {}  ·  SIZE {}×{}", swamp, heightText, widthText);
             settextjustify(LEFT_TEXT, TOP_TEXT);
         }
 
@@ -942,27 +942,25 @@ void webOptions() {
                  y + int(63 * windowData.zoomY));
             setcolor(theme::textMuted);
             const wstring gen =
-                ~mi.generalCount ? to_wstring(mi.generalCount) : wstring(L"2~12");
+                ~mi.generalCount ? std::format(L"{}", mi.generalCount) : L"2~12"s;
             const wstring plain =
-                ~mi.plainCount ? to_wstring(mi.plainCount) : wstring(L"?");
+                ~mi.plainCount ? std::format(L"{}", mi.plainCount) : L"?"s;
             const wstring city =
-                ~mi.cityCount ? to_wstring(mi.cityCount) : wstring(L"?");
+                ~mi.cityCount ? std::format(L"{}", mi.cityCount) : L"?"s;
             const wstring mount =
-                ~mi.mountainCount ? to_wstring(mi.mountainCount) : wstring(L"?");
+                ~mi.mountainCount ? std::format(L"{}", mi.mountainCount) : L"?"s;
             const wstring swamp =
-                ~mi.swampCount ? to_wstring(mi.swampCount) : wstring(L"?");
+                ~mi.swampCount ? std::format(L"{}", mi.swampCount) : L"?"s;
             const wstring heightText =
-                ~mi.height ? to_wstring(mi.height) : wstring(L"?");
+                ~mi.height ? std::format(L"{}", mi.height) : L"?"s;
             const wstring widthText =
-                ~mi.width ? to_wstring(mi.width) : wstring(L"?");
+                ~mi.width ? std::format(L"{}", mi.width) : L"?"s;
             const int sy = y + int(72 * windowData.zoomY);
-            draw::formattedText(cx, sy, L"GEN {}  ·  PLAIN {}", gen.c_str(),
-                     plain.c_str());
+            draw::formattedText(cx, sy, L"GEN {}  ·  PLAIN {}", gen, plain);
             draw::formattedText(cx, sy + int(21 * windowData.zoomY),
-                     L"CITY {}  ·  MTN {}", city.c_str(), mount.c_str());
+                     L"CITY {}  ·  MTN {}", city, mount);
             draw::formattedText(cx, sy + int(42 * windowData.zoomY),
-                     L"SWAMP {}  ·  SIZE {}×{}", swamp.c_str(), heightText.c_str(),
-                     widthText.c_str());
+                     L"SWAMP {}  ·  SIZE {}×{}", swamp, heightText, widthText);
             settextjustify(LEFT_TEXT, TOP_TEXT);
         }
 
@@ -1562,13 +1560,13 @@ void doMapSelect() {
         };
         setupField(heiinput, 170);
         setupField(widinput, 240);
-        heiinput.settext(to_string(height).c_str());
-        widinput.settext(to_string(width).c_str());
+        heiinput.settext(std::format("{}", height).c_str());
+        widinput.settext(std::format("{}", width).c_str());
         if (mapSelected == MAP_CITY_ID) {
             setupField(amninput, 310);
             setupField(amxinput, 380);
-            amninput.settext(to_string(armymin).c_str());
-            amxinput.settext(to_string(armymax).c_str());
+            amninput.settext(std::format("{}", armymin).c_str());
+            amxinput.settext(std::format("{}", armymax).c_str());
         }
         nextButton.size(int(300 * zx), int(56 * zy))
             .move(fieldX, int(506 * zy))
@@ -1879,7 +1877,7 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
             .textcolor(theme::text)
             .radius(int(10 * z))
             .frame(1)
-            .addtext(to_wstring(i));
+            .addtext(std::format(L"{}", i));
         plCntBox[i].enableButtonShadow = false;
         plCntBox[i].enableTextShadow = false;
     }
@@ -1891,7 +1889,7 @@ void importGameConfig(bool hasPreview, std::function<void()> refreshPreview) {
     speedBox.setfont(int(48 * zy * 0.9), 0,
                      app::config.mainFontName.c_str());
     speedBox.visible(true);
-    speedBox.settext(to_string(optionGameSpeed).c_str());
+    speedBox.settext(std::format("{}", optionGameSpeed).c_str());
     speedBox.useThemeBorder(int(8 * z));
 
     for (int i = 1; i <= 16; ++i) {

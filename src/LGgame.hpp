@@ -27,9 +27,9 @@ inline bool game::impassable(int tileType) {
 void game::capture(index_t capturer, index_t capturedPlayer) {
     if (capturedPlayer == 1) {
         if ((!inReplay) && (!inServer)) {
-            wstring msg = L"YOU ARE KILLED BY PLAYER " +
-                          playerInfo[capturer].name + L" AT TURN " +
-                          to_wstring((game::curTurn + 1) >> 1) + L".";
+            const wstring msg = std::format(
+                L"YOU ARE KILLED BY PLAYER {} AT TURN {}.",
+                playerInfo[capturer].name, (game::curTurn + 1) >> 1);
             ui::notice::toast(L"ELIMINATED", msg, 3);
         }
     }
@@ -728,9 +728,10 @@ int runLocalGame() {
                     std::chrono::steady_clock::now().time_since_epoch();
                 ui::notice::alert(
                     L"GAME OVER",
-                    L"PLAYER " + playerInfo[std::__lg(aliveMask)].name + L" WON!\n" +
-                        L"THE GAME WILL CONTINUE.\n" +
-                        L"YOU CAN PRESS [ESC] TO EXIT.");
+                    std::format(
+                        L"PLAYER {} WON!\nTHE GAME WILL CONTINUE.\n"
+                        L"YOU CAN PRESS [ESC] TO EXIT.",
+                        playerInfo[std::__lg(aliveMask)].name));
                 std::chrono::nanoseconds eed =
                     std::chrono::steady_clock::now().time_since_epoch();
                 game::gameStartTime += eed - bg;

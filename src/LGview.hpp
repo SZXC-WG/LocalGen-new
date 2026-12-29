@@ -364,7 +364,7 @@ inline void printAnalysis() {
         }
         processedStats[i] = stats.size();
     }
-    static const auto redrawLand = [&]() -> void {
+    const auto redrawLand = [&]() -> void {
         cleardevice(landI);
         setlinewidth(2, landI);
         setcolor(theme::border, landI);
@@ -388,7 +388,7 @@ inline void printAnalysis() {
             landX[i] = cx, landY[i] = cy;
         }
     };
-    static const auto redrawArmy = [&]() -> void {
+    const auto redrawArmy = [&]() -> void {
         cleardevice(armyI);
         setlinewidth(2, armyI);
         setcolor(theme::border, armyI);
@@ -412,7 +412,7 @@ inline void printAnalysis() {
             armyX[i] = cx, armyY[i] = cy;
         }
     };
-    static auto redrawCity = [&]() -> void {
+    const auto redrawCity = [&]() -> void {
         cleardevice(cityI);
         setlinewidth(2, cityI);
         setcolor(theme::border, cityI);

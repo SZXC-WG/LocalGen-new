@@ -8,6 +8,8 @@
 #     the UCRT MinGW-w64 ABI (UCRT64).
 #   * CMake must use "build" as its binary directory, because LocalGen.rc.in
 #     resolves ../img/* relative to it.
+#   * CMake copies font/, maps/ and sound/ next to LGen.exe; CI verifies the
+#     built bundle and packages it with LICENSE.
 #   * The C++ standard is pinned explicitly: the compiler default may be newer
 #     than C++20, and a silent upgrade breaks the build.
 
@@ -182,28 +184,32 @@ jobs:
             exit 1
           fi
 
-      # The artifact is the assembled distribution, not the bare executable: the
-      # game reads font/, maps/ and sound/ from its own directory at runtime.
-      - name: Stage artifact layout
+      # CMake copies runtime data next to the executable at build time. Verify
+      # the bundled output before uploading it with the license.
+      - name: Verify bundled runtime data
         run: |
           set -euo pipefail
-          for d in font maps sound; do
-            if [ ! -d "$d" ]; then
-              echo "::error title=Missing runtime data::$d/ not found in the workspace."
-              exit 1
-            fi
-            if [ -z "$(find "$d" -type f -print -quit)" ]; then
-              echo "::error title=Empty runtime data::$d/ contains no files."
-              exit 1
-            fi
-          done
           if [ ! -s "$BUILD_DIR/LGen.exe" ]; then
             echo "::error title=Missing executable::$BUILD_DIR/LGen.exe was not produced."
             exit 1
           fi
-          cp "$BUILD_DIR/LGen.exe" ./LGen.exe
-          ls -lh LGen.exe
-          echo "data: font=$(find font -type f | wc -l) maps=$(find maps -type f | wc -l) sound=$(find sound -type f | wc -l) files"
+          for d in font maps sound; do
+            if [ ! -d "$BUILD_DIR/$d" ]; then
+              echo "::error title=Missing bundled data::$BUILD_DIR/$d was not produced."
+              exit 1
+            fi
+            if [ -z "$(find "$BUILD_DIR/$d" -type f -print -quit)" ]; then
+              echo "::error title=Empty bundled data::$BUILD_DIR/$d contains no files."
+              exit 1
+            fi
+            if ! diff -qr "$d" "$BUILD_DIR/$d"; then
+              echo "::error title=Bundled data mismatch::$BUILD_DIR/$d does not match $d/."
+              exit 1
+            fi
+          done
+          cp LICENSE "$BUILD_DIR/LICENSE"
+          ls -lh "$BUILD_DIR/LGen.exe"
+          echo "bundled data: font=$(find "$BUILD_DIR/font" -type f | wc -l) maps=$(find "$BUILD_DIR/maps" -type f | wc -l) sound=$(find "$BUILD_DIR/sound" -type f | wc -l) files"
 
       # Turns a failed build into explicit, greppable diagnostics plus a job
       # summary instead of only "Process completed with exit code 1".
@@ -245,11 +251,11 @@ jobs:
         with:
           name: LGen-windows-${{ matrix.arch }}
           path: |
-            LGen.exe
-            LICENSE
-            font
-            maps
-            sound
+            ${{ env.BUILD_DIR }}/LGen.exe
+            ${{ env.BUILD_DIR }}/LICENSE
+            ${{ env.BUILD_DIR }}/font
+            ${{ env.BUILD_DIR }}/maps
+            ${{ env.BUILD_DIR }}/sound
           if-no-files-found: error
           overwrite: true
           retention-days: 14

@@ -81,3 +81,13 @@ target_link_libraries(${TARGET_NAME} -static -static-libgcc -mwindows
 # set cxx standard
 target_compile_features(${TARGET_NAME} PRIVATE cxx_std_20)
 set_target_properties(${TARGET_NAME} PROPERTIES CXX_EXTENSIONS OFF)
+
+# Keep runtime data next to the executable for local runs and CI artifacts.
+foreach(BUNDLED_DIR font maps sound)
+    add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_SOURCE_DIR}/${BUNDLED_DIR}"
+            "$<TARGET_FILE_DIR:${TARGET_NAME}>/${BUNDLED_DIR}"
+        COMMENT "Bundling ${BUNDLED_DIR}/"
+        VERBATIM)
+endforeach()

@@ -107,6 +107,7 @@ jobs:
             ${{ matrix.pkg }}-binutils
             ${{ matrix.pkg }}-cmake
             ${{ matrix.extra_pkgs }}
+            diffutils
 
       - name: Show toolchain versions
         run: |

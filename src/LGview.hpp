@@ -50,7 +50,8 @@ inline void computeRanking(RankRow* rows) {
         auto& row = rows[i];
         row.id = i;
         row.army = stat.army;
-        row.armyInHand = stat.armyInHand();
+        row.armyInHand = stat.armyInHand(mapPlayerAt(stat.position),
+                                          mapArmyAt(stat.position));
         row.plain = stat.plain;
         row.city = stat.city;
         row.income = stat.plain / plainRate + stat.city - stat.swamp;

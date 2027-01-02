@@ -14,11 +14,10 @@
 #ifndef LGWEB_HPP_
 #define LGWEB_HPP_
 
+#include "core/web_wire.h"
 #include "LGdef.hpp"
 
 #include <array>
-#include <bit>
-#include <concepts>
 #include <cstdint>
 #include <deque>
 #include <ranges>
@@ -26,72 +25,6 @@
 #include <vector>
 
 namespace web::wire {
-
-using Bytes = std::vector<char>;
-
-constexpr uint16_t PROTOCOL_VERSION = 3;
-constexpr uint32_t MAX_FRAME_SIZE = 8u * 1024u * 1024u;
-
-enum Message : uint8_t {
-    HELLO = 1,
-    WELCOME = 2,
-    REJECT = 3,
-    STATE = 4,
-    MOVE = 5,
-    LEAVE = 6,
-};
-
-template <std::integral T>
-inline void writeValue(Bytes& out, T value) {
-    const auto bytes = std::bit_cast<std::array<char, sizeof(T)>>(value);
-    out.insert(out.end(), bytes.begin(), bytes.end());
-}
-
-template <std::integral T>
-inline T readValueFrom(std::span<const char> bytes) {
-    std::array<char, sizeof(T)> raw{};
-    std::ranges::copy(bytes.first(sizeof(T)), raw.begin());
-    return std::bit_cast<T>(raw);
-}
-
-struct Reader {
-    std::span<const char> remaining;
-    explicit Reader(std::span<const char> bytes) : remaining(bytes) {}
-
-    template <std::integral T>
-    bool readValue(T& value) {
-        if (remaining.size() < sizeof(T)) return false;
-        value = readValueFrom<T>(remaining);
-        remaining = remaining.subspan(sizeof(T));
-        return true;
-    }
-    bool atEnd() const noexcept { return remaining.empty(); }
-};
-
-inline Bytes makeFrame(uint8_t type, std::span<const char> payload) {
-    Bytes frame;
-    frame.reserve(5 + payload.size());
-    writeValue<uint32_t>(frame, static_cast<uint32_t>(payload.size() + 1));
-    frame.push_back(static_cast<char>(type));
-    frame.insert(frame.end(), payload.begin(), payload.end());
-    return frame;
-}
-
-/// 0 = need more data, 1 = one frame removed, -1 = malformed stream.
-inline int takeFrame(Bytes& in, uint8_t& type, Bytes& payload) {
-    if (in.size() < 4) return 0;
-    const uint32_t len =
-        readValueFrom<uint32_t>(std::span<const char>(in).first<4>());
-    if (len < 1 || len > MAX_FRAME_SIZE) return -1;
-    const std::size_t frameSize = 4 + static_cast<std::size_t>(len);
-    if (in.size() < frameSize) return 0;
-    const std::span<const char> frame(in.data(), frameSize);
-    type = static_cast<uint8_t>(frame[4]);
-    payload.assign(frame.begin() + 5, frame.end());
-    in.erase(in.begin(),
-             in.begin() + static_cast<std::ptrdiff_t>(frameSize));
-    return 1;
-}
 
 inline bool ensureWinsock() {
     static bool tried = false, ok = false;

@@ -74,6 +74,8 @@
 #include <graphics.h>      // main file of EGE
 
 /** project header **/
+#include "core/config.h"
+#include "core/game_types.hpp"
 #include "version.h"  // version constants and build number
 
 /** using **/
@@ -86,48 +88,6 @@ using std::to_wstring;
 using std::vector;
 using std::wstring;
 using namespace std::literals;
-
-using index_t = std::int32_t;
-using army_t = std::int64_t;
-using pos_t = std::int32_t;
-using turn_t = std::uint32_t;
-
-/**** constants ****/
-
-inline constexpr pos_t dx[5] = {0, -1, 0, 1, 0};
-inline constexpr pos_t dy[5] = {0, 0, -1, 0, 1};
-constexpr int LEN_ZIP = 100005, CHAR_AD = 48;
-constexpr int SKPORT = 14514;
-constexpr index_t MAX_PLAYERS = 16;
-/// Maximum map width and height.
-constexpr pos_t MAX_MAP_SIZE = 100;
-/// Upper bound for the in-game speed control and received speed settings.
-constexpr int MAX_GAME_SPEED = 1000;
-constexpr turn_t MAX_REPLAY_TURNS = 1000000;
-
-enum tile_type_e {
-    TILE_PLAIN = 0,
-    TILE_SWAMP = 1,
-    TILE_MOUNTAIN = 2,
-    TILE_GENERAL = 3,
-    TILE_CITY = 4,
-    TILE_DESERT = 5,
-    TILE_LOOKOUT = 6,
-    TILE_OBSERVATORY = 7,
-
-    TILE_OBSTACLE = -1,  // obstacle: unseen mountain or city
-};
-
-enum special_map_id_e {
-    MAP_RANDOM_ID = 1,
-    MAP_STANDARD_ID = 2,
-    MAP_SP_MAZE_ID = 3,
-    MAP_MR_MAZE_ID = 4,
-    MAP_SP_SMAZE_ID = 5,
-    MAP_MR_SMAZE_ID = 6,
-    MAP_CITY_ID = 7,
-    MAP_PLAIN_ID = 8,
-};
 
 /**** structures ****/
 
@@ -162,31 +122,6 @@ struct movementS {
 };
 
 /**
- * @brief Struct saving the coordinate of a player's focused tile.
- */
-struct Coord {
-    pos_t x, y;
-    Coord() = default;
-    Coord(pos_t x, pos_t y) : x(x), y(y) {};
-};
-bool operator==(Coord a, Coord b) { return a.x == b.x && a.y == b.y; }
-bool operator!=(Coord a, Coord b) { return a.x != b.x || a.y != b.y; }
-Coord operator+(Coord a, Coord b) { return Coord(a.x + b.x, a.y + b.y); }
-Coord operator-(Coord a, Coord b) { return Coord(a.x - b.x, a.y - b.y); }
-bool operator<(Coord a, Coord b) {
-    return a.x < b.x || (a.x == b.x && a.y < b.y);
-}
-bool operator>(Coord a, Coord b) {
-    return a.x > b.x || (a.x == b.x && a.y > b.y);
-}
-bool operator<=(Coord a, Coord b) {
-    return a.x < b.x || (a.x == b.x && a.y <= b.y);
-}
-bool operator>=(Coord a, Coord b) {
-    return a.x > b.x || (a.x == b.x && a.y >= b.y);
-}
-
-/**
  * @brief Struct saving the basic information of a player.
  */
 struct playerS {
@@ -194,43 +129,8 @@ struct playerS {
     color_t color; /* player color */
 };
 
-/* tile type: 0->plain, 1->swamp, 2->mountain, 3->general, 4->city, 5->desert,
- * 6->lookout, 7->observatory */
-/* only for v5 and before */
-
-/**
- * @brief Struct saving the basic information of a tile.
- */
-struct Tile {
-    index_t player; /* the player who holds this tile */
-    int type;       /* the tile's type */
-    army_t army;    /* count of army on this tile */
-    bool lit;       /* whether the tile is lighted(lit) */
-};
-
-/**
- * @brief Struct giving player correct view of a tile.
- */
-struct TileView {
-    bool visible;   /* whether the tile is visible */
-    index_t player; /* the player who holds this tile; -1 for not seen */
-    int type;       /* the tile's type; -1 for obstacle */
-    army_t army;    /* count of army on this tile; if not seen, set to 0 */
-                    // no lit field 'cause it's useless
-};
-
 inline TileView view(int visibilityMask, pos_t x, pos_t y);
 inline TileView view(int visibilityMask, Coord position);
-
-/**
- * @brief Struct saving a player move (in game).
- */
-struct Move {
-    index_t id;     // player id of move
-    Coord from;    // coordinate from
-    Coord to;      // coordinate to
-    bool takeHalf = false;  // send floor(army / 2) instead of army - 1
-};
 
 //====value====//
 
@@ -333,72 +233,11 @@ std::pair<long long, long long> binarySearch(long long curTurn);
 std::string encodeMap();
 bool decodeMap(std::string_view encoded);
 
-/*** configuration ***/
-
-namespace game {
-enum class Mode : std::uint8_t { NORMAL, CITY, LAND };
-
-struct Modifiers {
-    bool Leapfrog = false;   // unavailable in modes other than NORMAL
-    bool CityState = false;
-    bool MistyVeil = false;
-    bool SilentWar = false;
-    bool Watchtower = false;
-    bool DeepSwamp = false;
-    bool SuburbPlain = false;
-    bool NeutralResist = false;
-};
-
-/// Configuration that affects the rules of one game.
-class Config {
-   public:
-    bool enableGodPower = false;  // god power - originated from v1.0.0 bug
-
-    /**
-     * NORMAL: 普通
-     * CITY: 城邦，只要 CITY > 0 即可为国
-     * LAND: 社稷江山，只要 TOT > 0 即可为国
-     */
-    Mode mode = Mode::NORMAL;
-    std::array<std::int16_t, 3> plainRate = {25, 25, 2};
-    Modifiers modifier;
-};
-
-inline Config config;
-}  // namespace game
-
-namespace app {
-/// Configuration shared by every game in the application.
-class Config {
-   public:
-    wstring userName{(L"Anonymous"s + wstring(16, 0)).c_str(), 16};
-    std::uint16_t defaultPlayerNum = 2;
-    std::uint16_t defaultSpeed = 1;
-    std::uint16_t defaultUserId = 1;  // for player color
-    bool enableGongSound = true;
-    wstring replayFileName{(L"replay"s + wstring(50, 0)).c_str(), 50};
-    bool enableBetaTag = true;          // currently no change allowed
-    std::uint16_t socketPort = 14514;  // no change allowed
-    wstring mainFontName{(L"Quicksand"s + wstring(30, 0)).c_str(), 30};
-    std::uint16_t tileMinFontSize = 8;
-    std::uint16_t tileMaxFontSize = 18;
-    bool enableAnalysisInGame = true;
-};
-
-inline Config config;
-}  // namespace app
-
 namespace config {
 inline const wstring configFileExt = L".lgsts";
 inline const wstring configFile = L"_settings" + configFileExt;
 inline const string replayFileExt = ".lgr4";
 
-/// Settings wire format: 125 little-endian 16-bit units, 250 bytes on disk.
-inline constexpr std::size_t SETTINGS_SERIALIZED_SIZE = 125;
-using SerializedConfig =
-    std::array<std::uint16_t, SETTINGS_SERIALIZED_SIZE>;
-inline SerializedConfig serialize(const app::Config& appConfig,
-                                  const game::Config& gameConfig);
 inline bool createIfMissing();
 inline void load(app::Config& appConfig, game::Config& gameConfig);
 inline void save(const app::Config& appConfig,
@@ -500,17 +339,6 @@ std::deque<Move> pendingMoves;
 Coord playerPositions[64];
 Coord playerFocus[64];
 std::chrono::nanoseconds gameStartTime;
-struct turnStatS {
-    index_t id;
-    int plain, city, mount, swamp, desert;
-    army_t army;
-    Coord focus, position;
-    inline int totalLand() const { return plain + city + mount + swamp + desert; }
-    inline army_t armyInHand() const {
-        if (mapPlayerAt(position) != id) return 0;
-        return mapArmyAt(position);
-    }
-};
 vector<turnStatS> gameStatistics[64];
 
 void init(int initialCheatCode, index_t playerCountValue, int gameSpeedValue);
